@@ -75,7 +75,13 @@ export const ListMyAppointmentsQuery = PaginationQuery.extend({
 });
 export type ListMyAppointmentsQuery = z.infer<typeof ListMyAppointmentsQuery>;
 
-export const ListAgendaQuery = PaginationQuery.extend({
+/** Historique des visites d'un patient (cabinet). */
+export const ListPatientAppointmentsQuery = PaginationQuery.extend({
+  scope: z.enum(['upcoming', 'past']).default('past'),
+});
+export type ListPatientAppointmentsQuery = z.infer<typeof ListPatientAppointmentsQuery>;
+
+export const ListAgendaQuery =PaginationQuery.extend({
   doctorId: Uuid,
   from: IsoDateTime,
   to: IsoDateTime,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constraints';
-import { BirthDate, Email, Password, PersonName, PhoneE164, Uuid } from '../primitives';
+import { BirthDate, Email, IsoDateTime, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
 
 export const UserRole = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof UserRole>;
@@ -45,6 +45,22 @@ export const UserDto = z.object({
   doctorId: Uuid.nullable(),
 });
 export type UserDto = z.infer<typeof UserDto>;
+
+/** Compte vu par l'administrateur (gestion du personnel). */
+export const AccountDto = UserDto.extend({
+  isActive: z.boolean(),
+  lastLoginAt: IsoDateTime.nullable(),
+  createdAt: IsoDateTime,
+});
+export type AccountDto = z.infer<typeof AccountDto>;
+
+export const ListAccountsQuery = PaginationQuery.extend({
+  /** Par défaut : le personnel (admin, médecin, secrétariat). */
+  role: UserRole.optional(),
+});
+export type ListAccountsQuery = z.infer<typeof ListAccountsQuery>;
+
+export const AccountPage = page(AccountDto);
 
 /** Le jeton CSRF est aussi renvoyé dans le corps pour les clients qui ne lisent pas les cookies (Swagger). */
 export const AuthSessionResponse = z.object({

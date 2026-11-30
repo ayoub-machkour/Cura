@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LIMITS, PATTERNS } from '../constraints';
-import { HexColor, PriceCents, safeText, Uuid } from '../primitives';
+import { HexColor, page, PaginationQuery, PriceCents, safeText, Uuid } from '../primitives';
 
 const Duration = z
   .number()
@@ -50,7 +50,9 @@ export const AppointmentTypeDto = z.object({
 });
 export type AppointmentTypeDto = z.infer<typeof AppointmentTypeDto>;
 
-export const AppointmentTypeList = z.object({ data: z.array(AppointmentTypeDto) });
+/** Paginé : motifs communs du cabinet d'abord, puis soins du médecin, par libellé. */
+export const AppointmentTypePage = page(AppointmentTypeDto);
 
 /** Soins proposés par un médecin (ses soins + les motifs communs). */
-export const ListAppointmentTypesQuery = z.object({ doctorId: Uuid.optional() });
+export const ListAppointmentTypesQuery = PaginationQuery.extend({ doctorId: Uuid.optional() });
+export type ListAppointmentTypesQuery = z.infer<typeof ListAppointmentTypesQuery>;
