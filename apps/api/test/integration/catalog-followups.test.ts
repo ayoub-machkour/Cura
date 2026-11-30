@@ -78,6 +78,21 @@ describe('le médecin gère ses soins et leurs prix', () => {
     ]);
   });
 
+  it('liste paginée : motifs communs d’abord, puis soins par libellé, sans doublon ; curseur forgé → 400', async () => {
+    await createType(admin, { code: 'PREMIERE', label: 'Première consultation' });
+    for (const [code, label] of [['C1', 'Blanchiment'], ['C2', 'Couronne'], ['C3', 'Abcès']]) await createType(doctorA, { code, label });
+    const labels: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const qs: string = cursor ? `&cursor=${cursor}` : '';
+      const res = await ctx.app.inject({ method: 'GET', url: `/api/v1/appointment-types?doctorId=${drA}&limit=2${qs}`, headers: as(admin) });
+      labels.push(...res.json().data.map((t: { label: string }) => t.label));
+      cursor = res.json().page.nextCursor;
+    } while (cursor);
+    expect(labels).toEqual(['Première consultation', 'Abcès', 'Blanchiment', 'Couronne']);
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/appointment-types?cursor=forged', headers: as(admin) })).statusCode).toBe(400);
+  });
+
   it('réserver un soin d’un autre médecin → 422 TYPE_NOT_OFFERED (réservation et walk-in)', async () => {
     const typeOfB = (await createType(doctorB, {})).json().id;
     const [slot] = await seedSlots(ctx.c.pool, drA, tomorrowAt10(), 1);

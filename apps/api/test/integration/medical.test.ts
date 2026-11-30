@@ -64,22 +64,39 @@ describe('accès', () => {
     expect((await put(stranger, child, profile)).statusCode).toBe(404);
   });
 
-  it('le médecin et la secrétaire consultent et complètent le profil', async () => {
+  async function doctorSession(): Promise<Session> {
+    const { rows } = await ctx.c.pool.query(
+      `INSERT INTO doctors (first_name, last_name, specialty, registration_number) VALUES ('K', 'A', 'Médecine', 'R-' || substr(md5(random()::text), 1, 8)) RETURNING id`,
+    );
+    return staffSession(ctx, 'doctor', rows[0].id);
+  }
+
+  it('le médecin consulte et complète le profil de tout patient', async () => {
     const pid = patient.user.patientId!;
     await put(patient, pid, profile);
-    const doctor = await staffSession(ctx, 'doctor', (await ctx.c.pool.query(
-      `INSERT INTO doctors (first_name, last_name, specialty, registration_number) VALUES ('K', 'A', 'Médecine', 'R-M1') RETURNING id`,
-    )).rows[0].id);
-    const secretary = await staffSession(ctx, 'secretary');
-    expect((await get(secretary, pid)).json().allergies).toEqual(['Pénicilline', 'Arachides']);
+    const doctor = await doctorSession();
+    expect((await get(doctor, pid)).json().allergies).toEqual(['Pénicilline', 'Arachides']);
     expect((await put(doctor, pid, { ...profile, pastSurgeries: ['Appendicectomie (2015)'] })).statusCode).toBe(200);
     const { rows } = await ctx.c.pool.query(`SELECT actor_role FROM patient_medical_profile_changes ORDER BY id DESC LIMIT 1`);
     expect(rows[0].actor_role).toBe('doctor');
   });
 
+  it('la secrétaire et l’admin n’y ont PAS accès (403, refus journalisé), ni en lecture ni en écriture', async () => {
+    const pid = patient.user.patientId!;
+    await put(patient, pid, profile);
+    for (const role of ['secretary', 'admin'] as const) {
+      const staff = await staffSession(ctx, role);
+      const read = await get(staff, pid);
+      expect(read.statusCode).toBe(403);
+      expect(read.json().message).toBe('Le profil médical est réservé au médecin et au patient.');
+      expect(read.body).not.toContain('Pénicilline');
+      expect((await put(staff, pid, profile)).statusCode).toBe(403);
+    }
+  });
+
   it('dossier inconnu → 404 ; sans session → 401', async () => {
-    const secretary = await staffSession(ctx, 'secretary');
-    expect((await get(secretary, '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f')).statusCode).toBe(404);
+    const doctor = await doctorSession();
+    expect((await get(doctor, '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f')).statusCode).toBe(404);
     expect((await ctx.app.inject({ method: 'GET', url: url(patient.user.patientId!) })).statusCode).toBe(401);
   });
 });
