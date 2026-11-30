@@ -25,6 +25,23 @@ export class PatientAccess {
     return this.family.isGuardian(principal.sub, patientId);
   }
 
+  /**
+   * Données de santé (profil médical) : le MÉDECIN et le patient (ou le proche qui gère son dossier).
+   * Ni le secrétariat (personnel qui change) ni l'admin (rôle technique) : moindre privilège.
+   * Retourne 'forbidden' pour un rôle non habilité (403 assumé), 'hidden' hors périmètre (404).
+   */
+  async medicalAccess(principal: AuthPrincipal, patientId: string): Promise<'allowed' | 'forbidden' | 'hidden'> {
+    switch (principal.role) {
+      case 'doctor':
+        return 'allowed';
+      case 'patient':
+        return (await this.canAccessPatient(principal, patientId)) ? 'allowed' : 'hidden';
+      case 'secretary':
+      case 'admin':
+        return 'forbidden';
+    }
+  }
+
   async canActOnAppointment(principal: AuthPrincipal, appt: { patientId: string; doctorId: string }): Promise<boolean> {
     switch (principal.role) {
       case 'patient':

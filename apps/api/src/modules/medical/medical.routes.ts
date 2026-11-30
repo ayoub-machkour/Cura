@@ -8,7 +8,7 @@ const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404
 export const medicalRoutes =
   (service: MedicalService): FastifyPluginAsyncZod =>
   async (app) => {
-    // Patient (son dossier et ceux de ses proches) et personnel du cabinet ; périmètre vérifié par le service.
+    // Médecin et patient (son dossier et ceux de ses proches) ; périmètre vérifié par le service.
     app.get('/patients/:id/medical-profile', {
       onRequest: [app.authenticate],
       schema: { tags: ['patients'], summary: 'Profil médical (antécédents, traitements, allergies…)', params: IdParams, response: { 200: MedicalProfileDto, ...errors } },

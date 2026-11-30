@@ -1,11 +1,11 @@
 /**
  * Profil médical déclaratif : antécédents, traitements en cours, allergies, contact d'urgence.
- * Accès : le patient (et les proches qui gèrent son dossier) et le personnel du cabinet.
+ * Accès : le MÉDECIN et le patient (ou le proche qui gère son dossier). Pas le secrétariat ni l'admin.
  * Chaque modification est tracée (champs modifiés, auteur, date) ; les valeurs ne sont jamais loggées.
  */
 import { isDeepStrictEqual } from 'node:util';
 import type { MedicalProfileDto, UpdateMedicalProfileRequest } from '@cura/shared';
-import { NotFoundError } from '../../common/errors';
+import { ForbiddenError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
@@ -73,9 +73,13 @@ export class MedicalService {
     return saved;
   }
 
-  /** Hors périmètre → 404 : on ne révèle pas l'existence d'un dossier médical. */
+  /** Rôle non habilité → 403 ; patient hors périmètre → 404 (on ne révèle pas l'existence du dossier). */
   private async assertAccess(patientId: string, principal: AuthPrincipal): Promise<void> {
-    const allowed = await this.deps.access.canAccessPatient(principal, patientId);
-    if (!allowed || !(await this.deps.repo.patientExists(patientId))) throw new NotFoundError('Patient');
+    const access = await this.deps.access.medicalAccess(principal, patientId);
+    if (access === 'forbidden') {
+      this.deps.logger.warn({ event: 'medical_profile.access_denied', patientId, actorId: principal.sub, role: principal.role }, 'medical access denied');
+      throw new ForbiddenError('Le profil médical est réservé au médecin et au patient.');
+    }
+    if (access === 'hidden' || !(await this.deps.repo.patientExists(patientId))) throw new NotFoundError('Patient');
   }
 }

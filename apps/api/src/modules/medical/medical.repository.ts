@@ -66,6 +66,16 @@ export class MedicalRepository {
     return rows[0]!;
   }
 
+  /** Fusion de dossiers : le profil change de dossier (le dossier cible n'en avait pas). */
+  async reassign(fromPatientId: string, toPatientId: string, db: Db): Promise<void> {
+    await db.query(`UPDATE patient_medical_profiles SET patient_id = $2 WHERE patient_id = $1`, [fromPatientId, toPatientId]);
+  }
+
+  /** Fusion de dossiers : le profil source, déjà fusionné dans la cible, est retiré. */
+  async remove(patientId: string, db: Db): Promise<void> {
+    await db.query(`DELETE FROM patient_medical_profiles WHERE patient_id = $1`, [patientId]);
+  }
+
   /** Trace QUI a modifié QUELS champs (jamais les valeurs : pas de copie de données de santé). */
   async recordChange(change: { patientId: string; fields: string[]; actorUserId: string; actorRole: Role }, db: Db): Promise<void> {
     await db.query(
