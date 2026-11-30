@@ -1,0 +1,5 @@
+$kind: http-request
+name: 'Approve: merge into historical record (staff)'
+method: POST
+url: '{{base_url}}/patient-link-requests/{{link_request_id}}/approve'
+order: 5000

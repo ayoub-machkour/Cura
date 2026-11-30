@@ -1,0 +1,7 @@
+$kind: collection
+name: Admin & records
+description: |-
+  - Staff accounts: list, deactivate (access cut immediately on every device, including live connections), reactivate.
+  - Record reconciliation: patients register freely in the app; when the system detects an existing record
+    (same names + birth date), staff validate and the app record is merged into the historical one.
+order: 9000

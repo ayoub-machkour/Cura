@@ -1,0 +1,6 @@
+$kind: collection
+name: Public (no account)
+description: |-
+  Browse without an account: doctors, online services with prices, available slots.
+  An account is only needed to book. No personal data is exposed; rate-limited per IP.
+order: 1500

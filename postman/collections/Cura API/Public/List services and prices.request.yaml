@@ -1,0 +1,7 @@
+$kind: http-request
+name: 'Services and prices (no account)'
+method: GET
+url: '{{base_url}}/public/doctors/{{doctor_id}}/services?limit=50'
+order: 2000
+auth:
+  type: noauth

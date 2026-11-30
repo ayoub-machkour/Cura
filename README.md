@@ -142,7 +142,11 @@ Documentation interactive sur **`/docs`** (OpenAPI 3.1 générée depuis les sch
 | POST | `/api/v1/walk-ins` (patient sans RDV → salle d’attente) | secrétariat, admin, médecin (sa file) |
 | GET/POST | `/api/v1/me/family` · POST `/me/family/link` · DELETE `/me/family/:patientId` | patient (compte famille) |
 | POST/DELETE | `/api/v1/patients/:id/guardians[/:userId]` (rattachement au guichet) | personnel |
-| GET/PUT | `/api/v1/patients/:id/medical-profile` | patient (soi et ses proches), personnel |
+| GET/PUT | `/api/v1/patients/:id/medical-profile` | **médecin**, patient (soi et ses proches) |
+| GET | `/api/v1/patients/:id/appointments` (historique des visites, paginé) | personnel |
+| GET | `/api/v1/public/doctors` · `/public/doctors/:id/services` · `/public/doctors/:id/slots` (paginés) | **sans compte** |
+| GET · POST | `/api/v1/users` (paginé) · `/users/:id/deactivate` · `/users/:id/reactivate` | admin |
+| GET · POST | `/api/v1/patient-link-requests` (paginé) · `/:id/approve` · `/:id/reject` · POST `/patients/:id/link-requests` | personnel |
 | POST | `/api/v1/patients/:id/invitations` (code d’activation de l’app) | personnel |
 | POST | `/api/v1/auth/claim` (activer son compte avec le code) | public |
 | GET | `/api/v1/queue?doctorId=` (file du jour) | personnel (médecin : sa file) |
@@ -150,6 +154,7 @@ Documentation interactive sur **`/docs`** (OpenAPI 3.1 générée depuis les sch
 | GET | `/health/live` · `/health/ready` | public |
 
 **Pagination** par curseur (keyset) : `?limit=20&cursor=…` renvoie `{ data, page: { limit, nextCursor, hasMore } }`.
+**Toutes les listes sont paginées** (patients, médecins, soins, créneaux, RDV, agenda, historique, comptes, rapprochements, routes publiques), avec un `limit` maximal de 100. Seules exceptions, des listes **bornées par construction** et plafonnées en SQL : les proches d'un compte (10 au maximum), la file du jour (500 au maximum) et les créneaux alternatifs (3).
 Le coût reste constant quelle que soit la page, et le curseur est opaque et revalidé.
 
 ## Réservation concurrente
@@ -206,7 +211,7 @@ Le médecin reste libre d'appeler un autre patient. Le patient obtient sa place 
 - Livraison **au moins une fois** : dédupliquer par `id`, comparer `data.version`.
 - Le relais de l'outbox lit les événements avec `FOR UPDATE SKIP LOCKED`, sans doublon même avec plusieurs instances. L'adaptateur Redis relie les instances entre elles, et les événements publiés sont purgés après `OUTBOX_RETENTION_DAYS`.
 
-## Patients sans compte, walk-in et activation de l'app
+## Patients sans compte, walk-in, inscription et rapprochement des dossiers
 
 **Principe : le dossier patient appartient au cabinet, le compte appartient au patient.** Ce sont deux entités
 séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
@@ -217,17 +222,23 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
   - elle n'occupe pas l'agenda, car c'est la file qui la gère ;
   - la base garantit qu'un patient n'est **qu'une fois** en file (index unique) ;
   - un patient reparti sans consulter est clôturé par le personnel, et pourra revenir.
-- **Activation de l'app pour un patient déjà connu.** Le secrétariat génère un code (`POST /patients/:id/invitations`, ex. `K7QM-4XRP`), à imprimer ou dicter. Le patient saisit **code + date de naissance** dans l'app (`POST /auth/claim`). Son compte est rattaché à **son dossier existant** et il retrouve automatiquement tout son historique, sans doublon.
+- **Consulter sans compte.** Un patient, même éloigné, voit les médecins, les soins réservables en ligne avec leur prix et les créneaux libres (`/api/v1/public/...`). Un compte n'est demandé **que pour réserver**.
+- **Inscription libre, sans code.** `POST /auth/register` : le patient réserve immédiatement.
+- **Patient déjà venu au cabinet : rapprochement automatique.** À l'inscription (ou à l'ajout d'un proche), le système cherche un dossier historique **sans compte** portant les mêmes nom, prénom et date de naissance, sans tenir compte de la casse. Il crée alors une demande pour le secrétariat (`GET /patient-link-requests`).
+  - **Rien n'est révélé** à la personne qui s'inscrit : la réponse est identique, car savoir que « Mme X est patiente ici » est déjà une donnée de santé.
+  - Le secrétariat vérifie l'identité (au guichet, ou par téléphone) puis **valide** (`/approve`). La fusion se fait en une transaction, tout ou rien : RDV, proches, profil médical (union sans perte) et compte rejoignent le dossier historique. Le dossier créé par l'app est **archivé, jamais supprimé** (`merged_into`). La session du patient se met à jour automatiquement.
+  - Deux RDV en conflit entre les dossiers : refus explicite, rien n'est modifié.
+  - Un rapprochement non détecté (prénom écrit autrement) peut être signalé par le secrétariat (`POST /patients/:id/link-requests`).
   - Pas de rattachement automatique par téléphone : une famille partage un numéro, et les numéros sont recyclés.
-  - Code d'environ 40 bits, alphabet sans ambiguïté (pas de 0/O, 1/I/L), **stocké haché**, usage unique, expiration 7 jours, une seule invitation active par patient.
-  - Blocage après 5 dates de naissance erronées. Même réponse pour un code inconnu ou une mauvaise date, donc pas d'énumération. Le code n'apparaît jamais dans les logs.
-- **Nouveau patient inconnu du cabinet.** Inscription libre dans l'app (`POST /auth/register`).
+- **Code d'activation (optionnel).** `POST /patients/:id/invitations` puis `POST /auth/claim` ou `POST /me/family/link`. Il sert à rattacher sans attendre la validation (par exemple, le code est remis au guichet). Le code est stocké haché, à usage unique, expire en 7 jours, et se bloque après 5 dates de naissance erronées.
 
 ## Scénarios réels couverts
 
 | Scénario | Comportement |
 |---|---|
-| **Nouveau patient** | inscription dans l'app, choix du médecin, du soin (prix affiché) et du créneau |
+| **Nouveau patient, même éloigné** | consulte médecins, soins, prix et créneaux **sans compte**, puis s'inscrit librement et réserve |
+| **Patient déjà venu qui s'inscrit** | dossier historique détecté automatiquement ; un clic du secrétariat rattache tout son historique |
+| **Une secrétaire quitte le cabinet** | l'admin désactive son compte : accès coupé **immédiatement** sur tous ses appareils, connexions temps réel comprises |
 | **Patient déjà suivi, contrôle fixé par le médecin** | le personnel réserve avec `followUpOfId` : le contrôle reste rattaché à la visite d'origine (même patient, visite réalisée) |
 | **Famille** (parent + enfants, enfant adulte + parent âgé) | un compte gère les dossiers de ses proches (10 au maximum). Chaque proche garde **son** dossier, ses RDV, son historique et son profil médical. Le titulaire réserve pour chacun (`patientId`), voit tous les RDV de la famille et reçoit leurs notifications en temps réel |
 | Même enfant sur deux créneaux qui se chevauchent | refusé : « Yasmine a déjà un rendez-vous sur cet horaire. Choisissez un autre créneau ou un autre membre de la famille. » |
@@ -236,10 +247,13 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 | **Walk-in** | l'accueil propose de prendre un RDV, ou d'attendre un désistement (`POST /walk-ins`, groupe `walk_in`) |
 | **Annulation par le patient** | le créneau redevient réservable immédiatement. Les patients et le personnel qui consultent l'agenda le voient en direct (`watch_availability` → `slot.availability`, sans donnée personnelle) |
 | **Soins du médecin** | chaque médecin gère **ses** soins et leurs prix (`POST /appointment-types`), en plus des motifs communs du cabinet (ex. « Première consultation »). Un soin d'un autre médecin est refusé (`TYPE_NOT_OFFERED`) |
-| **Profil médical** | groupe sanguin, allergies, maladies chroniques, traitements en cours, opérations, contact d'urgence, notes. Renseigné par le patient (ou le parent) et par le cabinet. **Chaque modification est tracée** (champs, auteur, rôle, date), sans recopier les valeurs |
+| **Profil médical** | groupe sanguin, allergies, maladies chroniques, traitements en cours, opérations, contact d'urgence, notes. Renseigné par le patient (ou le parent) et par le **médecin**. **Chaque modification est tracée** (champs, auteur, rôle, date), sans recopier les valeurs |
+| **Historique d'un patient** | le cabinet consulte toutes ses visites (`GET /patients/:id/appointments`, paginé) |
 | **Tout comptabilisé au cabinet** | une seule base : tout ce qui est fait dans l'app apparaît immédiatement au guichet. La caisse viendra s'y brancher |
 
-**Confidentialité :** comme demandé, la secrétaire a accès au profil médical. Le secret médical impose souvent de réserver les antécédents au médecin. La règle est centralisée dans [`patient-access.ts`](apps/api/src/modules/family/patient-access.ts) et dans les routes du module `medical`, donc la restreindre plus tard ne demande qu'une modification.
+**Confidentialité (secret médical) :** le profil médical est réservé au **médecin** et au patient (ou au proche qui gère son dossier). Le secrétariat (personnel qui change) et l'admin (rôle technique) reçoivent un **403**, et chaque refus est journalisé. Ils gardent l'accès à l'administratif : identité, coordonnées, RDV, file d'attente. La règle est centralisée dans [`patient-access.ts`](apps/api/src/modules/family/patient-access.ts).
+
+**Révocation immédiate des sessions :** un jeton d'accès (JWT) reste normalement valide 15 min. À la désactivation d'un compte (ou au rapprochement de dossiers), l'instant de révocation est enregistré dans Redis et vérifié à chaque requête (~1 ms). Les WebSockets de toutes les instances sont coupés par pub/sub, et les refresh tokens sont révoqués en base. Si Redis est indisponible, la vérification est ignorée (journalisée) et l'accès s'éteint au plus tard à l'expiration du jeton.
 
 **Anti-accaparement.** En ligne, un patient a au plus `BOOKING_MAX_ACTIVE_PER_PATIENT` RDV à venir (3 par défaut, sans limite pour le secrétariat). Les réservations d'un même patient sont sérialisées (verrou sur son dossier) : 5 réservations simultanées donnent exactement 3 RDV.
 

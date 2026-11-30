@@ -1,7 +1,7 @@
 $kind: http-request
 name: 'List appointment types'
 method: GET
-url: '{{base_url}}/appointment-types'
+url: '{{base_url}}/appointment-types?limit=50'
 order: 1000
 scripts:
   - type: afterResponse

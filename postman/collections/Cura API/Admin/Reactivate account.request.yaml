@@ -1,0 +1,5 @@
+$kind: http-request
+name: 'Reactivate account (admin)'
+method: POST
+url: '{{base_url}}/users/{{user_id}}/reactivate'
+order: 3000

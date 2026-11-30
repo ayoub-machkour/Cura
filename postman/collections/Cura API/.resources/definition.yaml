@@ -56,6 +56,10 @@ variables:
   - key: dependent_id
     value: ''
     description: 'Relative managed by the family account (set by Family requests)'
+  - key: user_id
+    value: ''
+  - key: link_request_id
+    value: ''
   - key: hold_token
     value: ''
     description: 'Set by Hold slot, consumed by Book appointment'
