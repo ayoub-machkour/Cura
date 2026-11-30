@@ -50,3 +50,5 @@ export function toPage<Row, Dto>(
 /** Curseurs typiques. */
 export const TimeIdCursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 export const NameIdCursor = z.tuple([z.string().max(100), z.string().max(100), z.uuid()]);
+/** Motifs / soins : (communs d'abord, libellé, id). */
+export const GroupLabelIdCursor = z.tuple([z.number().int().min(0).max(1), z.string().max(120), z.uuid()]);

@@ -24,6 +24,7 @@ import {
   type SubscribeAck,
   SubscribeRequest,
 } from '@cura/shared';
+import { isSessionRevoked, type SessionRevocationStore } from '../../common/security/session-revocation';
 import type { AccessTokenService, AuthPrincipal } from '../../common/security/tokens';
 import { COOKIE } from '../../http/cookies';
 
@@ -32,6 +33,8 @@ export const rooms = {
   patient: (patientId: string) => `patient:${patientId}`,
   /** Disponibilités d'un médecin : aucune donnée personnelle, ouvert à tout utilisateur connecté. */
   availability: (doctorId: string) => `availability:${doctorId}`,
+  /** Toutes les connexions d'un utilisateur (coupure immédiate à la révocation). */
+  user: (userId: string) => `user:${userId}`,
 };
 
 /** Nombre maximal de salles « médecin » suivies par une connexion. */
@@ -75,10 +78,11 @@ export interface RealtimeOptions {
   keyPrefix: string;
   /** Dossiers gérés par un compte patient (lui + ses proches). */
   managedPatientIds: (principal: AuthPrincipal) => Promise<string[]>;
+  revocations: SessionRevocationStore;
 }
 
 export const realtimeGateway = fp<RealtimeOptions>(
-  async (app, { tokens, allowedOrigins, redis, keyPrefix, managedPatientIds }) => {
+  async (app, { tokens, allowedOrigins, redis, keyPrefix, managedPatientIds, revocations }) => {
     const allowed = new Set(allowedOrigins);
     const log = app.log.child({ module: 'realtime' });
 
@@ -112,6 +116,13 @@ export const realtimeGateway = fp<RealtimeOptions>(
         log.info({ event: 'realtime.auth_failed' }, 'websocket authentication failed');
         return next(new Error('UNAUTHORIZED'));
       }
+      const revoked = await isSessionRevoked(revocations, session.principal.sub, session.issuedAtMs, (err) =>
+        log.warn({ err, event: 'realtime.revocation_check_skipped' }, 'session revocation check skipped (redis unavailable)'),
+      );
+      if (revoked) {
+        log.info({ event: 'realtime.session_revoked', userId: session.principal.sub }, 'websocket rejected: session revoked');
+        return next(new Error('SESSION_REVOKED'));
+      }
       socket.data.principal = session.principal;
       socket.data.expiresAt = session.expiresAt;
       try {
@@ -137,6 +148,7 @@ export const realtimeGateway = fp<RealtimeOptions>(
       // Patient : ses RDV et ceux de ses proches (un parent est notifié pour ses enfants).
       for (const patientId of socket.data.patientIds) void socket.join(rooms.patient(patientId));
       if (principal.role === 'doctor' && principal.did) void socket.join(rooms.doctor(principal.did));
+      void socket.join(rooms.user(principal.sub));
 
       const handle = (action: 'subscribe' | 'unsubscribe') => (payload: unknown, ack?: (res: SubscribeAck) => void) => {
         const reply = (res: SubscribeAck) => (typeof ack === 'function' ? ack(res) : undefined);
@@ -193,6 +205,12 @@ export const realtimeGateway = fp<RealtimeOptions>(
       slog.debug('realtime connected');
     });
 
+    // Révocation (compte désactivé, dossier fusionné) : chaque instance coupe SES connexions de l'utilisateur.
+    const unsubscribeRevocations = await revocations.subscribe((userId) => {
+      log.info({ event: 'realtime.sessions_closed', userId }, 'closing websocket sessions of revoked user');
+      io.local.in(rooms.user(userId)).disconnectSockets(true);
+    });
+
     app.decorate('io', io);
 
     // Arrêt : on coupe les clients AVANT que Fastify ferme le serveur HTTP.
@@ -203,7 +221,7 @@ export const realtimeGateway = fp<RealtimeOptions>(
     app.addHook('onClose', async () => {
       // io.close() ferme aussi le serveur HTTP, déjà fermé par Fastify : l'erreur éventuelle est sans objet.
       await new Promise<void>((resolve) => io.close(() => resolve()));
-      await Promise.allSettled([pub.quit(), sub.quit()]);
+      await Promise.allSettled([pub.quit(), sub.quit(), unsubscribeRevocations()]);
     });
   },
   { name: 'realtime-gateway', dependencies: ['@fastify/cookie'] },

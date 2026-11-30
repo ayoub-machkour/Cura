@@ -20,9 +20,12 @@ import { patientsRoutes } from './modules/patients/patients.routes';
 import { familyRoutes } from './modules/family/family.routes';
 import { medicalRoutes } from './modules/medical/medical.routes';
 import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
+import { publicRoutes } from './modules/public/public.routes';
 import { queueRoutes } from './modules/queue/queue.routes';
+import { recordsRoutes } from './modules/records/records.routes';
 import { realtimeGateway } from './modules/realtime/realtime.gateway';
 import { slotsRoutes } from './modules/slots/slots.routes';
+import { usersRoutes } from './modules/users/users.routes';
 import { visitsRoutes, walkInRoutes } from './modules/visits/visits.routes';
 
 export const API_PREFIX = '/api/v1';
@@ -74,7 +77,7 @@ export async function buildApp(c: Container) {
   await app.register(errorHandling);
 
   await app.register(security, { env, redis: c.redis });
-  await app.register(authGuard, { tokens: c.accessTokens });
+  await app.register(authGuard, { tokens: c.accessTokens, revocations: c.revocations });
   if (env.SWAGGER_ENABLED) await app.register(swaggerDocs);
 
   await app.register(realtimeGateway, {
@@ -83,6 +86,7 @@ export async function buildApp(c: Container) {
     redis: c.redis,
     keyPrefix: env.REDIS_KEY_PREFIX,
     managedPatientIds: (principal) => c.access.managedPatientIds(principal),
+    revocations: c.revocations,
   });
 
   await app.register(healthRoutes({ pool: c.pool, redis: c.redis }));
@@ -113,6 +117,9 @@ export async function buildApp(c: Container) {
       await v1.register(onboardingRoutes(c.services.onboarding, cookieConfig, env.RATE_LIMIT_AUTH_MAX));
       await v1.register(familyRoutes(c.services.family, c.services.onboarding));
       await v1.register(medicalRoutes(c.services.medical));
+      await v1.register(usersRoutes(c.services.users));
+      await v1.register(publicRoutes(c.services.public, env.RATE_LIMIT_PUBLIC_MAX));
+      await v1.register(recordsRoutes(c.services.records));
     },
     { prefix: API_PREFIX },
   );

@@ -2,8 +2,9 @@
  * Catalogue des soins / motifs. Le médecin gère SES soins et leurs prix ; l'admin gère tout,
  * y compris les motifs communs au cabinet (ex. « Première consultation »).
  */
-import type { AppointmentTypeDto, CreateAppointmentTypeRequest, UpdateAppointmentTypeRequest } from '@cura/shared';
+import type { AppointmentTypeDto, CreateAppointmentTypeRequest, ListAppointmentTypesQuery, Page, UpdateAppointmentTypeRequest } from '@cura/shared';
 import { ForbiddenError, NotFoundError } from '../../common/errors';
+import { decodeCursor, GroupLabelIdCursor, toPage } from '../../common/pagination';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { AppLogger } from '../../infra/logger';
 import type { AppointmentTypesRepository } from './appointment-types.repository';
@@ -37,9 +38,16 @@ export class AppointmentTypesService {
     return type;
   }
 
-  /** Un patient ne voit que les soins actifs réservables en ligne ; le personnel voit tout. */
-  async listFor(principal: AuthPrincipal, doctorId?: string): Promise<AppointmentTypeDto[]> {
+  /** Un patient ne voit que les soins actifs réservables en ligne ; le personnel voit tout. Paginé. */
+  async listFor(principal: AuthPrincipal, query: ListAppointmentTypesQuery): Promise<Page<AppointmentTypeDto>> {
     const isPatient = principal.role === 'patient';
-    return this.repo.list({ onlyActive: isPatient, onlyOnline: isPatient, doctorId });
+    const rows = await this.repo.list({
+      onlyActive: isPatient,
+      onlyOnline: isPatient,
+      doctorId: query.doctorId,
+      limit: query.limit,
+      after: decodeCursor(query.cursor, GroupLabelIdCursor),
+    });
+    return toPage(rows, query.limit, ({ sortGroup: _g, ...type }) => type, (r) => [r.sortGroup, r.label, r.id]);
   }
 }

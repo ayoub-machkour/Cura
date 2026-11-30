@@ -24,6 +24,7 @@ export const swaggerDocs = fp(
         },
         servers: [{ url: '/' }],
         tags: [
+          { name: 'public', description: 'Consultation sans compte : médecins, soins et prix, créneaux libres' },
           { name: 'auth', description: 'Session, refresh token, comptes' },
           { name: 'patients' },
           { name: 'doctors' },

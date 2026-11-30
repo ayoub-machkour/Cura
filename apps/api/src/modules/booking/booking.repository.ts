@@ -137,7 +137,7 @@ export class BookingRepository {
   }
 
   async findPatientFirstName(patientId: string): Promise<string | null> {
-    const { rows } = await this.pool.query<{ firstName: string }>(`SELECT first_name AS "firstName" FROM patients WHERE id = $1`, [patientId]);
+    const { rows } = await this.pool.query<{ firstName: string }>(`SELECT first_name AS "firstName" FROM patients WHERE id = $1 AND deleted_at IS NULL`, [patientId]);
     return rows[0]?.firstName ?? null;
   }
 

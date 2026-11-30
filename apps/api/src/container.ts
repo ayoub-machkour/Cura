@@ -7,6 +7,7 @@ import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { type Clock, systemClock } from './common/clock';
 import { type PasswordHasher, ScryptPasswordHasher } from './common/security/password-hasher';
+import { RedisSessionRevocationStore, type SessionRevocationStore } from './common/security/session-revocation';
 import { AccessTokenService } from './common/security/tokens';
 import type { Env } from './config/env';
 import { createPool } from './infra/db/pool';
@@ -32,11 +33,16 @@ import { MedicalRepository } from './modules/medical/medical.repository';
 import { MedicalService } from './modules/medical/medical.service';
 import { OnboardingRepository } from './modules/onboarding/onboarding.repository';
 import { OnboardingService } from './modules/onboarding/onboarding.service';
+import { PublicService } from './modules/public/public.service';
+import { RecordsRepository } from './modules/records/records.repository';
+import { RecordsService } from './modules/records/records.service';
 import { QueueRepository } from './modules/queue/queue.repository';
 import { QueueService } from './modules/queue/queue.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
+import { UsersRepository } from './modules/users/users.repository';
+import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
 
 export interface ContainerOverrides {
@@ -45,6 +51,7 @@ export interface ContainerOverrides {
   clock?: Clock;
   hasher?: PasswordHasher;
   holds?: SlotHoldStore;
+  revocations?: SessionRevocationStore;
 }
 
 export function createContainer(env: Env, logger: AppLogger, overrides: ContainerOverrides = {}) {
@@ -65,6 +72,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const onboardingRepo = new OnboardingRepository(pool);
   const familyRepo = new FamilyRepository(pool);
   const medicalRepo = new MedicalRepository(pool);
+  const usersRepo = new UsersRepository(pool);
+  const recordsRepo = new RecordsRepository(pool);
 
   // Règle d'accès unique (patient : soi + proches ; médecin : son agenda ; secrétariat/admin : tout).
   const access = new PatientAccess(familyRepo);
@@ -78,6 +87,10 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
   });
   const holds = overrides.holds ?? new RedisSlotHoldStore(redis);
+  // Conservé un peu plus longtemps que la durée de vie d'un access token.
+  const revocations =
+    overrides.revocations ??
+    new RedisSessionRevocationStore(redis, (env.ACCESS_TOKEN_TTL_SECONDS + 60) * 1000, `${env.REDIS_KEY_PREFIX}session-revoked`);
 
   // Services (logique métier)
   const coreServices = {
@@ -85,6 +98,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       tx,
       auth: authRepo,
       patients: patientsRepo,
+      records: recordsRepo,
       hasher,
       accessTokens,
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
@@ -128,12 +142,30 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'visits' }),
     }),
     queue: new QueueService(queueRepo, clock, access),
-    family: new FamilyService({ tx, family: familyRepo, patients: patientsRepo, users: authRepo, logger: logger.child({ module: 'family' }) }),
+    family: new FamilyService({
+      tx,
+      family: familyRepo,
+      patients: patientsRepo,
+      users: authRepo,
+      records: recordsRepo,
+      logger: logger.child({ module: 'family' }),
+    }),
+    records: new RecordsService({
+      tx,
+      records: recordsRepo,
+      medical: medicalRepo,
+      patients: patientsRepo,
+      revocations,
+      clock,
+      logger: logger.child({ module: 'records' }),
+    }),
     medical: new MedicalService({ tx, repo: medicalRepo, access, logger: logger.child({ module: 'medical' }) }),
+    users: new UsersService({ tx, users: usersRepo, revocations, clock, logger: logger.child({ module: 'users' }) }),
   };
   // Services qui dépendent d'autres services.
   const services = {
     ...coreServices,
+    public: new PublicService({ doctors: doctorsRepo, types: typesRepo, slots: coreServices.slots }),
     onboarding: new OnboardingService({
       tx,
       onboarding: onboardingRepo,
@@ -156,6 +188,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     tx,
     clock,
     access,
+    revocations,
     repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo },
     hasher,
     services,

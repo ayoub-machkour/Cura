@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { FamilyRelationship } from '@cura/shared';
+import { type FamilyRelationship, LIMITS } from '@cura/shared';
 import { ConflictError } from '../../common/errors';
 import { type Db, isConstraintViolation } from '../../infra/db/transaction';
 import type { PatientRecord } from '../patients/patients.repository';
@@ -32,8 +32,9 @@ export class FamilyRepository {
          FROM patient_guardians g
          JOIN patients p ON p.id = g.patient_id AND p.deleted_at IS NULL
         WHERE g.user_id = $1
-        ORDER BY p.birth_date, p.first_name`,
-      [userId],
+        ORDER BY p.birth_date, p.first_name
+        LIMIT $2`,
+      [userId, LIMITS.maxDependents],
     );
     return rows;
   }

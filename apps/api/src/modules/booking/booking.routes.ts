@@ -9,6 +9,7 @@ import {
   IdParams,
   ListAgendaQuery,
   ListMyAppointmentsQuery,
+  ListPatientAppointmentsQuery,
   SlotHoldResponse,
   SlotParams,
   SlotUnavailableResponse,
@@ -66,6 +67,17 @@ export const bookingRoutes =
         response: { 200: AppointmentPage, ...errors },
       },
     }, async (req) => service.listMine(principalOf(req), req.query));
+
+    app.get('/patients/:id/appointments', {
+      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      schema: {
+        tags: ['patients'],
+        summary: 'Historique des visites d’un patient (passées par défaut, paginé)',
+        params: IdParams,
+        querystring: ListPatientAppointmentsQuery,
+        response: { 200: AppointmentPage, ...errors },
+      },
+    }, async (req) => service.listForPatientRecord(req.params.id, req.query));
 
     app.get('/appointments', {
       onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],

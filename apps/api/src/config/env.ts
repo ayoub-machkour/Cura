@@ -45,6 +45,8 @@ export const EnvObject = z
 
     RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
     RATE_LIMIT_AUTH_MAX: z.coerce.number().int().min(1).default(10),
+    /** Consultation publique (sans compte) : requêtes par minute et par IP. */
+    RATE_LIMIT_PUBLIC_MAX: z.coerce.number().int().min(1).default(120),
 
     SWAGGER_ENABLED: booleanString.default(false),
 

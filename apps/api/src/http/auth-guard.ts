@@ -12,6 +12,7 @@ import fp from 'fastify-plugin';
 import type { FastifyReply, FastifyRequest, onRequestAsyncHookHandler } from 'fastify';
 import type { Role } from '@cura/shared';
 import { ForbiddenError, UnauthorizedError } from '../common/errors';
+import { isSessionRevoked, type SessionRevocationStore } from '../common/security/session-revocation';
 import { type AccessTokenService, type AuthPrincipal, safeEqual } from '../common/security/tokens';
 import { COOKIE, CSRF_HEADER } from './cookies';
 
@@ -42,8 +43,8 @@ export function principalOf(req: FastifyRequest): AuthPrincipal {
   return req.principal;
 }
 
-export const authGuard = fp<{ tokens: AccessTokenService }>(
-  async (app, { tokens }) => {
+export const authGuard = fp<{ tokens: AccessTokenService; revocations: SessionRevocationStore }>(
+  async (app, { tokens, revocations }) => {
     app.decorateRequest('principal', null);
 
     app.decorate('authenticate', async (req: FastifyRequest, _reply: FastifyReply) => {
@@ -51,8 +52,15 @@ export const authGuard = fp<{ tokens: AccessTokenService }>(
       const token = bearer ?? req.cookies[COOKIE.access];
       if (!token) throw new UnauthorizedError();
 
-      const principal = tokens.verify(token);
-      if (!principal) throw new UnauthorizedError('TOKEN_INVALID', 'Session expirée ou invalide');
+      const session = tokens.verifySession(token);
+      if (!session) throw new UnauthorizedError('TOKEN_INVALID', 'Session expirée ou invalide');
+      const { principal } = session;
+
+      // Compte désactivé ou dossier fusionné depuis l'émission du jeton : accès coupé immédiatement.
+      const revoked = await isSessionRevoked(revocations, principal.sub, session.issuedAtMs, (err) =>
+        req.log.warn({ err, event: 'auth.revocation_check_skipped' }, 'session revocation check skipped (redis unavailable)'),
+      );
+      if (revoked) throw new UnauthorizedError('SESSION_REVOKED', 'Votre session a été fermée. Veuillez vous reconnecter.');
 
       // Le navigateur envoie les cookies automatiquement → CSRF possible. Pas avec un Bearer.
       if (!bearer) assertCsrf(req);

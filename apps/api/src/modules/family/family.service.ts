@@ -9,6 +9,7 @@ import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { PatientsRepository } from '../patients/patients.repository';
+import type { RecordsRepository } from '../records/records.repository';
 import { toPatientDto } from '../patients/patients.service';
 import type { FamilyRepository } from './family.repository';
 
@@ -23,6 +24,7 @@ interface Deps {
   family: FamilyRepository;
   patients: PatientsRepository;
   users: AuthRepository;
+  records: RecordsRepository;
   logger: AppLogger;
 }
 
@@ -50,6 +52,8 @@ export class FamilyService {
         db,
       );
       await family.link({ userId: principal.sub, patientId: patient.id, relationship: input.relationship, createdBy: principal.sub }, db);
+      // Enfant déjà suivi au cabinet ? Proposé au secrétariat pour rattacher son historique.
+      await this.deps.records.createAutoMatchRequests(patient.id, db);
       return patient;
     });
 

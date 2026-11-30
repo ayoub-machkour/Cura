@@ -10,6 +10,7 @@ import { type AccessTokenService, randomToken, sha256Hex } from '../../common/se
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { PatientsRepository } from '../patients/patients.repository';
+import type { RecordsRepository } from '../records/records.repository';
 import type { AuthRepository, UserRecord } from './auth.repository';
 
 export const MAX_FAILED_LOGINS = 5;
@@ -35,6 +36,7 @@ interface AuthServiceDeps {
   tx: TransactionManager;
   auth: AuthRepository;
   patients: PatientsRepository;
+  records: RecordsRepository;
   hasher: PasswordHasher;
   accessTokens: AccessTokenService;
   refreshTtlDays: number;
@@ -67,7 +69,10 @@ export class AuthService {
         },
         db,
       );
-      return this.deps.auth.createUser({ email: input.email, passwordHash, role: 'patient', patientId: patient.id }, db);
+      const user = await this.deps.auth.createUser({ email: input.email, passwordHash, role: 'patient', patientId: patient.id }, db);
+      // Déjà venu au cabinet ? Proposé au secrétariat, jamais révélé à la personne qui s'inscrit.
+      await this.deps.records.createAutoMatchRequests(patient.id, db);
+      return user;
     });
     this.deps.logger.info({ event: 'auth.registered', userId: user.id }, 'patient registered');
     return this.startSession(user, ctx);

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   AppointmentTypeDto,
-  AppointmentTypeList,
+  AppointmentTypePage,
   CreateAppointmentTypeRequest,
   ErrorResponse,
   IdParams,
@@ -20,11 +20,11 @@ export const appointmentTypesRoutes =
       onRequest: [app.authenticate],
       schema: {
         tags: ['appointment-types'],
-        summary: 'Soins et motifs (avec doctorId : ceux de ce médecin + les motifs communs)',
+        summary: 'Soins et motifs, paginé (avec doctorId : ceux de ce médecin + les motifs communs)',
         querystring: ListAppointmentTypesQuery,
-        response: { 200: AppointmentTypeList, ...errors },
+        response: { 200: AppointmentTypePage, ...errors },
       },
-    }, async (req) => ({ data: await service.listFor(principalOf(req), req.query.doctorId) }));
+    }, async (req) => service.listFor(principalOf(req), req.query));
 
     app.post('/appointment-types', {
       onRequest: [app.authenticate, app.authorize('admin', 'doctor')],

@@ -18,6 +18,7 @@ import type {
   BookAppointmentRequest,
   ListAgendaQuery,
   ListMyAppointmentsQuery,
+  ListPatientAppointmentsQuery,
   Page,
   SlotDto,
   SlotHoldResponse,
@@ -286,6 +287,19 @@ export class BookingService {
     if (query.patientId && !managed.includes(query.patientId)) throw new NotFoundError('Membre de la famille');
     const rows = await this.deps.appointments.listForPatients({
       patientIds: query.patientId ? [query.patientId] : managed,
+      scope: query.scope,
+      now: this.deps.clock.now(),
+      limit: query.limit,
+      after: decodeCursor(query.cursor, TimeIdCursor),
+    });
+    return toPage(rows, query.limit, toAppointmentDto, (r) => [r.startsAt.toISOString(), r.id]);
+  }
+
+  /** Historique d'un dossier pour le cabinet (le médecin y retrouve toutes les visites du patient). */
+  async listForPatientRecord(patientId: string, query: ListPatientAppointmentsQuery): Promise<Page<AppointmentDto>> {
+    if ((await this.deps.appointments.findPatientFirstName(patientId)) === null) throw new NotFoundError('Patient');
+    const rows = await this.deps.appointments.listForPatients({
+      patientIds: [patientId],
       scope: query.scope,
       now: this.deps.clock.now(),
       limit: query.limit,

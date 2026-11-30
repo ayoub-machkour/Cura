@@ -62,7 +62,9 @@ export class AccessTokenService {
   }
 
   sign(principal: AuthPrincipal): string {
-    return this.signer({ ...principal });
+    // `ims` : instant d'émission à la milliseconde (iat n'a qu'une précision à la seconde),
+    // nécessaire pour comparer précisément à un instant de révocation.
+    return this.signer({ ...principal, ims: Date.now() });
   }
 
   /** Retourne null si le jeton est invalide, expiré, ou si son contenu ne respecte pas le schéma. */
@@ -70,14 +72,15 @@ export class AccessTokenService {
     return this.verifySession(token)?.principal ?? null;
   }
 
-  /** Comme `verify`, avec la date d'expiration (connexions longues : WebSocket). */
-  verifySession(token: string): { principal: AuthPrincipal; expiresAt: Date } | null {
+  /** Comme `verify`, avec les dates d'émission et d'expiration (révocation, connexions longues). */
+  verifySession(token: string): { principal: AuthPrincipal; expiresAt: Date; issuedAtMs: number } | null {
     if (!token) return null;
     try {
       const payload = this.verifier(token) as Record<string, unknown>;
       const parsed = AuthPrincipal.safeParse(payload);
-      if (!parsed.success || typeof payload.exp !== 'number') return null;
-      return { principal: parsed.data, expiresAt: new Date(payload.exp * 1000) };
+      if (!parsed.success || typeof payload.exp !== 'number' || typeof payload.iat !== 'number') return null;
+      const issuedAtMs = typeof payload.ims === 'number' ? payload.ims : payload.iat * 1000;
+      return { principal: parsed.data, expiresAt: new Date(payload.exp * 1000), issuedAtMs };
     } catch {
       return null;
     }

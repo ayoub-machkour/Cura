@@ -69,17 +69,31 @@ export class AppointmentTypesRepository {
   }
 
   /**
-   * Liste courte (quelques dizaines de soins) : pas de pagination nécessaire.
+   * Liste paginée (keyset) : motifs communs du cabinet d'abord, puis soins des médecins, par libellé.
    * Avec `doctorId` : les soins de ce médecin + les motifs communs au cabinet.
    */
-  async list(options: { onlyActive: boolean; onlyOnline: boolean; doctorId?: string }): Promise<AppointmentTypeRecord[]> {
-    const { rows } = await this.pool.query<AppointmentTypeRecord>(
-      `SELECT ${COLUMNS} FROM appointment_types
+  async list(options: {
+    onlyActive: boolean;
+    onlyOnline: boolean;
+    doctorId?: string;
+    limit: number;
+    after?: readonly [number, string, string];
+  }): Promise<(AppointmentTypeRecord & { sortGroup: number })[]> {
+    const values: unknown[] = [options.onlyActive, options.onlyOnline, options.doctorId ?? null, options.limit + 1];
+    let keyset = '';
+    if (options.after) {
+      values.push(...options.after);
+      keyset = `AND ((doctor_id IS NOT NULL)::int, label, id) > ($5::int, $6, $7::uuid)`;
+    }
+    const { rows } = await this.pool.query<AppointmentTypeRecord & { sortGroup: number }>(
+      `SELECT ${COLUMNS}, (doctor_id IS NOT NULL)::int AS "sortGroup" FROM appointment_types
         WHERE ($1::boolean = false OR is_active)
           AND ($2::boolean = false OR bookable_online)
           AND ($3::uuid IS NULL OR doctor_id IS NULL OR doctor_id = $3::uuid)
-        ORDER BY doctor_id NULLS FIRST, label`,
-      [options.onlyActive, options.onlyOnline, options.doctorId ?? null],
+          ${keyset}
+        ORDER BY (doctor_id IS NOT NULL)::int, label, id
+        LIMIT $4`,
+      values,
     );
     return rows;
   }
