@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@/lib/format';
 import { formatPhone } from '@/lib/phone';
 import { fullName, useCreateInvitation, useLinkGuardian, usePatient, usePatientAppointments, useUpdatePatient } from './api';
+import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields, SEX_OPTIONS } from './PatientForm';
 
@@ -78,6 +79,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <FamilyCard patient={patient} />
         <AppAccessCard patient={patient} />
+        <DuplicateCard patient={patient} />
       </div>
 
       <Dialog open={editing} onOpenChange={setEditing} title="Modifier le dossier" size="lg">
