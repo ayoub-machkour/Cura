@@ -1,0 +1,10 @@
+$kind: collection
+name: Push Devices
+description: |-
+  Phones and tablets that receive reminder notifications (Expo push), in addition to email.
+
+  - The mobile app registers its Expo token after login (`PUT /me/push-tokens`, idempotent).
+  - On logout it unregisters it (`POST /me/push-tokens/unregister`).
+  - Max 10 active devices per account (the oldest are dropped). Uninstalled devices are disabled automatically.
+  - Notifications never contain the appointment reason (shown on the lock screen).
+order: 8000

@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Register this device for push notifications'
+method: PUT
+url: '{{base_url}}/me/push-tokens'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "token": "ExponentPushToken[postman-device-0001]",
+      "platform": "android"
+    }
