@@ -8,6 +8,7 @@ import { PatientsSection } from '@/features/patients/PatientsSection';
 import { QueuePage } from '@/features/queue/QueuePage';
 import { LinkRequestsPage } from '@/features/records/LinkRequestsPage';
 import { ServicesPage } from '@/features/services/ServicesPage';
+import { SlotsPage } from '@/features/slots/SlotsPage';
 import { AppShell } from './AppShell';
 import { RequireRole, RequireSession } from './guards';
 import { NAVIGATION } from './navigation';
@@ -19,6 +20,7 @@ const PAGES: Partial<Record<string, ReactNode>> = {
   '/patients': <PatientsSection />,
   '/rapprochements': <LinkRequestsPage />,
   '/soins': <ServicesPage />,
+  '/creneaux': <SlotsPage />,
 };
 
 function Pending() {
