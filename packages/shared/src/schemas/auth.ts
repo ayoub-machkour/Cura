@@ -32,7 +32,7 @@ export const CreateStaffUserRequest = z
     doctorId: Uuid.optional(),
   })
   .refine((v) => (v.role === 'doctor') === (v.doctorId !== undefined), {
-    error: 'doctorId est requis pour le rôle doctor, et interdit pour les autres rôles',
+    error: 'Choisissez le médecin lié à ce compte (uniquement pour le rôle Médecin)',
     path: ['doctorId'],
   });
 export type CreateStaffUserRequest = z.infer<typeof CreateStaffUserRequest>;
