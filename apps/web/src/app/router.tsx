@@ -9,6 +9,7 @@ import { QueuePage } from '@/features/queue/QueuePage';
 import { LinkRequestsPage } from '@/features/records/LinkRequestsPage';
 import { ServicesPage } from '@/features/services/ServicesPage';
 import { SlotsPage } from '@/features/slots/SlotsPage';
+import { StaffPage } from '@/features/staff/StaffPage';
 import { AppShell } from './AppShell';
 import { RequireRole, RequireSession } from './guards';
 import { NAVIGATION } from './navigation';
@@ -21,6 +22,7 @@ const PAGES: Partial<Record<string, ReactNode>> = {
   '/rapprochements': <LinkRequestsPage />,
   '/soins': <ServicesPage />,
   '/creneaux': <SlotsPage />,
+  '/personnel': <StaffPage />,
 };
 
 function Pending() {
