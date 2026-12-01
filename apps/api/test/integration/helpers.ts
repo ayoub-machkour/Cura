@@ -7,15 +7,37 @@ import { type App, buildApp } from '../../src/app';
 import { ScryptPasswordHasher } from '../../src/common/security/password-hasher';
 import { loadEnv } from '../../src/config/env';
 import { type Container, type ContainerOverrides, createContainer } from '../../src/container';
+import type { EmailMessage, EmailSender } from '../../src/infra/email';
 import { assertTestEnvironment } from './guard';
 
 /** Paramètres scrypt allégés : les tests restent rapides, le format reste identique. */
 export const FAST_HASHER = new ScryptPasswordHasher({ N: 2 ** 10, r: 8, p: 1 });
 export const PASSWORD = 'Test-Password-2026!';
 
+/** Remplace le SMTP en test : capture les emails (contenu vérifiable) et peut simuler des pannes. */
+export class CapturingEmailSender implements EmailSender {
+  readonly sent: EmailMessage[] = [];
+  /** Nombre de prochains envois qui échoueront (panne SMTP simulée). */
+  failNext = 0;
+  /** Destinataires dont l'envoi échoue toujours (adresse refusée). */
+  readonly rejected = new Set<string>();
+
+  async send(message: EmailMessage): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext--;
+      throw new Error('SMTP indisponible (simulation)');
+    }
+    if (this.rejected.has(message.to)) throw new Error(`Adresse refusée (simulation)`);
+    this.sent.push(message);
+  }
+
+  async close(): Promise<void> {}
+}
+
 export interface TestContext {
   app: App;
   c: Container;
+  email: CapturingEmailSender;
   close(): Promise<void>;
 }
 
@@ -26,12 +48,14 @@ export async function createTestContext(
   const raw = { ...process.env, ...envOverrides };
   assertTestEnvironment(raw);
   const env = loadEnv(raw);
-  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, ...overrides });
+  const email = new CapturingEmailSender();
+  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, ...overrides });
   const app = await buildApp(c);
   await app.ready();
   return {
     app,
     c,
+    email,
     async close() {
       await app.close();
       await c.close();

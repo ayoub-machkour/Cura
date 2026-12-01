@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { AccessTokenService } from '../../src/common/security/tokens';
+import { AppointmentActionTokens } from '../../src/modules/reminders/action-tokens';
+import { retryDelayMs } from '../../src/modules/reminders/reminder-dispatcher';
+import { buildReminderEmail, relativeDayLabel } from '../../src/modules/reminders/reminder-email';
+
+const AID = '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f';
+const base = {
+  clinicName: 'Cabinet Cura',
+  patientFirstName: 'Yasmine',
+  patientLastName: 'Amrani',
+  doctorLastName: 'Alaoui',
+  serviceLabel: 'Consultation',
+  startsAt: new Date('2030-01-20T09:00:00Z'), // 10:00 à Paris
+  timezone: 'Europe/Paris',
+  now: new Date('2030-01-19T09:00:00Z'),
+  confirmUrl: 'https://app.cura.test/rendez-vous/action?token=c',
+  cancelUrl: 'https://app.cura.test/rendez-vous/action?token=x',
+  manageUrl: 'https://app.cura.test/rendez-vous',
+};
+
+describe('contenu de l’email de rappel', () => {
+  it('J-1 : sujet clair, heure locale du cabinet, prénom du patient', () => {
+    const email = buildReminderEmail(base);
+    expect(email.subject).toBe('Rappel : rendez-vous de Yasmine demain à 10:00 avec Dr Alaoui');
+    expect(email.text).toContain('dimanche 20 janvier 2030 à 10:00');
+    expect(email.text).toContain('Motif : Consultation');
+    expect(email.html).toContain('Confirmer ma présence');
+    expect(email.html).toContain('href="https://app.cura.test/rendez-vous/action?token=x"');
+  });
+
+  it('H-2 : « aujourd’hui » ; RDV déjà confirmé → pas de bouton Confirmer', () => {
+    const email = buildReminderEmail({ ...base, now: new Date('2030-01-20T07:00:00Z'), confirmUrl: null });
+    expect(email.subject).toContain('aujourd’hui à 10:00');
+    expect(email.html).not.toContain('Confirmer ma présence');
+    expect(email.text).toContain('Votre présence est déjà confirmée');
+  });
+
+  it('« demain » se calcule sur le calendrier LOCAL du cabinet, pas sur 24 h', () => {
+    // 23:30 à Paris le 19, RDV le 20 à 08:00 : c'est bien « demain » (8 h 30 plus tard).
+    expect(relativeDayLabel(new Date('2030-01-20T07:00:00Z'), new Date('2030-01-19T22:30:00Z'), 'Europe/Paris')).toBe('demain');
+    // Même écart, mais à 00:30 à Paris le 20 : c'est « aujourd'hui ».
+    expect(relativeDayLabel(new Date('2030-01-20T07:00:00Z'), new Date('2030-01-19T23:30:00Z'), 'Europe/Paris')).toBe('aujourd’hui');
+    expect(relativeDayLabel(new Date('2030-01-25T09:00:00Z'), new Date('2030-01-20T09:00:00Z'), 'Europe/Paris')).toBe('le vendredi 25 janvier');
+  });
+
+  it('échappe toute valeur insérée dans le HTML', () => {
+    const email = buildReminderEmail({ ...base, clinicName: 'Cabinet <b>"Cura"</b>', serviceLabel: 'Soin & suivi' });
+    expect(email.html).toContain('Cabinet &lt;b&gt;&quot;Cura&quot;&lt;/b&gt;');
+    expect(email.html).toContain('Soin &amp; suivi');
+    expect(email.html).not.toContain('<b>"Cura"</b>');
+  });
+});
+
+describe('jetons des liens d’action', () => {
+  const tokens = new AppointmentActionTokens('a'.repeat(40));
+
+  it('portent un RDV et une action, vérifiés sans état', () => {
+    const token = tokens.sign(AID, 'cancel', new Date(Date.now() + 3_600_000));
+    expect(tokens.verify(token)).toEqual({ ok: true, appointmentId: AID, action: 'cancel' });
+  });
+
+  it('expirés → « expired » ; falsifiés ou d’un autre secret → « invalid »', () => {
+    expect(tokens.verify(tokens.sign(AID, 'confirm', new Date(Date.now() - 1000)))).toEqual({ ok: false, reason: 'expired' });
+    const other = new AppointmentActionTokens('b'.repeat(40)).sign(AID, 'confirm', new Date(Date.now() + 3_600_000));
+    expect(tokens.verify(other)).toEqual({ ok: false, reason: 'invalid' });
+    expect(tokens.verify('not.a.token')).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('un jeton de SESSION ne vaut jamais lien d’action (audience différente), même avec le même secret', () => {
+    const session = new AccessTokenService({ secret: 'a'.repeat(40), issuer: 'cura-api', audience: 'cura-clients', ttlSeconds: 900 }).sign({
+      sub: AID,
+      role: 'patient',
+      pid: AID,
+      did: null,
+    });
+    expect(tokens.verify(session)).toEqual({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('délais de nouvel essai', () => {
+  it('1, 2, 4, 8 min… plafonnés à 1 h', () => {
+    expect([1, 2, 3, 4].map(retryDelayMs)).toEqual([60_000, 120_000, 240_000, 480_000]);
+    expect(retryDelayMs(20)).toBe(3_600_000);
+  });
+});

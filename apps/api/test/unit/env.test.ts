@@ -7,6 +7,7 @@ const valid = {
   REDIS_URL: 'redis://:p@localhost:6379/0',
   JWT_ACCESS_SECRET: 'x'.repeat(32),
   CORS_ORIGINS: 'http://localhost:5173, http://localhost:8081',
+  EMAIL_ACTION_SECRET: 'e'.repeat(32),
 };
 
 describe('loadEnv', () => {
