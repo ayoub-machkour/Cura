@@ -14,6 +14,7 @@
  * Ce service ne contient AUCUN SQL : il orchestre les repositories dans une transaction.
  */
 import type {
+  AgendaEntryDto,
   AppointmentDto,
   BookAppointmentRequest,
   ListAgendaQuery,
@@ -313,7 +314,7 @@ export class BookingService {
     return toPage(rows, query.limit, toAppointmentDto, (r) => [r.startsAt.toISOString(), r.id]);
   }
 
-  async listAgenda(query: ListAgendaQuery): Promise<Page<AppointmentDto>> {
+  async listAgenda(query: ListAgendaQuery): Promise<Page<AgendaEntryDto>> {
     const rows = await this.deps.appointments.listForDoctor({
       doctorId: query.doctorId,
       from: new Date(query.from),
@@ -321,7 +322,12 @@ export class BookingService {
       limit: query.limit,
       after: decodeCursor(query.cursor, TimeIdCursor),
     });
-    return toPage(rows, query.limit, toAppointmentDto, (r) => [r.startsAt.toISOString(), r.id]);
+    return toPage(
+      rows,
+      query.limit,
+      (r) => ({ ...toAppointmentDto(r), patientFirstName: r.patientFirstName, patientLastName: r.patientLastName, patientPhone: r.patientPhone }),
+      (r) => [r.startsAt.toISOString(), r.id],
+    );
   }
 
   /**

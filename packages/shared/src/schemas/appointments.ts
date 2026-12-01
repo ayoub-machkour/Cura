@@ -68,6 +68,15 @@ export type AppointmentTransitionRequest = z.infer<typeof AppointmentTransitionR
 
 export const AppointmentPage = page(AppointmentDto);
 
+/** Ligne d'agenda du cabinet : le RDV et de quoi l'afficher (nom, téléphone pour rappeler). */
+export const AgendaEntryDto = AppointmentDto.extend({
+  patientFirstName: z.string(),
+  patientLastName: z.string(),
+  patientPhone: z.string(),
+});
+export type AgendaEntryDto = z.infer<typeof AgendaEntryDto>;
+export const AgendaPage = page(AgendaEntryDto);
+
 export const ListMyAppointmentsQuery = PaginationQuery.extend({
   scope: z.enum(['upcoming', 'past']).default('upcoming'),
   /** Filtrer sur un membre de la famille ; par défaut : soi-même ET tous ses proches. */

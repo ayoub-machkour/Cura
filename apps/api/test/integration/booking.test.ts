@@ -323,6 +323,8 @@ describe('créneaux et agenda (cabinet)', () => {
     const agenda = await ctx.app.inject({ method: 'GET', url: `/api/v1/appointments?doctorId=${doctorId}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, headers: as(secretary) });
     expect(agenda.statusCode).toBe(200);
     expect(agenda.json().data).toHaveLength(1);
+    // L'agenda affiche directement qui vient, sans requête supplémentaire par ligne.
+    expect(agenda.json().data[0]).toMatchObject({ patientId, patientFirstName: 'Patient', patientLastName: 'NomBAA', patientPhone: '+212600000001' });
   });
 
   it('chaque réservation écrit un événement dans l’outbox (même transaction)', async () => {

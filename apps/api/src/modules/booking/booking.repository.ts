@@ -49,6 +49,12 @@ export interface NewAppointment {
   followUpOfId?: string;
 }
 
+export interface AgendaRecord extends AppointmentRecord {
+  patientFirstName: string;
+  patientLastName: string;
+  patientPhone: string;
+}
+
 export interface OutboxEvent {
   aggregateType: string;
   aggregateId: string;
@@ -292,25 +298,27 @@ export class BookingRepository {
     return rows;
   }
 
-  /** Agenda d'un médecin (index ix_appointments_doctor_time). */
+  /** Agenda d'un médecin (index ix_appointments_doctor_time), avec l'identité du patient. */
   async listForDoctor(params: {
     doctorId: string;
     from: Date;
     to: Date;
     limit: number;
     after?: readonly [string, string];
-  }): Promise<AppointmentRecord[]> {
+  }): Promise<AgendaRecord[]> {
     const values: unknown[] = [params.doctorId, params.from, params.to, params.limit + 1];
     let keyset = '';
     if (params.after) {
       values.push(params.after[0], params.after[1]);
-      keyset = `AND (starts_at, id) > ($5::timestamptz, $6::uuid)`;
+      keyset = `AND (a.starts_at, a.id) > ($5::timestamptz, $6::uuid)`;
     }
-    const { rows } = await this.pool.query<AppointmentRecord>(
-      `SELECT ${COLUMNS} FROM appointments
-        WHERE doctor_id = $1 AND starts_at >= $2 AND starts_at < $3
+    const { rows } = await this.pool.query<AgendaRecord>(
+      `SELECT ${columns('a')}, p.first_name AS "patientFirstName", p.last_name AS "patientLastName", p.phone AS "patientPhone"
+         FROM appointments a
+         JOIN patients p ON p.id = a.patient_id
+        WHERE a.doctor_id = $1 AND a.starts_at >= $2 AND a.starts_at < $3
           ${keyset}
-        ORDER BY starts_at, id
+        ORDER BY a.starts_at, a.id
         LIMIT $4`,
       values,
     );

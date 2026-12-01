@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  AgendaPage,
   AppointmentDto,
   AppointmentPage,
   BookAppointmentRequest,
@@ -83,9 +84,9 @@ export const bookingRoutes =
       onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
       schema: {
         tags: ['appointments'],
-        summary: 'Agenda d’un médecin sur une période (paginé)',
+        summary: 'Agenda d’un médecin sur une période, avec le nom du patient (paginé)',
         querystring: ListAgendaQuery,
-        response: { 200: AppointmentPage, ...errors },
+        response: { 200: AgendaPage, ...errors },
       },
     }, async (req) => service.listAgenda(req.query));
   };
