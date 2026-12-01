@@ -33,6 +33,14 @@ describe('loadEnv', () => {
     expect((err as Error).message).not.toContain(secret);
   });
 
+  it('push : actif par défaut ; jeton Expo vide = non configuré, trop court = refusé', () => {
+    expect(loadEnv(valid).PUSH_ENABLED).toBe(true);
+    expect(loadEnv(valid).EXPO_ACCESS_TOKEN).toBeUndefined();
+    expect(loadEnv({ ...valid, EXPO_ACCESS_TOKEN: '' }).EXPO_ACCESS_TOKEN).toBeUndefined();
+    expect(loadEnv({ ...valid, PUSH_ENABLED: 'false' }).PUSH_ENABLED).toBe(false);
+    expect(() => loadEnv({ ...valid, EXPO_ACCESS_TOKEN: 'short' })).toThrow(/EXPO_ACCESS_TOKEN/);
+  });
+
   it('rejette une URL de base de données non PostgreSQL', () => {
     expect(() => loadEnv({ ...valid, DATABASE_URL: 'mysql://u:p@localhost/db' })).toThrow(/DATABASE_URL/);
   });

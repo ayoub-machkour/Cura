@@ -74,7 +74,8 @@ export const EnvObject = z
     PUSH_ENABLED: booleanString.default(true),
     EXPO_PUSH_URL: z.url().default('https://exp.host/--/api/v2/push'),
     /** Optionnel : « Enhanced security » d'Expo (seul le serveur peut envoyer). */
-    EXPO_ACCESS_TOKEN: z.string().min(10).optional(),
+    // Vide (« EXPO_ACCESS_TOKEN= » ou ${VAR:-} dans compose) = non configuré.
+    EXPO_ACCESS_TOKEN: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(10).optional()),
 
     /** Relais outbox → temps réel. */
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(10_000).default(500),
