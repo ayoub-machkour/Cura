@@ -3,6 +3,7 @@ import { AccessTokenService } from '../../src/common/security/tokens';
 import { AppointmentActionTokens } from '../../src/modules/reminders/action-tokens';
 import { retryDelayMs } from '../../src/modules/reminders/reminder-dispatcher';
 import { buildReminderEmail, relativeDayLabel } from '../../src/modules/reminders/reminder-email';
+import { buildReminderPush } from '../../src/modules/reminders/reminder-push';
 
 const AID = '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f';
 const base = {
@@ -49,6 +50,36 @@ describe('contenu de l’email de rappel', () => {
     expect(email.html).toContain('Cabinet &lt;b&gt;&quot;Cura&quot;&lt;/b&gt;');
     expect(email.html).toContain('Soin &amp; suivi');
     expect(email.html).not.toContain('<b>"Cura"</b>');
+  });
+});
+
+describe('contenu de la notification push', () => {
+  const push = (over: Partial<Parameters<typeof buildReminderPush>[0]> = {}) =>
+    buildReminderPush({
+      appointmentId: AID,
+      kind: 'day_before',
+      patientFirstName: 'Yasmine',
+      doctorLastName: 'Alaoui',
+      startsAt: base.startsAt,
+      timezone: 'Europe/Paris',
+      now: base.now,
+      canConfirm: true,
+      ...over,
+    });
+
+  it('court et clair : prénom, jour relatif, heure locale, médecin', () => {
+    expect(push()).toMatchObject({ title: 'Rappel de rendez-vous', body: 'Yasmine : demain à 10:00 avec Dr Alaoui', channelId: 'reminders' });
+  });
+
+  it('jamais le motif (affiché sur l’écran verrouillé) ; données minimales pour l’app', () => {
+    const content = push();
+    expect(JSON.stringify(content)).not.toContain('Consultation');
+    expect(content.data).toEqual({ type: 'appointment_reminder', appointmentId: AID, kind: 'day_before', canConfirm: true });
+  });
+
+  it('RDV déjà confirmé : catégorie sans bouton « Confirmer »', () => {
+    expect(push({ canConfirm: false })).toMatchObject({ categoryId: 'appointment_reminder_confirmed', data: { canConfirm: false } });
+    expect(push().categoryId).toBe('appointment_reminder');
   });
 });
 

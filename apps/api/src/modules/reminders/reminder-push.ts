@@ -1,0 +1,43 @@
+/**
+ * Contenu des notifications push de rappel — fonction PURE.
+ *
+ * Confidentialité : une notification s'affiche sur l'écran VERROUILLÉ. Elle ne contient
+ * jamais le motif (donnée de santé) : seulement le prénom, l'heure et le médecin.
+ * Les boutons « Confirmer / Annuler » (catégorie) sont gérés par l'application, qui appelle
+ * l'API authentifiée : aucun secret dans la notification.
+ */
+import type { ReminderPushData } from '@cura/shared';
+import { relativeDayLabel } from './reminder-email';
+
+export interface ReminderPushInput {
+  appointmentId: string;
+  kind: 'day_before' | 'two_hours_before';
+  patientFirstName: string;
+  doctorLastName: string;
+  startsAt: Date;
+  timezone: string;
+  now: Date;
+  canConfirm: boolean;
+}
+
+export interface ReminderPushContent {
+  title: string;
+  body: string;
+  data: ReminderPushData;
+  /** Catégorie iOS/Android déclarée par l'app : avec ou sans bouton « Confirmer ». */
+  categoryId: 'appointment_reminder' | 'appointment_reminder_confirmed';
+  /** Canal Android (créé par l'app) : l'utilisateur peut régler les rappels séparément. */
+  channelId: 'reminders';
+}
+
+export function buildReminderPush(input: ReminderPushInput): ReminderPushContent {
+  const time = new Intl.DateTimeFormat('fr-FR', { timeZone: input.timezone, hour: '2-digit', minute: '2-digit' }).format(input.startsAt);
+  const when = relativeDayLabel(input.startsAt, input.now, input.timezone);
+  return {
+    title: 'Rappel de rendez-vous',
+    body: `${input.patientFirstName} : ${when} à ${time} avec Dr ${input.doctorLastName}`,
+    data: { type: 'appointment_reminder', appointmentId: input.appointmentId, kind: input.kind, canConfirm: input.canConfirm },
+    categoryId: input.canConfirm ? 'appointment_reminder' : 'appointment_reminder_confirmed',
+    channelId: 'reminders',
+  };
+}
