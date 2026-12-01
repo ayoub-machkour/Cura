@@ -1,0 +1,226 @@
+/**
+ * Données de démonstration pour essayer l'application cabinet « en vrai » (développement uniquement).
+ *
+ *   pnpm --filter @cura/api seed:demo        (stack docker compose démarrée)
+ *
+ * Passe par l'API HTTP comme un vrai utilisateur : toutes les règles métier s'appliquent
+ * (validation, créneaux, délai de prévenance…). Ré-exécutable : ce qui existe déjà est réutilisé.
+ *
+ * Crée : un médecin (fuseau du Maroc), un compte secrétariat et un compte médecin, trois soins,
+ * les créneaux des trois prochaines semaines, une douzaine de patients, des rendez-vous et
+ * deux patients sans rendez-vous en salle d'attente.
+ */
+import { randomUUID } from 'node:crypto';
+
+const BASE = (process.env.SEED_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+/** Mot de passe des comptes de démonstration (développement local uniquement). */
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'demo-cura-cabinet';
+const TIMEZONE = 'Africa/Casablanca';
+
+// --- Garde-fous : jamais contre une API distante ni en production ---------------
+const host = new URL(BASE).hostname;
+if (!['localhost', '127.0.0.1'].includes(host) || process.env.NODE_ENV === 'production') {
+  console.error(`Refusé : les données de démonstration ne se créent que sur une API locale (reçu : ${host}).`);
+  process.exit(1);
+}
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  console.error('ADMIN_EMAIL et ADMIN_PASSWORD sont requis (fichier .env).');
+  process.exit(1);
+}
+
+// --- Client HTTP minimal : cookies de session, CSRF, rythme et 429 --------------
+const cookies = new Map<string, string>();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(`${status} ${code} : ${message}`);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    await sleep(120); // ~8 requêtes/s : sous les limites de Nginx et de l'API
+    const headers: Record<string, string> = { accept: 'application/json', cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join('; ') };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const csrf = cookies.get('cura_csrf');
+    if (method !== 'GET' && csrf) headers['x-csrf-token'] = csrf;
+    const res = await fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const [k, ...v] = pair!.split('=');
+      cookies.set(k!.trim(), v.join('='));
+    }
+    if (res.status === 429 && attempt < 5) {
+      await sleep(Number(res.headers.get('retry-after') ?? 5) * 1000);
+      continue;
+    }
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : undefined;
+    if (!res.ok) throw new HttpError(res.status, json?.code ?? 'HTTP', json?.message ?? text);
+    return json as T;
+  }
+}
+const get = <T>(path: string) => call<T>('GET', path);
+const post = <T>(path: string, body?: unknown) => call<T>('POST', path, body);
+
+/** Crée, ou ignore si l'API répond que cela existe déjà (409). */
+async function createOrSkip<T>(label: string, create: () => Promise<T>): Promise<T | null> {
+  try {
+    const created = await create();
+    console.log(`  + ${label}`);
+    return created;
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 409) {
+      console.log(`  = ${label} (déjà présent)`);
+      return null;
+    }
+    throw err;
+  }
+}
+
+type Page<T> = { data: T[]; page: { nextCursor: string | null } };
+type Doctor = { id: string; lastName: string; registrationNumber: string };
+type Service = { id: string; code: string; doctorId: string | null; durationMinutes: number; isActive: boolean };
+type Patient = { id: string; firstName: string; lastName: string; phone: string };
+type Slot = { id: string; startsAt: string };
+type Appointment = { id: string; version: number };
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+
+const PATIENTS = [
+  ['Amina', 'El Amrani', '1988-03-14', 'F', '+212612000101'],
+  ['Youssef', 'Haddad', '1975-11-02', 'M', '+212612000102'],
+  ['Fatima Zahra', 'Bennani', '1992-07-21', 'F', '+212612000103'],
+  ['Omar', 'Tazi', '1960-01-30', 'M', '+212612000104'],
+  ['Khadija', 'Alami', '1955-09-12', 'F', '+212612000105'],
+  ['Mehdi', 'Berrada', '2001-05-05', 'M', '+212612000106'],
+  ['Salma', 'Chraibi', '1999-12-24', 'F', '+212612000107'],
+  ['Hamza', 'Idrissi', '1983-04-18', 'M', '+212612000108'],
+  ['Leila', 'Fassi', '1970-08-09', 'F', '+212612000109'],
+  ['Driss', 'Ouazzani', '1948-02-27', 'M', '+212612000110'],
+  ['Nadia', 'Kettani', '1995-06-15', 'F', '+212612000111'],
+  ['Rayan', 'Sekkat', '2015-10-01', 'M', '+212612000112'],
+] as const;
+
+async function main() {
+  console.log(`Données de démonstration → ${BASE}`);
+  await post('/auth/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+
+  console.log('Médecin et comptes');
+  const doctors = await get<Page<Doctor>>('/doctors?limit=100');
+  let doctor = doctors.data.find((d) => d.registrationNumber === 'DEMO-CURA-1');
+  if (!doctor) {
+    doctor = await post<Doctor>('/doctors', {
+      firstName: 'Karim',
+      lastName: 'Benali',
+      specialty: 'Médecine générale',
+      registrationNumber: 'DEMO-CURA-1',
+      timezone: TIMEZONE,
+    });
+    console.log('  + Dr Benali');
+  } else console.log('  = Dr Benali (déjà présent)');
+  await createOrSkip('compte secrétariat accueil@demo.cura.ma', () =>
+    post('/users', { email: 'accueil@demo.cura.ma', password: DEMO_PASSWORD, role: 'secretary' }),
+  );
+  await createOrSkip('compte médecin dr.benali@demo.cura.ma', () =>
+    post('/users', { email: 'dr.benali@demo.cura.ma', password: DEMO_PASSWORD, role: 'doctor', doctorId: doctor.id }),
+  );
+
+  console.log('Soins');
+  const SERVICES = [
+    { code: 'CONSULT', label: 'Consultation', durationMinutes: 30, colorHex: '#0F766E', defaultPriceCents: 25000, bookableOnline: true },
+    { code: 'CONTROLE', label: 'Contrôle', durationMinutes: 15, colorHex: '#1D4ED8', defaultPriceCents: 15000, bookableOnline: true },
+    { code: 'ECG', label: 'Électrocardiogramme', durationMinutes: 30, colorHex: '#B45309', defaultPriceCents: 30000, bookableOnline: false },
+  ];
+  for (const s of SERVICES) await createOrSkip(s.label, () => post('/appointment-types', { ...s, doctorId: doctor.id }));
+  const services = (await get<Page<Service>>(`/appointment-types?doctorId=${doctor.id}&limit=100`)).data.filter(
+    (s) => s.doctorId === doctor.id && s.isActive,
+  );
+  const byCode = new Map(services.map((s) => [s.code, s]));
+
+  console.log('Créneaux (3 semaines, lundi → samedi)');
+  const today = new Date();
+  for (const [dayStart, dayEnd] of [
+    ['09:00', '12:30'],
+    ['14:30', '18:00'],
+  ]) {
+    const { created } = await post<{ created: number }>(`/doctors/${doctor.id}/slots/generate`, {
+      from: isoDay(today),
+      to: isoDay(addDays(today, 21)),
+      weekdays: [1, 2, 3, 4, 5, 6],
+      dayStart,
+      dayEnd,
+      slotMinutes: 30,
+      onlineBookable: true,
+    });
+    console.log(`  + ${created} créneau(x) ${dayStart}–${dayEnd}`);
+  }
+
+  console.log('Patients');
+  const patients: Patient[] = [];
+  for (const [firstName, lastName, birthDate, sex, phone] of PATIENTS) {
+    const found = (await get<Page<Patient>>(`/patients?q=${encodeURIComponent(phone)}&limit=5`)).data.find((p) => p.phone === phone);
+    if (found) {
+      patients.push(found);
+      continue;
+    }
+    patients.push(await post<Patient>('/patients', { firstName, lastName, birthDate, sex, phone }));
+    console.log(`  + ${firstName} ${lastName}`);
+  }
+
+  console.log('Rendez-vous (aujourd’hui et les 5 prochains jours)');
+  const period = `from=${encodeURIComponent(today.toISOString())}&to=${encodeURIComponent(addDays(today, 6).toISOString())}`;
+  const slots = (await get<Page<Slot>>(`/doctors/${doctor.id}/slots?${period}&limit=100`)).data;
+  const consult = byCode.get('CONSULT')!;
+  const controle = byCode.get('CONTROLE')!;
+  // Ré-exécution : on complète jusqu'à 24 rendez-vous actifs, sans en ajouter d'autres.
+  const existing = (await get<Page<{ status: string; slotId: string | null }>>(`/appointments?doctorId=${doctor.id}&${period}&limit=100`)).data.filter(
+    (a) => a.slotId !== null && ['scheduled', 'confirmed'].includes(a.status),
+  ).length;
+  const target = Math.max(0, 24 - existing);
+  let booked = 0;
+  // Un créneau sur deux environ, patients et soins en alternance (déterministe).
+  for (let i = 0; i < slots.length && booked < target; i += 2) {
+    const patient = patients[booked % patients.length]!;
+    const service = booked % 3 === 0 ? controle : consult;
+    const appointment = await post<Appointment>('/appointments', {
+      slotId: slots[i]!.id,
+      appointmentTypeId: service.id,
+      patientId: patient.id,
+      idempotencyKey: randomUUID(),
+    }).catch((err: unknown) => {
+      // Créneau déjà pris lors d'une exécution précédente, conflit horaire du patient… : on passe.
+      if (err instanceof HttpError && [409, 422].includes(err.status)) return null;
+      throw err;
+    });
+    if (!appointment) continue;
+    booked++;
+    if (booked % 2 === 0) await post(`/appointments/${appointment.id}/confirm`, { expectedVersion: appointment.version });
+  }
+  console.log(`  + ${booked} rendez-vous (${existing} déjà présents)`);
+
+  console.log('Salle d’attente : deux patients sans rendez-vous');
+  for (const patient of patients.slice(-2)) {
+    await createOrSkip(`${patient.firstName} ${patient.lastName}`, () =>
+      post('/walk-ins', { patientId: patient.id, doctorId: doctor.id, appointmentTypeId: consult.id }),
+    );
+  }
+
+  console.log('\nTerminé. Application cabinet : http://localhost:8080');
+  console.log(`  Secrétariat : accueil@demo.cura.ma / ${DEMO_PASSWORD}`);
+  console.log(`  Médecin     : dr.benali@demo.cura.ma / ${DEMO_PASSWORD}`);
+  console.log('  Admin       : le compte ADMIN_EMAIL de votre .env');
+}
+
+main().catch((err: unknown) => {
+  console.error('Échec :', err instanceof Error ? err.message : err);
+  process.exit(1);
+});
