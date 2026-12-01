@@ -1,6 +1,6 @@
 # Cura — Gestion de cabinet médical
 
-Monorepo **pnpm + Turborepo**, 100 % TypeScript : API Fastify, PostgreSQL, Redis, Nginx.
+Monorepo **pnpm + Turborepo**, 100 % TypeScript : API Fastify, PostgreSQL, Redis, Nginx, application cabinet React.
 Les contrats d'API et les règles de validation (Zod) sont partagés entre le serveur,
 l'application cabinet et l'application mobile.
 
@@ -12,8 +12,11 @@ Prérequis : Node ≥ 22.12, pnpm 9 (`corepack enable`), Docker Desktop.
 pnpm install
 cp .env.example .env                 # puis remplacer les valeurs « change-me »
 
-# Option A — tout dans Docker (bases, Redis, migrations, API, Nginx)
+# Option A — tout dans Docker (bases, Redis, migrations, API, Nginx + application cabinet)
 docker compose up -d --build
+pnpm --filter @cura/api create-admin # premier compte admin (ADMIN_EMAIL / ADMIN_PASSWORD du .env)
+pnpm --filter @cura/api seed:demo    # facultatif : données de démonstration (voir plus bas)
+# → Application cabinet : http://localhost:8080
 # → API : http://localhost:8080/api/v1   Swagger : http://localhost:8080/docs
 
 # Option B — infrastructure dans Docker, API en local (rechargement à chaud)
@@ -21,7 +24,22 @@ pnpm db:up                           # postgres, postgres-test, redis, redis-tes
 pnpm db:migrate                      # applique les migrations sur cura_dev
 pnpm --filter @cura/api create-admin # premier compte admin (ADMIN_EMAIL / ADMIN_PASSWORD du .env)
 pnpm --filter @cura/api dev          # → http://localhost:3000/docs
+
+# Application cabinet avec rechargement à chaud (passe par Nginx : docker compose démarré)
+pnpm --filter @cura/web dev          # → http://localhost:5173
 ```
+
+### Données de démonstration
+
+`pnpm --filter @cura/api seed:demo` crée, **via l'API** (toutes les règles métier s'appliquent), un médecin
+(Dr Benali, fuseau du Maroc), trois soins, trois semaines de créneaux, douze patients, des rendez-vous et deux
+patients sans rendez-vous en salle d'attente. Ré-exécutable sans doublon ; refuse toute API non locale.
+
+| Rôle | Email | Mot de passe |
+|---|---|---|
+| Secrétariat | `accueil@demo.cura.ma` | `demo-cura-cabinet` (ou `DEMO_PASSWORD`) |
+| Médecin | `dr.benali@demo.cura.ma` | idem |
+| Admin | `ADMIN_EMAIL` du `.env` | `ADMIN_PASSWORD` du `.env` |
 
 ## Architecture
 
@@ -43,6 +61,15 @@ cura/
 │   │       ├── *.service.ts        LOGIQUE MÉTIER : aucun SQL, aucun objet HTTP
 │   │       └── *.repository.ts     ACCÈS DONNÉES : SQL paramétré uniquement
 │   └── test/{unit,integration}/
+├── apps/web/                       application cabinet (React + Vite)
+│   ├── Dockerfile                  build → image Nginx qui sert l'application
+│   └── src/
+│       ├── app/                    routes (pages chargées à la demande), coquille, gardes, menu par rôle
+│       ├── components/ui/          bouton, champ, carte, badge, fenêtre, alertes…
+│       ├── components/form/        formulaires validés par les schémas partagés
+│       ├── features/<section>/     file, agenda, patients, rapprochements, soins, créneaux, personnel
+│       ├── lib/                    client API (session, CSRF), temps réel, dates, téléphone
+│       └── test/                   API simulée (MSW), socket simulé, rendu de l'application réelle
 ├── packages/
 │   ├── shared/                     constraints.ts (règles) + schémas Zod partagés
 │   └── db/migrations/              NNNN_nom.up.sql / NNNN_nom.down.sql
@@ -52,6 +79,35 @@ cura/
 ```
 
 Modules : `auth`, `patients`, `doctors`, `appointment-types`, `slots`, `booking`, `visits` (parcours de visite), `queue` (file d’attente), `realtime` (Socket.io + relais outbox), `health`.
+
+## Application cabinet
+
+Application web du **personnel** (accueil, médecins, administrateur), en français, servie par Nginx sur la
+**même origine** que l'API : cookies de session `SameSite=Strict`, aucune règle CORS à ouvrir.
+
+| Section | Rôles | Ce qu'on y fait |
+|---|---|---|
+| File d'attente | tous | En consultation, salle d'attente (à l'heure, sans RDV, en avance), attendus du jour. Arrivé, appeler, terminer, absent, reparti. Patient sans rendez-vous. **En direct** (Socket.io). |
+| Agenda | tous | Journée du médecin (fuseau du cabinet) : créneaux libres et rendez-vous avec le téléphone du patient. Réserver, confirmer, annuler. |
+| Patients | tous | Recherche par nom ou téléphone (« 06 12… »), dossier, rendez-vous et historique, compte famille, code d'activation de l'app, doublon. **Profil médical : médecin uniquement.** |
+| Dossiers à rapprocher | tous | Inscriptions dans l'app correspondant à un dossier existant : comparaison côte à côte, fusion confirmée. |
+| Soins et tarifs | médecin, admin | Durée, tarif (saisi en dirhams, envoyé en centimes), couleur, réservable en ligne ou non. |
+| Créneaux | accueil, admin | Ouverture des créneaux d'une période et de jours choisis. |
+| Personnel | admin | Médecins, comptes, désactivation immédiate. |
+
+**Principes**
+- **Une règle, un endroit** : chaque formulaire valide avec le schéma Zod de `@cura/shared`, le même que l'API et
+  que les contraintes de la base. Les erreurs de l'API (400 par champ, 409 métier) s'affichent sous le bon champ.
+- **Le menu reflète les droits de l'API** ; une URL tapée à la main hors de son rôle affiche « Accès réservé ».
+- **Concurrence** : chaque action sur un RDV envoie sa version ; si un collègue l'a modifié entre-temps, rien
+  n'est écrasé et la vue est rechargée. Une réservation garde la même clé d'idempotence (double clic, coupure
+  réseau) et propose les alternatives de l'API si le créneau vient d'être pris.
+- **Session** : jeton d'accès renouvelé une seule fois pour toutes les requêtes en cours ; à la déconnexion ou à
+  l'expiration, plus aucune donnée patient ne reste en mémoire. Le profil médical n'est jamais mis en cache.
+- **Sécurité navigateur** : CSP stricte (aucun script externe ni en ligne), polices auto-hébergées,
+  `X-Frame-Options: DENY`, HSTS en HTTPS.
+- **Performance** : chaque section est chargée à la demande ; les bibliothèques sont dans des fichiers mis en
+  cache un an (noms à empreinte), `index.html` n'est jamais mis en cache.
 
 ## Bases de données : dev, test et prod séparées
 
@@ -314,9 +370,17 @@ Le test vérifie après chaque scénario qu'il n'y a **aucune erreur serveur et 
 pnpm db:up                           # postgres-test + redis-test doivent tourner
 pnpm --filter @cura/api test         # unitaires + intégration
 pnpm --filter @cura/api test:unit    # sans Docker
+pnpm --filter @cura/web test         # application cabinet (sans Docker ni réseau)
+pnpm --filter @cura/web lint         # ESLint (règles des hooks React) ; format : prettier
 ```
 
-457 tests (97 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
+**Application cabinet** : 95 tests. Chacun monte l'application réelle (routes, gardes, coquille) face à une API
+simulée (MSW, toute requête non prévue fait échouer le test) et un socket simulé : connexion et rôles, file
+d'attente en direct, conflits de version, réservation avec alternatives, recherche et pagination, profil
+médical réservé au médecin, rapprochement, tarifs en dirhams, génération de créneaux, gestion du personnel,
+règles de validation partagées, dates aux changements d'heure.
+
+**API** : 458 tests (97 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
 - 50 réservations simultanées sur le même créneau : exactement 1 gagnant ;
 - rejeu idempotent ;
 - rotation et vol de refresh token ;
@@ -336,7 +400,8 @@ pnpm --filter @cura/api test:unit    # sans Docker
 
 Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à chaque push et pull request :
 - **typecheck et tous les tests** sur les conteneurs `postgres-test` et `redis-test` de `docker-compose.yml` (même configuration qu'en local, sans secret réel) ;
-- **construction de l'image Docker** de l'API et **vérification de la configuration Nginx** (`nginx -t`).
+- application cabinet : **lint, format, tests et build** de production ;
+- **construction des images Docker** (API, Nginx + application) et **vérification de la configuration Nginx** (`nginx -t`).
 
 ## Feuille de route
 
@@ -344,7 +409,8 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à cha
 - [ ] Caisse et facturation (tables prêtes : numérotation sans trou, factures immuables)
 - [x] Rappels J-1 / H-2 par email (confirmation / annulation depuis l'email)
 - [x] Notifications push (Expo) en complément de l'email
-- [ ] Application cabinet (React + Vite) et application mobile (Expo)
+- [x] Application cabinet (React + Vite)
+- [ ] Application mobile patient (Expo)
 - [x] CI GitHub Actions : typecheck et tous les tests à chaque push
 
 ## Postman
