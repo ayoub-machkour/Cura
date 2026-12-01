@@ -8,6 +8,7 @@ import { ScryptPasswordHasher } from '../../src/common/security/password-hasher'
 import { loadEnv } from '../../src/config/env';
 import { type Container, type ContainerOverrides, createContainer } from '../../src/container';
 import type { EmailMessage, EmailSender } from '../../src/infra/email';
+import type { PushMessage, PushReceipt, PushSender, PushTicket } from '../../src/infra/push';
 import { assertTestEnvironment } from './guard';
 
 /** Paramètres scrypt allégés : les tests restent rapides, le format reste identique. */
@@ -34,10 +35,38 @@ export class CapturingEmailSender implements EmailSender {
   async close(): Promise<void> {}
 }
 
+/** Remplace Expo en test : capture les notifications et simule appareils désinscrits / pannes. */
+export class CapturingPushSender implements PushSender {
+  readonly sent: PushMessage[] = [];
+  /** Jetons signalés « DeviceNotRegistered » dès l'envoi. */
+  readonly unregistered = new Set<string>();
+  /** Accusés de réception renvoyés par getReceipts (par ticket). */
+  readonly receipts = new Map<string, PushReceipt>();
+  failNext = 0;
+  private counter = 0;
+
+  async send(messages: PushMessage[]): Promise<PushTicket[]> {
+    if (this.failNext > 0) {
+      this.failNext--;
+      throw new Error('Expo indisponible (simulation)');
+    }
+    return messages.map((m) => {
+      if (this.unregistered.has(m.to)) return { ok: false, error: 'not registered', deviceNotRegistered: true };
+      this.sent.push(m);
+      return { ok: true, ticketId: `ticket-${++this.counter}` };
+    });
+  }
+
+  async getReceipts(ticketIds: string[]): Promise<Map<string, PushReceipt>> {
+    return new Map(ticketIds.filter((id) => this.receipts.has(id)).map((id) => [id, this.receipts.get(id)!]));
+  }
+}
+
 export interface TestContext {
   app: App;
   c: Container;
   email: CapturingEmailSender;
+  push: CapturingPushSender;
   close(): Promise<void>;
 }
 
@@ -49,13 +78,15 @@ export async function createTestContext(
   assertTestEnvironment(raw);
   const env = loadEnv(raw);
   const email = new CapturingEmailSender();
-  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, ...overrides });
+  const push = new CapturingPushSender();
+  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, push, ...overrides });
   const app = await buildApp(c);
   await app.ready();
   return {
     app,
     c,
     email,
+    push,
     async close() {
       await app.close();
       await c.close();

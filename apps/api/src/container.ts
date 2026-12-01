@@ -39,6 +39,9 @@ import { AppointmentActionTokens } from './modules/reminders/action-tokens';
 import { RemindersRepository } from './modules/reminders/reminders.repository';
 import { RemindersService } from './modules/reminders/reminders.service';
 import { type EmailSender, SmtpEmailSender } from './infra/email';
+import { DisabledPushSender, ExpoPushSender, type PushSender } from './infra/push';
+import { PushRepository } from './modules/push/push.repository';
+import { PushService } from './modules/push/push.service';
 import { RecordsService } from './modules/records/records.service';
 import { QueueRepository } from './modules/queue/queue.repository';
 import { QueueService } from './modules/queue/queue.service';
@@ -57,6 +60,7 @@ export interface ContainerOverrides {
   holds?: SlotHoldStore;
   revocations?: SessionRevocationStore;
   email?: EmailSender;
+  push?: PushSender;
 }
 
 export function createContainer(env: Env, logger: AppLogger, overrides: ContainerOverrides = {}) {
@@ -82,6 +86,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const remindersRepo = new RemindersRepository(pool);
   const actionTokens = new AppointmentActionTokens(env.EMAIL_ACTION_SECRET);
   const email = overrides.email ?? new SmtpEmailSender(env, env.EMAIL_FROM);
+  const pushRepo = new PushRepository(pool);
+  const push = overrides.push ?? (env.PUSH_ENABLED ? new ExpoPushSender(env.EXPO_PUSH_URL, env.EXPO_ACCESS_TOKEN) : new DisabledPushSender());
 
   // Règle d'accès unique (patient : soi + proches ; médecin : son agenda ; secrétariat/admin : tout).
   const access = new PatientAccess(familyRepo);
@@ -159,6 +165,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       records: recordsRepo,
       logger: logger.child({ module: 'family' }),
     }),
+    push: new PushService({ tx, repo: pushRepo, logger: logger.child({ module: 'push' }) }),
     reminders: new RemindersService({
       tx,
       tokens: actionTokens,
@@ -207,8 +214,9 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     access,
     revocations,
     email,
+    push,
     actionTokens,
-    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo },
+    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo, push: pushRepo },
     hasher,
     services,
     async close() {

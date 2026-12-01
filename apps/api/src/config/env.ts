@@ -70,6 +70,12 @@ export const EnvObject = z
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
 
+    /** Notifications push (Expo). */
+    PUSH_ENABLED: booleanString.default(true),
+    EXPO_PUSH_URL: z.url().default('https://exp.host/--/api/v2/push'),
+    /** Optionnel : « Enhanced security » d'Expo (seul le serveur peut envoyer). */
+    EXPO_ACCESS_TOKEN: z.string().min(10).optional(),
+
     /** Relais outbox → temps réel. */
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(10_000).default(500),
     OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),

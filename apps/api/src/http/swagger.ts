@@ -31,6 +31,7 @@ export const swaggerDocs = fp(
           { name: 'appointment-types' },
           { name: 'slots' },
           { name: 'appointments' },
+          { name: 'push', description: 'Appareils recevant les notifications push (application mobile)' },
           { name: 'family', description: 'Comptes famille : un titulaire gère les dossiers de ses proches' },
           { name: 'visits', description: 'Parcours de visite et file d’attente (temps réel : Socket.io sur /socket.io)' },
           { name: 'health' },
