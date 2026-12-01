@@ -47,7 +47,10 @@ describe('ApiClient', () => {
 
   it('erreur serveur sans corps JSON → message générique, sans détail technique', async () => {
     server.use(http.get(url('/queue'), () => new HttpResponse('<html>Bad gateway</html>', { status: 502 })));
-    await expect(new ApiClient().get('/queue')).rejects.toMatchObject({ status: 502, message: 'Erreur du serveur. Réessayez dans un instant.' });
+    await expect(new ApiClient().get('/queue')).rejects.toMatchObject({
+      status: 502,
+      message: 'Erreur du serveur. Réessayez dans un instant.',
+    });
   });
 
   it('serveur injoignable → NETWORK_ERROR explicite', async () => {
@@ -70,7 +73,9 @@ describe('ApiClient', () => {
           valid = true;
           return HttpResponse.json({ user: {}, csrfToken: 'x' });
         }),
-        http.get(url('/queue'), () => (valid ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHENTICATED', message: '' }, { status: 401 }))),
+        http.get(url('/queue'), () =>
+          valid ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHENTICATED', message: '' }, { status: 401 }),
+        ),
       );
       const api = new ApiClient();
       const results = await Promise.all([api.get('/queue'), api.get('/queue'), api.get('/queue')]);
@@ -81,7 +86,9 @@ describe('ApiClient', () => {
     it('rafraîchissement refusé → session terminée (callback) et erreur 401', async () => {
       const expired = vi.fn();
       server.use(
-        http.post(url('/auth/refresh'), () => HttpResponse.json({ code: 'INVALID_REFRESH_TOKEN', message: 'Session expirée' }, { status: 401 })),
+        http.post(url('/auth/refresh'), () =>
+          HttpResponse.json({ code: 'INVALID_REFRESH_TOKEN', message: 'Session expirée' }, { status: 401 }),
+        ),
         http.get(url('/queue'), () => HttpResponse.json({ code: 'UNAUTHENTICATED', message: 'Non authentifié' }, { status: 401 })),
       );
       await expect(new ApiClient(undefined, expired).get('/queue')).rejects.toMatchObject({ status: 401 });
@@ -92,7 +99,9 @@ describe('ApiClient', () => {
       const refresh = vi.fn(() => HttpResponse.json({}));
       server.use(
         http.post(url('/auth/refresh'), refresh),
-        http.post(url('/auth/login'), () => HttpResponse.json({ code: 'INVALID_CREDENTIALS', message: 'Identifiants invalides' }, { status: 401 })),
+        http.post(url('/auth/login'), () =>
+          HttpResponse.json({ code: 'INVALID_CREDENTIALS', message: 'Identifiants invalides' }, { status: 401 }),
+        ),
       );
       await expect(new ApiClient().post('/auth/login', {})).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
       expect(refresh).not.toHaveBeenCalled();
@@ -102,7 +111,9 @@ describe('ApiClient', () => {
 
 describe('utilitaires', () => {
   it('buildUrl ignore les paramètres vides et encode les valeurs', () => {
-    expect(buildUrl('/patients', { q: 'el amrani', cursor: undefined, limit: 20, empty: '' })).toBe('/api/v1/patients?q=el+amrani&limit=20');
+    expect(buildUrl('/patients', { q: 'el amrani', cursor: undefined, limit: 20, empty: '' })).toBe(
+      '/api/v1/patients?q=el+amrani&limit=20',
+    );
   });
 
   it('readCookie lit la bonne valeur', () => {

@@ -1,0 +1,273 @@
+import type { AppointmentTypeDto, PatientDto, QueueDto, QueueEntryDto } from '@cura/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { api, DOCTOR, page, USERS } from '@/test/fixtures';
+import { renderApp } from '@/test/render';
+
+const TYPE: AppointmentTypeDto = {
+  id: '33333333-3333-4333-8333-333333333333',
+  code: 'CONSULT',
+  label: 'Consultation',
+  durationMinutes: 20,
+  colorHex: '#0F766E',
+  bookableOnline: true,
+  defaultPriceCents: 25000,
+  isActive: true,
+  doctorId: null,
+};
+const OLD_TYPE: AppointmentTypeDto = { ...TYPE, id: '44444444-4444-4444-8444-444444444444', label: 'Ancien soin', isActive: false };
+
+let n = 0;
+function entry(over: Partial<QueueEntryDto>): QueueEntryDto {
+  n++;
+  return {
+    appointmentId: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    patientId: `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`,
+    patientFirstName: 'Patient',
+    patientLastName: `N${n}`,
+    appointmentTypeId: TYPE.id,
+    startsAt: new Date().toISOString(),
+    status: 'scheduled',
+    version: 1,
+    checkedInAt: null,
+    consultationStartedAt: null,
+    position: null,
+    isLate: false,
+    isWalkIn: false,
+    group: null,
+    ...over,
+  };
+}
+
+const QUEUE: QueueDto = {
+  doctorId: DOCTOR.id,
+  date: '2030-01-20',
+  inConsultation: entry({
+    patientFirstName: 'Omar',
+    patientLastName: 'Tazi',
+    status: 'in_consultation',
+    consultationStartedAt: new Date().toISOString(),
+  }),
+  waiting: [
+    entry({
+      patientFirstName: 'Amina',
+      patientLastName: 'Amrani',
+      status: 'checked_in',
+      position: 1,
+      group: 'due',
+      checkedInAt: new Date().toISOString(),
+    }),
+    entry({
+      patientFirstName: 'Driss',
+      patientLastName: 'Fassi',
+      status: 'checked_in',
+      position: 2,
+      group: 'walk_in',
+      isWalkIn: true,
+      checkedInAt: new Date().toISOString(),
+    }),
+  ],
+  expected: [entry({ patientFirstName: 'Leila', patientLastName: 'Berrada', status: 'confirmed', isLate: true, version: 3 })],
+};
+
+const queueHandlers = (getQueue: () => QueueDto = () => QUEUE) => [
+  http.get(api('/queue'), ({ request }) => {
+    expect(new URL(request.url).searchParams.get('doctorId')).toBe(DOCTOR.id);
+    return HttpResponse.json(getQueue());
+  }),
+  http.get(api('/appointment-types'), () => HttpResponse.json(page([TYPE, OLD_TYPE]))),
+];
+
+const row = async (name: string) => screen.findByRole('listitem', { name });
+
+describe('file d’attente', () => {
+  it('affiche consultation, salle d’attente (ordre et priorité) et patients attendus', async () => {
+    renderApp('/file', { user: USERS.secretary, handlers: queueHandlers() });
+    expect(await screen.findByText('Omar Tazi')).toBeInTheDocument();
+
+    const waiting = within(screen.getByRole('list', { name: 'Salle d’attente' })).getAllByRole('listitem');
+    expect(waiting.map((li) => li.getAttribute('aria-label'))).toEqual(['Amina Amrani', 'Driss Fassi']);
+    expect(within(waiting[0]!).getByText('À l’heure')).toBeInTheDocument();
+    expect(within(waiting[1]!).getByText('Sans RDV')).toBeInTheDocument();
+
+    const leila = await row('Leila Berrada');
+    expect(within(leila).getByText('En retard')).toBeInTheDocument();
+    expect(within(leila).getByText('Confirmé')).toBeInTheDocument();
+  });
+
+  it('secrétariat : enregistre les arrivées, mais n’appelle pas en consultation (réservé au médecin)', async () => {
+    renderApp('/file', { user: USERS.secretary, handlers: queueHandlers() });
+    const leila = await row('Leila Berrada');
+    expect(within(leila).getByRole('button', { name: 'Arrivé' })).toBeInTheDocument();
+    expect(within(leila).getByRole('button', { name: 'Absent' })).toBeInTheDocument();
+    expect(within(await row('Amina Amrani')).queryByRole('button', { name: 'Appeler' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Terminer la consultation' })).not.toBeInTheDocument();
+  });
+
+  it('médecin : « Appeler » bloqué tant qu’un patient est en consultation, puis disponible', async () => {
+    let queue = QUEUE;
+    const { socket } = renderApp('/file', { user: USERS.doctor, handlers: queueHandlers(() => queue) });
+    expect(within(await row('Amina Amrani')).getByRole('button', { name: 'Appeler' })).toBeDisabled();
+
+    queue = { ...QUEUE, inConsultation: null };
+    socket.serverConnect(); // reconnexion → la file est rechargée
+    await waitFor(() =>
+      expect(within(screen.getByRole('listitem', { name: 'Amina Amrani' })).getByRole('button', { name: 'Appeler' })).toBeEnabled(),
+    );
+  });
+
+  it('« Arrivé » envoie la version connue (aucune action d’un collègue n’est écrasée)', async () => {
+    let body: unknown;
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(),
+        http.post(api('/appointments/:id/check-in'), async ({ request, params }) => {
+          body = { id: params.id, ...((await request.json()) as object) };
+          return HttpResponse.json({});
+        }),
+      ],
+    });
+    await user.click(within(await row('Leila Berrada')).getByRole('button', { name: 'Arrivé' }));
+    await waitFor(() => expect(body).toEqual({ id: QUEUE.expected[0]!.appointmentId, expectedVersion: 3 }));
+  });
+
+  it('conflit de version → explication claire et file rechargée', async () => {
+    let loads = 0;
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(() => {
+          loads++;
+          return QUEUE;
+        }),
+        http.post(api('/appointments/:id/check-in'), () =>
+          HttpResponse.json({ code: 'STALE_VERSION', message: 'Version périmée' }, { status: 409 }),
+        ),
+      ],
+    });
+    await user.click(within(await row('Leila Berrada')).getByRole('button', { name: 'Arrivé' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('vient d’être modifié par un collègue');
+    await waitFor(() => expect(loads).toBeGreaterThanOrEqual(2));
+  });
+
+  it('temps réel : s’abonne au médecin affiché et recharge à chaque événement le concernant', async () => {
+    let loads = 0;
+    const { socket } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: queueHandlers(() => {
+        loads++;
+        return QUEUE;
+      }),
+    });
+    await screen.findByText('Omar Tazi');
+    socket.serverConnect();
+    expect(socket.sent).toContainEqual({ event: 'subscribe', payload: { doctorId: DOCTOR.id } });
+    expect(await screen.findByText('En direct')).toBeInTheDocument();
+
+    const before = loads;
+    socket.fire('appointment.booked', { id: '1', type: 'appointment.booked', occurredAt: '', data: { doctorId: DOCTOR.id } });
+    await waitFor(() => expect(loads).toBe(before + 1));
+
+    socket.fire('appointment.booked', { id: '2', type: 'appointment.booked', occurredAt: '', data: { doctorId: 'autre-medecin' } });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(loads).toBe(before + 1);
+  });
+});
+
+describe('patient sans rendez-vous', () => {
+  const amina: PatientDto = {
+    id: 'bbbbbbbb-0000-4000-8000-000000000009',
+    firstName: 'Amina',
+    lastName: 'Amrani',
+    birthDate: '1990-04-12',
+    sex: 'F',
+    phone: '+212612345678',
+    email: null,
+    nationalId: null,
+    createdAt: '2030-01-01T00:00:00Z',
+  };
+
+  it('recherche le patient, choisit un soin actif, l’ajoute à la salle d’attente', async () => {
+    let created: unknown;
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(),
+        http.get(api('/patients'), ({ request }) => {
+          expect(new URL(request.url).searchParams.get('q')).toBe('amr');
+          return HttpResponse.json(page([amina]));
+        }),
+        http.post(api('/walk-ins'), async ({ request }) => {
+          created = await request.json();
+          return HttpResponse.json({}, { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Patient sans rendez-vous' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Rechercher un patient' }), 'amr');
+    await user.click(await within(dialog).findByRole('button', { name: /Amina Amrani/ }));
+
+    const service = within(dialog).getByRole('combobox', { name: /Soin/ });
+    expect(within(service).queryByRole('option', { name: /Ancien soin/ })).not.toBeInTheDocument();
+    await user.selectOptions(service, TYPE.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter à la salle d’attente' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(created).toEqual({ patientId: amina.id, doctorId: DOCTOR.id, appointmentTypeId: TYPE.id });
+  });
+
+  it('patient déjà en salle d’attente → message de l’API, la fenêtre reste ouverte', async () => {
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(),
+        http.get(api('/patients'), () => HttpResponse.json(page([amina]))),
+        http.post(api('/walk-ins'), () =>
+          HttpResponse.json(
+            { code: 'PATIENT_ALREADY_IN_QUEUE', message: 'Ce patient est déjà en salle d’attente ou en consultation' },
+            { status: 409 },
+          ),
+        ),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Patient sans rendez-vous' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Rechercher un patient' }), 'amina');
+    await user.click(await within(dialog).findByRole('button', { name: /Amina Amrani/ }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /Soin/ }), TYPE.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter à la salle d’attente' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('déjà en salle d’attente');
+  });
+
+  it('nouveau patient : création du dossier sans quitter le parcours (règles de l’API)', async () => {
+    let createdPatient: unknown;
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(),
+        http.get(api('/patients'), () => HttpResponse.json(page([]))),
+        http.post(api('/patients'), async ({ request }) => {
+          createdPatient = await request.json();
+          return HttpResponse.json(amina, { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Patient sans rendez-vous' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Rechercher un patient' }), 'Amrani Amina');
+    expect(await within(dialog).findByText('Aucun patient trouvé.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Nouveau dossier patient' }));
+
+    expect(within(dialog).getByLabelText(/^Nom/)).toHaveValue('Amrani');
+    expect(within(dialog).getByLabelText(/^Prénom/)).toHaveValue('Amina');
+    await user.type(within(dialog).getByLabelText(/^Date de naissance/), '1990-04-12');
+    await user.type(within(dialog).getByLabelText(/^Téléphone/), '06 12 34 56 78');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le dossier' }));
+
+    expect(await within(dialog).findByRole('combobox', { name: /Soin/ })).toBeInTheDocument();
+    expect(createdPatient).toEqual({ firstName: 'Amina', lastName: 'Amrani', birthDate: '1990-04-12', phone: '+212612345678' });
+  });
+});

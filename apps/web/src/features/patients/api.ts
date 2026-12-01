@@ -1,0 +1,74 @@
+import { type CreatePatientRequest, LIMITS, type Page, type PatientDto, type UpdatePatientRequest } from '@cura/shared';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useApi } from '@/lib/api/provider';
+import { keys } from '@/lib/query-keys';
+
+/** Valeur stabilisée après `delay` ms sans frappe (évite une requête par caractère). */
+export function useDebounced<T>(value: T, delay = 300): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return debounced;
+}
+
+/** La recherche n'est envoyée qu'à partir de la longueur minimale acceptée par l'API. */
+export const searchable = (q: string) => q.trim().length >= LIMITS.searchQuery.min;
+
+/** Liste paginée (curseur) des patients, filtrée par la recherche. */
+export function usePatientList(search: string) {
+  const api = useApi();
+  const q = searchable(search) ? search.trim() : '';
+  return useInfiniteQuery({
+    queryKey: keys.patients(q),
+    queryFn: ({ pageParam, signal }) => api.get<Page<PatientDto>>('/patients', { q, cursor: pageParam, limit: 20 }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Recherche rapide (sélecteur) : quelques résultats, uniquement quand la saisie est exploitable. */
+export function usePatientSearch(search: string) {
+  const api = useApi();
+  const q = search.trim();
+  return useQuery({
+    queryKey: [...keys.patients(q), 'picker'],
+    queryFn: ({ signal }) => api.get<Page<PatientDto>>('/patients', { q, limit: 8 }, signal),
+    enabled: searchable(q),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePatient(id: string) {
+  const api = useApi();
+  return useQuery({ queryKey: keys.patient(id), queryFn: ({ signal }) => api.get<PatientDto>(`/patients/${id}`, undefined, signal) });
+}
+
+export function useCreatePatient() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreatePatientRequest) => api.post<PatientDto>('/patients', body),
+    onSuccess: (patient) => {
+      qc.setQueryData(keys.patient(patient.id), patient);
+      void qc.invalidateQueries({ queryKey: ['patients', 'list'] });
+    },
+  });
+}
+
+export function useUpdatePatient(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdatePatientRequest) => api.patch<PatientDto>(`/patients/${id}`, body),
+    onSuccess: (patient) => {
+      qc.setQueryData(keys.patient(id), patient);
+      void qc.invalidateQueries({ queryKey: ['patients', 'list'] });
+    },
+  });
+}
+
+export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;

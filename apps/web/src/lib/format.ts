@@ -1,0 +1,84 @@
+/**
+ * Dates et heures : toujours affichées dans le FUSEAU DU CABINET (celui du médecin),
+ * jamais celui du poste — un poste mal réglé ne doit pas décaler l'agenda.
+ */
+const cache = new Map<string, Intl.DateTimeFormat>();
+function formatter(timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = timeZone + JSON.stringify(options);
+  let f = cache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat('fr-FR', { timeZone, ...options });
+    cache.set(key, f);
+  }
+  return f;
+}
+
+export const formatTime = (iso: string | Date, tz: string) => formatter(tz, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+export const formatDayLong = (iso: string | Date, tz: string) =>
+  formatter(tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+
+export const formatDateShort = (iso: string | Date, tz: string) =>
+  formatter(tz, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+
+/** Date de naissance (sans heure ni fuseau) : « 12/04/1990 ». */
+export const formatBirthDate = (isoDate: string) => {
+  const [y, m, d] = isoDate.split('-');
+  return `${d}/${m}/${y}`;
+};
+
+export function ageFrom(isoDate: string, now = new Date()): number {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number];
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
+  return age;
+}
+
+/** « 5 min », « 1 h 20 » : durée lisible depuis un instant. */
+export function durationSince(iso: string, now = new Date()): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
+}
+
+/** Date calendaire locale (YYYY-MM-DD) d'un instant dans un fuseau. */
+export function localDate(instant: Date, tz: string): string {
+  const parts = formatter(tz, { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/**
+ * Instant UTC correspondant à minuit (début de journée) d'une date locale dans un fuseau.
+ * Gère les changements d'heure : on corrige l'écart réel du fuseau à cet instant.
+ */
+export function startOfLocalDay(date: string, tz: string): Date {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const guess = Date.UTC(y, m - 1, d);
+  const offset = (t: number) => {
+    const p = formatter(tz, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(t));
+    const v = (type: string) => Number(p.find((x) => x.type === type)!.value);
+    return Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second')) - t;
+  };
+  const first = guess - offset(guess);
+  return new Date(guess - offset(first));
+}
+
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Prix en centimes → « 250,00 MAD ». */
+export const formatPrice = (cents: number, currency = 'MAD') =>
+  new Intl.NumberFormat('fr-MA', { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100);

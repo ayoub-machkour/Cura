@@ -12,13 +12,37 @@ export const DOCTOR: DoctorDto = {
   timezone: 'Africa/Casablanca',
   isActive: true,
 };
-export const DOCTOR_2: DoctorDto = { ...DOCTOR, id: '22222222-2222-4222-8222-222222222222', firstName: 'Salma', lastName: 'Bennani', specialty: 'Pédiatrie' };
+export const DOCTOR_2: DoctorDto = {
+  ...DOCTOR,
+  id: '22222222-2222-4222-8222-222222222222',
+  firstName: 'Salma',
+  lastName: 'Bennani',
+  specialty: 'Pédiatrie',
+};
 
 export const USERS = {
-  secretary: { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'accueil@cabinet.ma', role: 'secretary', patientId: null, doctorId: null },
-  doctor: { id: 'aaaaaaaa-0000-4000-8000-000000000002', email: 'dr.alaoui@cabinet.ma', role: 'doctor', patientId: null, doctorId: DOCTOR.id },
+  secretary: {
+    id: 'aaaaaaaa-0000-4000-8000-000000000001',
+    email: 'accueil@cabinet.ma',
+    role: 'secretary',
+    patientId: null,
+    doctorId: null,
+  },
+  doctor: {
+    id: 'aaaaaaaa-0000-4000-8000-000000000002',
+    email: 'dr.alaoui@cabinet.ma',
+    role: 'doctor',
+    patientId: null,
+    doctorId: DOCTOR.id,
+  },
   admin: { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'admin@cabinet.ma', role: 'admin', patientId: null, doctorId: null },
-  patient: { id: 'aaaaaaaa-0000-4000-8000-000000000004', email: 'amina@mail.ma', role: 'patient', patientId: 'bbbbbbbb-0000-4000-8000-000000000001', doctorId: null },
+  patient: {
+    id: 'aaaaaaaa-0000-4000-8000-000000000004',
+    email: 'amina@mail.ma',
+    role: 'patient',
+    patientId: 'bbbbbbbb-0000-4000-8000-000000000001',
+    doctorId: null,
+  },
 } satisfies Record<string, UserDto>;
 
 export const page = <T>(data: T[], nextCursor: string | null = null) => ({
@@ -32,7 +56,9 @@ const unauthenticated = () => HttpResponse.json({ code: 'UNAUTHENTICATED', messa
 export function sessionHandlers(user: UserDto | null) {
   return [
     http.get(api('/auth/me'), () => (user ? HttpResponse.json(user) : unauthenticated())),
-    http.post(api('/auth/refresh'), () => HttpResponse.json({ code: 'INVALID_REFRESH_TOKEN', message: 'Session expirée' }, { status: 401 })),
+    http.post(api('/auth/refresh'), () =>
+      HttpResponse.json({ code: 'INVALID_REFRESH_TOKEN', message: 'Session expirée' }, { status: 401 }),
+    ),
     http.post(api('/auth/logout'), () => new HttpResponse(null, { status: 204 })),
     http.get(api('/doctors'), () => HttpResponse.json(page([DOCTOR, DOCTOR_2]))),
   ];

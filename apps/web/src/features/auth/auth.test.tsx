@@ -35,7 +35,11 @@ describe('connexion du personnel', () => {
 
   it('identifiants refusés → message de l’API, rien d’autre', async () => {
     const { user } = renderApp('/connexion', {
-      handlers: [http.post(api('/auth/login'), () => HttpResponse.json({ code: 'INVALID_CREDENTIALS', message: 'Email ou mot de passe incorrect' }, { status: 401 }))],
+      handlers: [
+        http.post(api('/auth/login'), () =>
+          HttpResponse.json({ code: 'INVALID_CREDENTIALS', message: 'Email ou mot de passe incorrect' }, { status: 401 }),
+        ),
+      ],
     });
     await user.type(await screen.findByLabelText(/^Email/), 'accueil@cabinet.ma');
     await user.type(screen.getByLabelText(/^Mot de passe/), 'mauvais');

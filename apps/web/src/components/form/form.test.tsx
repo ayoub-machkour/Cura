@@ -32,7 +32,12 @@ describe('formulaires validés par les schémas partagés', () => {
     await fill(user, { Prénom: 'Amina', Nom: 'El Amrani', 'Date de naissance': '1990-04-12', Téléphone: '06 12 34 56 78' });
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
-    expect(onSubmit.mock.calls[0]![0]).toEqual({ firstName: 'Amina', lastName: 'El Amrani', birthDate: '1990-04-12', phone: '+212612345678' });
+    expect(onSubmit.mock.calls[0]![0]).toEqual({
+      firstName: 'Amina',
+      lastName: 'El Amrani',
+      birthDate: '1990-04-12',
+      phone: '+212612345678',
+    });
   });
 
   it('applique exactement les règles de l’API : message sous le champ, relié pour les lecteurs d’écran', async () => {
@@ -53,7 +58,9 @@ describe('formulaires validés par les schémas partagés', () => {
   it('erreur de validation de l’API → affichée sous le champ concerné', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockRejectedValue(
-      new ApiError(400, 'VALIDATION_ERROR', 'Requête invalide', { details: [{ path: 'birthDate', message: 'Date de naissance invalide' }] }),
+      new ApiError(400, 'VALIDATION_ERROR', 'Requête invalide', {
+        details: [{ path: 'birthDate', message: 'Date de naissance invalide' }],
+      }),
     );
     render(<PatientForm onSubmit={onSubmit} />);
     await fill(user, { Prénom: 'Amina', Nom: 'Amrani', 'Date de naissance': '1990-04-12', Téléphone: '0612345678' });

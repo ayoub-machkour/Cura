@@ -1,0 +1,13 @@
+/** Clés de cache centralisées : une mise à jour temps réel invalide exactement ce qui dépend d'un médecin. */
+export const keys = {
+  queue: (doctorId: string) => ['doctor', doctorId, 'queue'] as const,
+  agenda: (doctorId: string, from: string, to: string) => ['doctor', doctorId, 'agenda', from, to] as const,
+  slots: (doctorId: string, from: string, to: string) => ['doctor', doctorId, 'slots', from, to] as const,
+  /** Tout ce qui concerne un médecin (file, agenda, créneaux). */
+  doctor: (doctorId: string) => ['doctor', doctorId] as const,
+  appointmentTypes: (doctorId: string | null) => ['appointment-types', doctorId] as const,
+  patients: (q: string) => ['patients', 'list', q] as const,
+  patient: (id: string) => ['patients', 'detail', id] as const,
+  patientAppointments: (id: string, scope: string) => ['patients', 'detail', id, 'appointments', scope] as const,
+  medicalProfile: (id: string) => ['patients', 'detail', id, 'medical'] as const,
+};

@@ -103,8 +103,7 @@ export function FormError() {
 
 function fieldError(errors: Record<string, unknown>, name: string): string | undefined {
   const err = name.split('.').reduce<unknown>((acc, key) => (acc as Record<string, unknown> | undefined)?.[key], errors) as
-    | { message?: string }
-    | undefined;
+    { message?: string } | undefined;
   return err?.message;
 }
 
@@ -168,19 +167,41 @@ function useBound(name: string, rules?: RegisterOptions) {
   return { reg: register(name, rules), error: fieldError(formState.errors, name) };
 }
 
-export function TextField({ name, label, hint, required, className, rules, ...input }: BoundProps & Omit<ComponentProps<typeof Input>, 'name'>) {
+export function TextField({
+  name,
+  label,
+  hint,
+  required,
+  className,
+  rules,
+  ...input
+}: BoundProps & Omit<ComponentProps<typeof Input>, 'name'>) {
   const { reg, error } = useBound(name, rules);
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
       {({ id, describedBy, invalid }) => (
-        <Input id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} aria-required={required || undefined} {...input} {...reg} />
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          aria-required={required || undefined}
+          {...input}
+          {...reg}
+        />
       )}
     </Field>
   );
 }
 
 export function NumberField(props: BoundProps & Omit<ComponentProps<typeof Input>, 'name' | 'type'>) {
-  return <TextField {...props} type="number" inputMode="numeric" rules={{ ...props.rules, setValueAs: (v: string) => (v === '' ? undefined : Number(v)) }} />;
+  return (
+    <TextField
+      {...props}
+      type="number"
+      inputMode="numeric"
+      rules={{ ...props.rules, setValueAs: (v: string) => (v === '' ? undefined : Number(v)) }}
+    />
+  );
 }
 
 /** Téléphone : accepte « 06 12 34 56 78 », envoie +212612345678 (validé par PhoneE164). */
@@ -197,11 +218,21 @@ export function PhoneField(props: BoundProps & Omit<ComponentProps<typeof Input>
   );
 }
 
-export function TextareaField({ name, label, hint, required, className, rules, ...input }: BoundProps & Omit<ComponentProps<typeof Textarea>, 'name'>) {
+export function TextareaField({
+  name,
+  label,
+  hint,
+  required,
+  className,
+  rules,
+  ...input
+}: BoundProps & Omit<ComponentProps<typeof Textarea>, 'name'>) {
   const { reg, error } = useBound(name, rules);
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
-      {({ id, describedBy, invalid }) => <Textarea id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...input} {...reg} />}
+      {({ id, describedBy, invalid }) => (
+        <Textarea id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...input} {...reg} />
+      )}
     </Field>
   );
 }
@@ -216,7 +247,8 @@ export function SelectField({
   options,
   placeholder,
   ...select
-}: BoundProps & Omit<ComponentProps<typeof Select>, 'name'> & { options: readonly { value: string; label: string }[]; placeholder?: string }) {
+}: BoundProps &
+  Omit<ComponentProps<typeof Select>, 'name'> & { options: readonly { value: string; label: string }[]; placeholder?: string }) {
   const { reg, error } = useBound(name, rules);
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
