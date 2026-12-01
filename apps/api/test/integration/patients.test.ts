@@ -79,6 +79,28 @@ describe('pagination par curseur', () => {
     expect(wildcard.json().data).toHaveLength(0);
   });
 
+  it('recherche au guichet : « prénom nom » et numéro de téléphone tel qu’on le dicte', async () => {
+    await ctx.app.inject({ method: 'POST', url: '/api/v1/patients', headers: as(secretary), payload: newPatient });
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/patients',
+      headers: as(secretary),
+      payload: { ...newPatient, nationalId: 'CD999999', firstName: 'Salma', lastName: 'Benjelloun', phone: '+212700112233' },
+    });
+    const search = async (q: string) =>
+      (await ctx.app.inject({ method: 'GET', url: `/api/v1/patients?q=${encodeURIComponent(q)}`, headers: as(secretary) }))
+        .json()
+        .data.map((p: { lastName: string }) => p.lastName);
+
+    expect(await search('youssef hadd')).toEqual(['Haddad']);
+    expect(await search('haddad youssef')).toEqual(['Haddad']);
+    expect(await search('06 12 34')).toEqual(['Haddad']);
+    expect(await search('+212 612 345')).toEqual(['Haddad']);
+    expect(await search('0700 11')).toEqual(['Benjelloun']);
+    // Trop peu de chiffres : pas une recherche par téléphone (sinon « 12 » trouverait tout le monde).
+    expect(await search('12')).toEqual([]);
+  });
+
   it('400 sur un curseur forgé', async () => {
     const res = await ctx.app.inject({ method: 'GET', url: '/api/v1/patients?cursor=forged', headers: as(secretary) });
     expect(res.statusCode).toBe(400);

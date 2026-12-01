@@ -104,8 +104,16 @@ export class PatientsRepository {
     const where = ['deleted_at IS NULL'];
 
     if (params.search) {
+      // Nom dans les deux ordres ; numéro de téléphone si la saisie en contient assez de chiffres.
       values.push(`%${escapeLike(params.search.toLowerCase())}%`);
-      where.push(`lower(last_name || ' ' || first_name) LIKE $${values.length}`);
+      const n = values.length;
+      const any = [`lower(last_name || ' ' || first_name) LIKE $${n}`, `lower(first_name || ' ' || last_name) LIKE $${n}`];
+      const digits = phoneDigits(params.search);
+      if (digits) {
+        values.push(`%${digits}%`);
+        any.push(`phone LIKE $${values.length}`);
+      }
+      where.push(`(${any.join(' OR ')})`);
     }
     if (params.after) {
       values.push(...params.after);
@@ -123,6 +131,18 @@ export class PatientsRepository {
     );
     return rows;
   }
+}
+
+/**
+ * Chiffres significatifs d'une saisie de téléphone, sans le 0 national ni l'indicatif marocain :
+ * « 06 12 34 », « +212 612 34 » et « 00212 612 34 » trouvent tous +21261234…
+ * Moins de 4 chiffres : trop vague, ce n'est pas une recherche par téléphone.
+ */
+export function phoneDigits(search: string): string | null {
+  let digits = search.replace(/\D/g, '');
+  if (/^\s*(\+|00)/.test(search)) digits = digits.replace(/^(00)?212/, '');
+  digits = digits.replace(/^0+/, '');
+  return digits.length >= 4 ? digits : null;
 }
 
 /** Neutralise les jokers LIKE saisis par l'utilisateur (% et _). */
