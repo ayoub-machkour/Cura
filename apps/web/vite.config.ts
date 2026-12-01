@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-/** L'API tourne sur :3000 en dev ; le proxy garde une seule origine (cookies SameSite=Strict, pas de CORS). */
-const API_TARGET = process.env.VITE_API_TARGET ?? 'http://localhost:3000';
+/** En dev, l'API est jointe via Nginx (docker compose, :8080) ; le proxy garde une seule origine (cookies SameSite=Strict). */
+const API_TARGET = process.env.VITE_API_TARGET ?? 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

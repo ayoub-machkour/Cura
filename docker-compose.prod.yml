@@ -96,8 +96,12 @@ services:
         limits: { cpus: "1.0", memory: 512M }
     <<: *hardening
 
+  # Nginx + application cabinet (apps/web/Dockerfile) ; relaie /api et /socket.io vers l'API.
   nginx:
-    image: nginx:1.27.5-alpine
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: cura-web:prod
     restart: always
     ports: ["80:80", "443:443"]
     environment:
