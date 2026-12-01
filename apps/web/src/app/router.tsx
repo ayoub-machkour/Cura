@@ -1,37 +1,25 @@
-import { Construction } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ComponentType, lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
-import { EmptyState } from '@/components/ui/feedback';
-import { AgendaPage } from '@/features/agenda/AgendaPage';
+import { Spinner } from '@/components/ui/feedback';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { PatientsSection } from '@/features/patients/PatientsSection';
-import { QueuePage } from '@/features/queue/QueuePage';
-import { LinkRequestsPage } from '@/features/records/LinkRequestsPage';
-import { ServicesPage } from '@/features/services/ServicesPage';
-import { SlotsPage } from '@/features/slots/SlotsPage';
-import { StaffPage } from '@/features/staff/StaffPage';
 import { AppShell } from './AppShell';
 import { RequireRole, RequireSession } from './guards';
-import { NAVIGATION } from './navigation';
+import { NAVIGATION, type NavPath } from './navigation';
 
-/** Pages par chemin de navigation. Une entrée absente affiche « en préparation ». */
-const PAGES: Partial<Record<string, ReactNode>> = {
-  '/file': <QueuePage />,
-  '/agenda': <AgendaPage />,
-  '/patients': <PatientsSection />,
-  '/rapprochements': <LinkRequestsPage />,
-  '/soins': <ServicesPage />,
-  '/creneaux': <SlotsPage />,
-  '/personnel': <StaffPage />,
+/** Chaque section est chargée à la demande : l'écran de connexion et la file s'ouvrent plus vite. */
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] }));
+
+/** Une page par entrée du menu : un oubli est une erreur de compilation. */
+const PAGES: Record<NavPath, ComponentType> = {
+  '/file': page(() => import('@/features/queue/QueuePage'), 'QueuePage'),
+  '/agenda': page(() => import('@/features/agenda/AgendaPage'), 'AgendaPage'),
+  '/patients': page(() => import('@/features/patients/PatientsSection'), 'PatientsSection'),
+  '/rapprochements': page(() => import('@/features/records/LinkRequestsPage'), 'LinkRequestsPage'),
+  '/soins': page(() => import('@/features/services/ServicesPage'), 'ServicesPage'),
+  '/creneaux': page(() => import('@/features/slots/SlotsPage'), 'SlotsPage'),
+  '/personnel': page(() => import('@/features/staff/StaffPage'), 'StaffPage'),
 };
-
-function Pending() {
-  return (
-    <EmptyState icon={<Construction />} title="Page en préparation">
-      Cette section arrive dans une prochaine version.
-    </EmptyState>
-  );
-}
 
 export const routes: RouteObject[] = [
   { path: '/connexion', element: <LoginPage /> },
@@ -44,10 +32,19 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <Navigate to="/file" replace /> },
-      ...NAVIGATION.map((item) => ({
-        path: `${item.path.slice(1)}/*`,
-        element: <RequireRole roles={item.roles}>{PAGES[item.path] ?? <Pending />}</RequireRole>,
-      })),
+      ...NAVIGATION.map((item) => {
+        const Page = PAGES[item.path];
+        return {
+          path: `${item.path.slice(1)}/*`,
+          element: (
+            <RequireRole roles={item.roles}>
+              <Suspense fallback={<Spinner />}>
+                <Page />
+              </Suspense>
+            </RequireRole>
+          ),
+        };
+      }),
       { path: '*', element: <Navigate to="/file" replace /> },
     ],
   },

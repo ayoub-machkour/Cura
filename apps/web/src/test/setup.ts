@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import '@/lib/zod-locale';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { server } from './server';
 
@@ -14,6 +14,9 @@ globalThis.Request = class extends NodeRequest {
     super(input, init && { ...init, signal: undefined });
   }
 } as typeof Request;
+
+// Pages chargées à la demande : la première transformation par Vite peut prendre quelques secondes.
+configure({ asyncUtilTimeout: 8_000 });
 
 // Toute requête non simulée fait échouer le test : aucun appel réseau réel.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

@@ -11,7 +11,7 @@ export interface NavItem {
 
 const ALL: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
 
-export const NAVIGATION: readonly NavItem[] = [
+export const NAVIGATION = [
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
@@ -19,8 +19,10 @@ export const NAVIGATION: readonly NavItem[] = [
   { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
   { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },
-];
+] as const satisfies readonly NavItem[];
 
-export const navigationFor = (role: StaffRole) => NAVIGATION.filter((item) => item.roles.includes(role));
+export type NavPath = (typeof NAVIGATION)[number]['path'];
+
+export const navigationFor = (role: StaffRole) => NAVIGATION.filter((item) => (item.roles as readonly StaffRole[]).includes(role));
 
 export const ROLE_LABELS: Record<StaffRole, string> = { admin: 'Administrateur', doctor: 'Médecin', secretary: 'Secrétariat' };

@@ -18,12 +18,27 @@ export default defineConfig({
       '/socket.io': { target: API_TARGET, ws: true, changeOrigin: false },
     },
   },
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        // Bibliothèques stables dans des fichiers séparés : gardées en cache d'une version à l'autre.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-dom/client', 'react-router'],
+          data: ['@tanstack/react-query', 'react-hook-form', '@hookform/resolvers', 'zod'],
+          ui: ['radix-ui', 'lucide-react', 'tailwind-merge', 'clsx'],
+          realtime: ['socket.io-client'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Le premier chargement d'une page (import dynamique) est transformé à la volée par Vite.
+    testTimeout: 15_000,
   },
 });
