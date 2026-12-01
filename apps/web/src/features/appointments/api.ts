@@ -1,6 +1,7 @@
-import type { AppointmentDto, AppointmentTypeDto, Page } from '@cura/shared';
+import type { AppointmentDto, AppointmentTypeDto } from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StaffRole } from '@/features/auth/session';
+import { fetchAllPages } from '@/lib/api/paginate';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
 
@@ -53,20 +54,18 @@ export function useCancelAppointment(doctorId: string) {
   });
 }
 
-/** Soins proposés par un médecin (ses soins + motifs communs), actifs ou non. */
-export function useAppointmentTypes(doctorId: string | undefined) {
+/** Soins d'un médecin (ses soins + motifs communs), ou de tout le cabinet (null) ; actifs ou non. */
+export function useAppointmentTypes(doctorId: string | null) {
   const api = useApi();
   return useQuery({
-    queryKey: keys.appointmentTypes(doctorId ?? null),
-    queryFn: ({ signal }) => api.get<Page<AppointmentTypeDto>>('/appointment-types', { doctorId, limit: 100 }, signal),
-    select: (page) => page.data,
-    enabled: doctorId !== undefined,
+    queryKey: keys.appointmentTypes(doctorId),
+    queryFn: ({ signal }) => fetchAllPages<AppointmentTypeDto>(api, '/appointment-types', { doctorId }, signal),
     staleTime: 5 * 60_000,
   });
 }
 
 /** Accès rapide id → soin, pour afficher libellé et couleur dans la file et l'agenda. */
-export function useAppointmentTypeMap(doctorId: string | undefined): Map<string, AppointmentTypeDto> {
+export function useAppointmentTypeMap(doctorId: string | null): Map<string, AppointmentTypeDto> {
   const { data = [] } = useAppointmentTypes(doctorId);
   return new Map(data.map((t) => [t.id, t]));
 }

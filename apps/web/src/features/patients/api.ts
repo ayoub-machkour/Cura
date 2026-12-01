@@ -1,4 +1,13 @@
-import { type CreatePatientRequest, LIMITS, type Page, type PatientDto, type UpdatePatientRequest } from '@cura/shared';
+import {
+  type AppointmentDto,
+  type CreatePatientRequest,
+  type InvitationResponse,
+  LIMITS,
+  type LinkGuardianRequest,
+  type Page,
+  type PatientDto,
+  type UpdatePatientRequest,
+} from '@cura/shared';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApi } from '@/lib/api/provider';
@@ -72,3 +81,27 @@ export function useUpdatePatient(id: string) {
 }
 
 export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;
+
+/** Visites d'un dossier (à venir / passées), paginées. */
+export function usePatientAppointments(id: string, scope: 'upcoming' | 'past') {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: keys.patientAppointments(id, scope),
+    queryFn: ({ pageParam, signal }) =>
+      api.get<Page<AppointmentDto>>(`/patients/${id}/appointments`, { scope, cursor: pageParam, limit: 20 }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
+  });
+}
+
+/** Code d'activation de l'application (affiché une seule fois : il n'est stocké que haché). */
+export function useCreateInvitation(id: string) {
+  const api = useApi();
+  return useMutation({ mutationFn: () => api.post<InvitationResponse>(`/patients/${id}/invitations`) });
+}
+
+/** Rattacher ce dossier au compte famille d'un proche (identité vérifiée au guichet). */
+export function useLinkGuardian(id: string) {
+  const api = useApi();
+  return useMutation({ mutationFn: (body: LinkGuardianRequest) => api.post<void>(`/patients/${id}/guardians`, body) });
+}

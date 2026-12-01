@@ -1,0 +1,281 @@
+import { CreatePatientRequest, FAMILY_RELATIONSHIPS, LinkGuardianRequest, type PatientDto } from '@cura/shared';
+import { ArrowLeft, CalendarX, KeyRound, Pencil, UsersRound } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { Form, SelectField, TextField, useZodForm } from '@/components/form/form';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
+import { LoadMore } from '@/components/ui/load-more';
+import { useAppointmentTypeMap } from '@/features/appointments/api';
+import { STATUS } from '@/features/appointments/status';
+import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
+import { cn } from '@/lib/cn';
+import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@/lib/format';
+import { formatPhone } from '@/lib/phone';
+import { fullName, useCreateInvitation, useLinkGuardian, usePatient, usePatientAppointments, useUpdatePatient } from './api';
+import { PatientFields, SEX_OPTIONS } from './PatientForm';
+
+export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
+  child: 'Enfant',
+  parent: 'Parent',
+  spouse: 'Conjoint(e)',
+  sibling: 'Frère / sœur',
+  other: 'Autre',
+};
+
+export function PatientDetailPage() {
+  const { id = '' } = useParams();
+  const patient = usePatient(id);
+  if (patient.isPending) return <Spinner />;
+  if (patient.isError) return <ErrorState error={patient.error} onRetry={() => void patient.refetch()} />;
+  return <PatientRecord patient={patient.data} />;
+}
+
+function PatientRecord({ patient }: { patient: PatientDto }) {
+  const [editing, setEditing] = useState(false);
+  const sex = SEX_OPTIONS.find((o) => o.value === patient.sex)?.label;
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <Link to=".." relative="path" className="inline-flex items-center gap-1 text-ink-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden />
+        Patients
+      </Link>
+
+      <Card>
+        <CardHeader
+          title={<span className="text-xl">{fullName(patient)}</span>}
+          description={`${ageFrom(patient.birthDate)} ans${sex ? ` · ${sex}` : ''}`}
+          actions={
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5" aria-hidden />
+              Modifier
+            </Button>
+          }
+        />
+        <CardBody>
+          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Info label="Date de naissance" value={formatBirthDate(patient.birthDate)} />
+            <Info label="Téléphone" value={formatPhone(patient.phone)} />
+            <Info label="Email" value={patient.email} />
+            <Info label="N° CIN" value={patient.nationalId} />
+          </dl>
+        </CardBody>
+      </Card>
+
+      <Visits patientId={patient.id} />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <FamilyCard patient={patient} />
+        <AppAccessCard patient={patient} />
+      </div>
+
+      <Dialog open={editing} onOpenChange={setEditing} title="Modifier le dossier" size="lg">
+        <EditPatientForm patient={patient} onDone={() => setEditing(false)} />
+      </Dialog>
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className={cn('mt-0.5', !value && 'text-ink-subtle')}>{value ?? 'Non renseigné'}</dd>
+    </div>
+  );
+}
+
+/**
+ * Modification : mêmes règles qu'à la création (schéma partagé). Vider un champ facultatif
+ * l'efface réellement (null), au lieu de le laisser inchangé.
+ */
+function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () => void }) {
+  const update = useUpdatePatient(patient.id);
+  const form = useZodForm(CreatePatientRequest, {
+    defaultValues: {
+      firstName: patient.firstName,
+      lastName: patient.lastName,
+      birthDate: patient.birthDate,
+      sex: patient.sex ?? undefined,
+      phone: patient.phone,
+      email: patient.email ?? '',
+      nationalId: patient.nationalId ?? '',
+    },
+  });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        await update.mutateAsync({ ...v, sex: v.sex ?? null, email: v.email ?? null, nationalId: v.nationalId ?? null });
+        onDone();
+      }}
+    >
+      <PatientFields />
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onDone}>
+          Annuler
+        </Button>
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Enregistrer
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function Visits({ patientId }: { patientId: string }) {
+  const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
+  const visits = usePatientAppointments(patientId, scope);
+  const types = useAppointmentTypeMap(null);
+  const { doctors } = useDoctorContext();
+  const doctorById = new Map(doctors.map((d) => [d.id, d]));
+  const items = visits.data?.pages.flatMap((p) => p.data) ?? [];
+
+  return (
+    <Card>
+      <CardHeader
+        title="Rendez-vous"
+        actions={
+          <div role="tablist" aria-label="Période" className="flex rounded-md bg-surface-muted p-0.5">
+            {(['upcoming', 'past'] as const).map((s) => (
+              <button
+                key={s}
+                role="tab"
+                type="button"
+                aria-selected={scope === s}
+                onClick={() => setScope(s)}
+                className={cn(
+                  'cursor-pointer rounded px-3 py-1 text-xs font-medium text-ink-muted',
+                  scope === s && 'bg-surface text-ink shadow-card',
+                )}
+              >
+                {s === 'upcoming' ? 'À venir' : 'Historique'}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      {visits.isError ? (
+        <ErrorState error={visits.error} onRetry={() => void visits.refetch()} />
+      ) : visits.isPending ? (
+        <Spinner />
+      ) : items.length === 0 ? (
+        <EmptyState icon={<CalendarX />} title={scope === 'upcoming' ? 'Aucun rendez-vous à venir' : 'Aucune visite passée'} />
+      ) : (
+        <>
+          <ul aria-label={scope === 'upcoming' ? 'Rendez-vous à venir' : 'Historique des visites'} className="divide-y divide-border">
+            {items.map((a) => {
+              const doctor = doctorById.get(a.doctorId);
+              const tz = doctor?.timezone ?? 'UTC';
+              return (
+                <li key={a.id} className="flex items-center gap-4 px-5 py-3">
+                  <span className="w-36 shrink-0 tabular-nums">
+                    {formatDateShort(a.startsAt, tz)} <span className="text-ink-muted">{formatTime(a.startsAt, tz)}</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate">{types.get(a.appointmentTypeId)?.label ?? 'Soin'}</p>
+                    <p className="text-xs text-ink-muted">{doctor ? doctorName(doctor) : ''}</p>
+                  </div>
+                  <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                </li>
+              );
+            })}
+          </ul>
+          <LoadMore hasMore={visits.hasNextPage} loading={visits.isFetchingNextPage} onLoad={() => void visits.fetchNextPage()} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+const RELATIONSHIP_OPTIONS = FAMILY_RELATIONSHIPS.map((value) => ({ value, label: RELATIONSHIP_LABELS[value] }));
+
+/** Rattachement au compte famille d'un proche (ex. papa qui réserve pour ses enfants), identité vérifiée au guichet. */
+function FamilyCard({ patient }: { patient: PatientDto }) {
+  const link = useLinkGuardian(patient.id);
+  const [done, setDone] = useState<string | null>(null);
+  const form = useZodForm(LinkGuardianRequest, { defaultValues: { email: '', relationship: 'child' } });
+  return (
+    <Card>
+      <CardHeader
+        title={
+          <span className="flex items-center gap-2">
+            <UsersRound className="size-4" aria-hidden />
+            Compte famille
+          </span>
+        }
+        description="Un proche gère ce dossier depuis son application : il réserve et reçoit les rappels."
+      />
+      <CardBody>
+        {done && (
+          <Alert tone="success" className="mb-4">
+            Dossier rattaché au compte {done}.
+          </Alert>
+        )}
+        <Form
+          form={form}
+          onSubmit={async (values) => {
+            await link.mutateAsync(values);
+            setDone(values.email);
+            form.reset({ email: '', relationship: 'child' });
+          }}
+        >
+          <TextField name="email" label="Email du compte du proche" type="email" autoComplete="off" required />
+          <SelectField
+            name="relationship"
+            label={`${patient.firstName} est, pour ce proche, son…`}
+            options={RELATIONSHIP_OPTIONS}
+            required
+          />
+          <div className="flex justify-end">
+            <Button type="submit" variant="secondary" loading={form.formState.isSubmitting}>
+              Rattacher
+            </Button>
+          </div>
+        </Form>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Code d'activation de l'application mobile : le patient retrouve tout son historique. */
+function AppAccessCard({ patient }: { patient: PatientDto }) {
+  const invitation = useCreateInvitation(patient.id);
+  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
+  return (
+    <Card>
+      <CardHeader
+        title={
+          <span className="flex items-center gap-2">
+            <KeyRound className="size-4" aria-hidden />
+            Application patient
+          </span>
+        }
+        description="Facultatif : un patient peut aussi s’inscrire seul, son dossier sera rapproché."
+      />
+      <CardBody className="space-y-3">
+        {invitation.data ? (
+          <Alert tone="success" title="Code à remettre au patient">
+            <p className="my-2 font-mono text-2xl font-semibold tracking-widest text-ink">{invitation.data.code}</p>
+            <p>
+              Valable jusqu’au {formatDateShort(invitation.data.expiresAt, tz)}. Il ne sera plus affiché : notez-le ou remettez-le
+              maintenant.
+            </p>
+          </Alert>
+        ) : (
+          <p className="text-ink-muted">
+            Le patient saisit ce code avec sa date de naissance dans l’application Cura pour activer son compte.
+          </p>
+        )}
+        {invitation.isError && <Alert tone="danger">{errorMessage(invitation.error)}</Alert>}
+        <Button variant="secondary" loading={invitation.isPending} onClick={() => invitation.mutate()}>
+          {invitation.data ? 'Générer un nouveau code' : 'Générer un code d’activation'}
+        </Button>
+      </CardBody>
+    </Card>
+  );
+}

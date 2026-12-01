@@ -4,6 +4,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { EmptyState } from '@/components/ui/feedback';
 import { AgendaPage } from '@/features/agenda/AgendaPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { PatientsSection } from '@/features/patients/PatientsSection';
 import { QueuePage } from '@/features/queue/QueuePage';
 import { AppShell } from './AppShell';
 import { RequireRole, RequireSession } from './guards';
@@ -13,6 +14,7 @@ import { NAVIGATION } from './navigation';
 const PAGES: Partial<Record<string, ReactNode>> = {
   '/file': <QueuePage />,
   '/agenda': <AgendaPage />,
+  '/patients': <PatientsSection />,
 };
 
 function Pending() {
