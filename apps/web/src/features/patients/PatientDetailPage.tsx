@@ -12,11 +12,13 @@ import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/f
 import { LoadMore } from '@/components/ui/load-more';
 import { useAppointmentTypeMap } from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
+import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@/lib/format';
 import { formatPhone } from '@/lib/phone';
 import { fullName, useCreateInvitation, useLinkGuardian, usePatient, usePatientAppointments, useUpdatePatient } from './api';
+import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields, SEX_OPTIONS } from './PatientForm';
 
 export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
@@ -37,6 +39,8 @@ export function PatientDetailPage() {
 
 function PatientRecord({ patient }: { patient: PatientDto }) {
   const [editing, setEditing] = useState(false);
+  const user = useCurrentUser();
+  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
   const sex = SEX_OPTIONS.find((o) => o.value === patient.sex)?.label;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -65,6 +69,9 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
           </dl>
         </CardBody>
       </Card>
+
+      {/* Données de santé : le médecin seulement (l'API refuse le secrétariat et l'admin). */}
+      {user.role === 'doctor' && <MedicalProfileCard patientId={patient.id} timezone={tz} />}
 
       <Visits patientId={patient.id} />
 
