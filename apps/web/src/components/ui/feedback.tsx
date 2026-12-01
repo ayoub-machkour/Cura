@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
+import { UserFacingError } from '@/lib/errors';
 import { Alert } from './alert';
 import { Button } from './button';
 
@@ -26,7 +27,7 @@ export function EmptyState({ icon, title, children }: { icon?: ReactNode; title:
 
 /** Message lisible pour l'utilisateur : celui de l'API (déjà rédigé pour lui), sinon un message générique. */
 export function errorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : 'Une erreur inattendue est survenue.';
+  return error instanceof ApiError || error instanceof UserFacingError ? error.message : 'Une erreur inattendue est survenue.';
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {

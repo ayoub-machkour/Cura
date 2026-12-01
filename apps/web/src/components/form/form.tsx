@@ -25,6 +25,7 @@ import type { z } from 'zod';
 import { Alert } from '@/components/ui/alert';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
+import { UserFacingError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
 import { normalizePhone } from '@/lib/phone';
 
@@ -61,7 +62,8 @@ export function applyServerErrors<T extends FieldValues>(form: UseFormReturn<T, 
     if (fields.length === 0) f.setError('root.server', { type: 'server', message: error.message });
     return;
   }
-  f.setError('root.server', { type: 'server', message: 'Une erreur inattendue est survenue.' });
+  const message = error instanceof UserFacingError ? error.message : 'Une erreur inattendue est survenue.';
+  f.setError('root.server', { type: 'server', message });
 }
 
 export function Form<TIn extends FieldValues, TOut>({

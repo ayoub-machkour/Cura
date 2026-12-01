@@ -4,6 +4,17 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { server } from './server';
 
+/*
+ * jsdom remplace AbortSignal, mais Request reste celui de Node, qui refuse ce signal « étranger ».
+ * React Router construit une Request à chaque navigation : on retire le signal, en test uniquement.
+ */
+const NodeRequest = globalThis.Request;
+globalThis.Request = class extends NodeRequest {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init && { ...init, signal: undefined });
+  }
+} as typeof Request;
+
 // Toute requête non simulée fait échouer le test : aucun appel réseau réel.
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
