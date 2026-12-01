@@ -30,7 +30,7 @@ export interface ReminderContext {
   doctorLastName: string;
   timezone: string;
   serviceLabel: string;
-  recipients: string[];
+  emails: string[];
 }
 
 export interface ReminderRecord {
@@ -40,7 +40,8 @@ export interface ReminderRecord {
   dueAt: Date;
   sentAt: Date | null;
   attempts: number;
-  recipients: number | null;
+  emailRecipients: number | null;
+  pushRecipients: number | null;
   skipReason: SkipReason | null;
 }
 
@@ -97,7 +98,7 @@ export class RemindersRepository {
 
   /** Données nécessaires à l'email, et destinataires : compte du patient, proches gestionnaires, email du dossier. */
   async loadContext(appointmentId: string): Promise<ReminderContext | null> {
-    const { rows } = await this.pool.query<Omit<ReminderContext, 'recipients'> & { patientId: string }>(
+    const { rows } = await this.pool.query<Omit<ReminderContext, 'emails'> & { patientId: string }>(
       `SELECT a.id AS "appointmentId", a.status, a.starts_at AS "startsAt", a.patient_id AS "patientId",
               p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
               d.last_name AS "doctorLastName", d.timezone, t.label AS "serviceLabel"
@@ -123,15 +124,16 @@ export class RemindersRepository {
       [row.patientId],
     );
     const { patientId: _p, ...context } = row;
-    return { ...context, recipients: emails.map((e) => e.email) };
+    return { ...context, emails: emails.map((e) => e.email) };
   }
 
-  async markSent(id: string, recipients: number): Promise<void> {
+  async markSent(id: string, delivered: { email: number; push: number }): Promise<void> {
     await this.pool.query(
       `UPDATE appointment_reminders
-          SET status = 'sent', sent_at = now(), lease_until = NULL, recipients = $2, attempts = attempts + 1, last_error = NULL
+          SET status = 'sent', sent_at = now(), lease_until = NULL, email_recipients = $2, push_recipients = $3,
+              attempts = attempts + 1, last_error = NULL
         WHERE id = $1`,
-      [id, recipients],
+      [id, delivered.email, delivered.push],
     );
   }
 
@@ -157,7 +159,8 @@ export class RemindersRepository {
   /** Au plus deux rappels par RDV : liste bornée. */
   async listForAppointment(appointmentId: string): Promise<ReminderRecord[]> {
     const { rows } = await this.pool.query<ReminderRecord>(
-      `SELECT id, kind, status, due_at AS "dueAt", sent_at AS "sentAt", attempts, recipients, skip_reason AS "skipReason"
+      `SELECT id, kind, status, due_at AS "dueAt", sent_at AS "sentAt", attempts,
+              email_recipients AS "emailRecipients", push_recipients AS "pushRecipients", skip_reason AS "skipReason"
          FROM appointment_reminders WHERE appointment_id = $1 ORDER BY due_at LIMIT 2`,
       [appointmentId],
     );

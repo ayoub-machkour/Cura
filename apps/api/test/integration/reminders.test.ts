@@ -89,7 +89,7 @@ const reminders = async (appointmentId: string) =>
     status: string;
     dueAt: string;
     attempts: number;
-    recipients: number | null;
+    emailRecipients: number | null;
     skipReason: string | null;
   }[];
 
@@ -151,7 +151,7 @@ describe('envoi', () => {
     const [j1] = ctx.email.sent;
     expect(j1).toMatchObject({ to: patient.user.email, subject: 'Rappel : rendez-vous de Amina demain à 10:00 avec Dr Alaoui' });
     expect(j1!.html).toContain('https://app.cura.test/rendez-vous/action?token=');
-    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', recipients: 1, attempts: 1 });
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 0, attempts: 1 });
 
     at(TWO_HOURS_BEFORE);
     await dispatcher.tick();
@@ -279,7 +279,7 @@ describe('résilience de l’envoi', () => {
     at(DAY_BEFORE);
     await dispatcher.tick();
     expect(ctx.email.sent.map((m) => m.to)).toEqual([papa.user.email]);
-    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', recipients: 1 });
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1 });
   });
 
   it('worker arrêté en plein envoi : le bail expire et le rappel est repris', async () => {

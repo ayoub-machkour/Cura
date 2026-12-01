@@ -54,7 +54,8 @@ export const ReminderDto = z.object({
   dueAt: IsoDateTime,
   sentAt: IsoDateTime.nullable(),
   attempts: z.number().int(),
-  recipients: z.number().int().nullable(),
+  emailRecipients: z.number().int().nullable(),
+  pushRecipients: z.number().int().nullable(),
   skipReason: z.enum(['no_recipient', 'appointment_inactive', 'too_late']).nullable(),
 });
 export type ReminderDto = z.infer<typeof ReminderDto>;

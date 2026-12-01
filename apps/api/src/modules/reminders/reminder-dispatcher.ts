@@ -85,7 +85,7 @@ export class ReminderDispatcher {
         log.warn({ event: 'reminder.skipped', reason: 'too_late' }, 'reminder skipped: appointment already started');
         return;
       }
-      if (ctx.recipients.length === 0) {
+      if (ctx.emails.length === 0) {
         await reminders.markSkipped(reminder.id, 'no_recipient');
         log.info({ event: 'reminder.skipped', reason: 'no_recipient' }, 'reminder skipped: no email on file');
         return;
@@ -107,7 +107,7 @@ export class ReminderDispatcher {
 
       let delivered = 0;
       let lastError: unknown;
-      for (const to of ctx.recipients) {
+      for (const to of ctx.emails) {
         try {
           await email.send({ to, ...message });
           delivered++;
@@ -118,8 +118,8 @@ export class ReminderDispatcher {
 
       if (delivered > 0) {
         // Envoi partiel : on ne renvoie pas aux destinataires déjà prévenus.
-        await reminders.markSent(reminder.id, delivered);
-        log.info({ event: 'reminder.sent', recipients: delivered, failed: ctx.recipients.length - delivered }, 'reminder sent');
+        await reminders.markSent(reminder.id, { email: delivered, push: 0 });
+        log.info({ event: 'reminder.sent', recipients: delivered, failed: ctx.emails.length - delivered }, 'reminder sent');
         return;
       }
       await this.retryLater(reminder, now, lastError);
