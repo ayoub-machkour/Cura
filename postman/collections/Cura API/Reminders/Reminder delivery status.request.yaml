@@ -1,0 +1,5 @@
+$kind: http-request
+name: 'Reminder delivery status of an appointment (staff)'
+method: GET
+url: '{{base_url}}/appointments/{{appointment_id}}/reminders'
+order: 3000

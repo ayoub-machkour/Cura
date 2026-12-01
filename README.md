@@ -146,6 +146,8 @@ Documentation interactive sur **`/docs`** (OpenAPI 3.1 générée depuis les sch
 | GET | `/api/v1/patients/:id/appointments` (historique des visites, paginé) | personnel |
 | GET | `/api/v1/public/doctors` · `/public/doctors/:id/services` · `/public/doctors/:id/slots` (paginés) | **sans compte** |
 | GET · POST | `/api/v1/users` (paginé) · `/users/:id/deactivate` · `/users/:id/reactivate` | admin |
+| GET · POST | `/api/v1/appointment-actions?token=` · `/appointment-actions` (boutons de l'email de rappel) | **sans compte** (lien signé) |
+| GET | `/api/v1/appointments/:id/reminders` (suivi des rappels) | personnel |
 | GET · POST | `/api/v1/patient-link-requests` (paginé) · `/:id/approve` · `/:id/reject` · POST `/patients/:id/link-requests` | personnel |
 | POST | `/api/v1/patients/:id/invitations` (code d’activation de l’app) | personnel |
 | POST | `/api/v1/auth/claim` (activer son compte avec le code) | public |
@@ -257,6 +259,28 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 
 **Anti-accaparement.** En ligne, un patient a au plus `BOOKING_MAX_ACTIVE_PER_PATIENT` RDV à venir (3 par défaut, sans limite pour le secrétariat). Les réservations d'un même patient sont sérialisées (verrou sur son dossier) : 5 réservations simultanées donnent exactement 3 RDV.
 
+## Rappels J-1 / H-2 par email
+
+**Planification.** Les rappels sont créés **dans la même transaction que la réservation** (J-1 et H-2, uniquement ceux encore à venir), et annulés avec le RDV. Un walk-in n'en reçoit pas, puisqu'il est déjà là.
+
+**Envoi** (worker [`reminder-dispatcher.ts`](apps/api/src/modules/reminders/reminder-dispatcher.ts), toutes les 30 s) :
+- Réservation par lot avec **bail** (`FOR UPDATE SKIP LOCKED`) : plusieurs serveurs, aucun doublon concurrent. Un worker arrêté en plein envoi rend la main à l'expiration de son bail.
+- Le RDV est **revérifié au moment d'envoyer** : s'il est annulé ou si le patient est déjà arrivé, rien n'est envoyé (`appointment_inactive`) ; s'il a déjà commencé, le rappel est abandonné (`too_late`).
+- **Destinataires** : le compte du patient, les **proches qui gèrent son dossier** (le papa reçoit le rappel au prénom de son enfant) et l'email noté au guichet, sans doublon. **Un email par destinataire**. Sans adresse : `no_recipient`.
+- **Panne SMTP** : nouvel essai après 1, 2, 4, 8 min, puis abandon (`failed`) au 5e échec, l'erreur étant conservée. Un destinataire refusé n'empêche pas les autres.
+- Heure affichée dans le **fuseau du cabinet** ; « aujourd'hui » et « demain » sont calculés sur le calendrier local.
+- Les journaux ne contiennent **ni adresse email ni lien**, seulement des identifiants.
+
+**Boutons de l'email « Confirmer » / « Annuler ».** Le lien ouvre une **page de l'application** (`APP_PUBLIC_URL/rendez-vous/action?token=…`). Il n'agit jamais directement, car les antivirus de messagerie « cliquent » sur les liens pour les analyser.
+- `GET /api/v1/appointment-actions?token=` : récapitulatif en lecture seule.
+- `POST /api/v1/appointment-actions` : l'action, appliquée au clic sur le bouton de la page.
+- Les jetons sont signés avec un **secret dédié** et une audience propre (un jeton de session n'est jamais accepté comme lien). Chacun porte **un** RDV et **une** action, et expire au début du RDV. Les actions sont idempotentes : un second clic répond « déjà fait ».
+- Les règles appliquées sont celles de l'application : machine à états pour la confirmation, règle d'annulation du patient. Un créneau annulé redevient réservable immédiatement.
+
+**Suivi** pour le secrétariat : `GET /api/v1/appointments/:id/reminders` (envoyé, à quelle heure, combien de destinataires, ou pourquoi non envoyé).
+
+**En développement**, tous les emails arrivent dans **Mailpit** : http://localhost:8025 (rien ne part sur Internet). En production, renseignez un fournisseur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`). Les notifications push viendront s'ajouter avec l'application mobile.
+
 ## Test de charge
 
 ```bash
@@ -282,7 +306,7 @@ pnpm --filter @cura/api test         # unitaires + intégration
 pnpm --filter @cura/api test:unit    # sans Docker
 ```
 
-324 tests (97,8 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
+430 tests (97 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
 - 50 réservations simultanées sur le même créneau : exactement 1 gagnant ;
 - rejeu idempotent ;
 - rotation et vol de refresh token ;
@@ -294,13 +318,15 @@ pnpm --filter @cura/api test:unit    # sans Docker
 - résilience : base indisponible (500 sans fuite, health 503), verrou bloqué (409 au lieu d’une attente infinie) ;
 - parcours de visite (35 combinaisons action × statut), un seul patient en consultation même en concurrence ;
 - temps réel de bout en bout (vraies connexions WebSocket) : authentification, Origin, isolation des salles, expiration de session, relais multi-instance sans doublon ;
-- 5 réservations simultanées d’un même client (limite tenue), walk-ins (double clic, file unique), activation par code (force brute, usage unique, activation concurrente).
+- 5 réservations simultanées d’un même client (limite tenue), walk-ins (double clic, file unique), activation par code (force brute, usage unique, activation concurrente) ;
+- rappels par email : planification, destinataires (famille, guichet), pannes SMTP et reprises, bail expiré, deux workers en parallèle, boutons « Confirmer / Annuler » (idempotence, liens expirés ou falsifiés), vrai client SMTP.
 
 ## Feuille de route
 
 - [x] File d'attente live et agenda temps réel (Socket.io, relais de l'outbox)
 - [ ] Caisse et facturation (tables prêtes : numérotation sans trou, factures immuables)
-- [ ] Rappels J-1 / H-2 (BullMQ sur Redis + Expo Push)
+- [x] Rappels J-1 / H-2 par email (confirmation / annulation depuis l'email)
+- [ ] Notifications push (Expo) en complément de l'email
 - [ ] Application cabinet (React + Vite) et application mobile (Expo)
 - [ ] CI GitHub Actions (tests sur conteneurs de service)
 

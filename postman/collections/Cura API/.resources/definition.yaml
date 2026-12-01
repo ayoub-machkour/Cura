@@ -60,6 +60,9 @@ variables:
     value: ''
   - key: link_request_id
     value: ''
+  - key: action_token
+    value: ''
+    description: 'Token from the email link (Mailpit: http://localhost:8025)'
   - key: hold_token
     value: ''
     description: 'Set by Hold slot, consumed by Book appointment'
