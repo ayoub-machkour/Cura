@@ -26,6 +26,15 @@ x-api-env: &api-env
   CORS_ORIGINS: ${CORS_ORIGINS}
   TRUST_PROXY_HOPS: "1"
   SWAGGER_ENABLED: "true"
+  # Rappels par email → Mailpit (boîte de réception de test : http://localhost:8025)
+  EMAIL_ACTION_SECRET: ${EMAIL_ACTION_SECRET:?EMAIL_ACTION_SECRET manquant dans .env}
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+  CLINIC_NAME: ${CLINIC_NAME:-Cabinet Cura}
+  EMAIL_FROM: ${EMAIL_FROM:-Cabinet Cura <no-reply@cura.local>}
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  REMINDERS_ENABLED: "true"
+  REMINDER_POLL_INTERVAL_MS: "10000"
 
 services:
   postgres:
@@ -83,6 +92,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # Serveur SMTP de développement : capture tous les emails (rien ne part sur Internet).
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025" # interface web
+      - "127.0.0.1:1025:1025" # SMTP
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # Migrations : conteneur éphémère exécuté AVANT l'API (l'API ne démarre que s'il réussit).
   migrate:
     build:
@@ -102,9 +124,10 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.27.5-alpine
     restart: unless-stopped
     ports: ["127.0.0.1:8080:80"]
     volumes:
