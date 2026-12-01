@@ -36,7 +36,7 @@ export const GenerateSlotsRequest = z
     slotMinutes: z.number().int().min(LIMITS.slotDurationMinutes.min).max(LIMITS.slotDurationMinutes.max),
     onlineBookable: z.boolean().default(true),
   })
-  .refine((v) => v.from <= v.to, { error: '`from` doit précéder `to`', path: ['to'] })
+  .refine((v) => v.from <= v.to, { error: 'La date de fin doit être postérieure ou égale à la date de début', path: ['to'] })
   .refine(
     (v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= LIMITS.slotGenerationMaxDays,
     { error: `Période limitée à ${LIMITS.slotGenerationMaxDays} jours`, path: ['to'] },
@@ -48,3 +48,4 @@ export const GenerateSlotsRequest = z
 export type GenerateSlotsRequest = z.infer<typeof GenerateSlotsRequest>;
 
 export const GenerateSlotsResponse = z.object({ created: z.number().int() });
+export type GenerateSlotsResponse = z.infer<typeof GenerateSlotsResponse>;
