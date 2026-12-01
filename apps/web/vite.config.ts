@@ -22,15 +22,17 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       output: {
-        // Bibliothèques stables dans des fichiers séparés : gardées en cache d'une version à l'autre.
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-dom/client', 'react-router'],
-          data: ['@tanstack/react-query', 'react-hook-form', '@hookform/resolvers', 'zod'],
-          ui: ['radix-ui', 'lucide-react', 'tailwind-merge', 'clsx'],
-          realtime: ['socket.io-client'],
-        },
+        /*
+         * Toutes les bibliothèques dans UN fichier « vendor », mis en cache d'une version à l'autre.
+         * Ne pas les répartir en plusieurs fichiers : ils s'importent mutuellement (ex. Radix ↔ React),
+         * et un cycle entre fichiers exécute l'un avant l'autre → page blanche en production.
+         * `pnpm build` vérifie l'absence de cycle (scripts/check-chunks.mjs).
+         */
+        manualChunks: (id) => (id.includes('/node_modules/') ? 'vendor' : undefined),
       },
     },
+    // Le fichier vendor (React, Radix, React Query, Zod, Socket.io) dépasse 500 kB ; il est mis en cache un an.
+    chunkSizeWarningLimit: 800,
   },
   test: {
     environment: 'jsdom',
