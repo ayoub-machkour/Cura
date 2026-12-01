@@ -332,6 +332,12 @@ pnpm --filter @cura/api test:unit    # sans Docker
 - rappels par email : planification, destinataires (famille, guichet), pannes SMTP et reprises, bail expiré, deux workers en parallèle, boutons « Confirmer / Annuler » (idempotence, liens expirés ou falsifiés), vrai client SMTP ;
 - notifications push : appareils (propriété, limite, réattribution), famille, appareils désinstallés (à l'envoi et par accusé), panne d'un ou des deux canaux, client Expo contre un faux serveur HTTP.
 
+### Intégration continue
+
+Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à chaque push et pull request :
+- **typecheck et tous les tests** sur les conteneurs `postgres-test` et `redis-test` de `docker-compose.yml` (même configuration qu'en local, sans secret réel) ;
+- **construction de l'image Docker** de l'API et **vérification de la configuration Nginx** (`nginx -t`).
+
 ## Feuille de route
 
 - [x] File d'attente live et agenda temps réel (Socket.io, relais de l'outbox)
@@ -339,7 +345,7 @@ pnpm --filter @cura/api test:unit    # sans Docker
 - [x] Rappels J-1 / H-2 par email (confirmation / annulation depuis l'email)
 - [x] Notifications push (Expo) en complément de l'email
 - [ ] Application cabinet (React + Vite) et application mobile (Expo)
-- [ ] CI GitHub Actions (tests sur conteneurs de service)
+- [x] CI GitHub Actions : typecheck et tous les tests à chaque push
 
 ## Postman
 
