@@ -55,6 +55,21 @@ export const EnvObject = z
     BOOKING_LOCK_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(3000),
     BOOKING_MAX_ACTIVE_PER_PATIENT: z.coerce.number().int().min(1).max(50).default(3),
 
+    /** Rappels par email (J-1, H-2). */
+    REMINDERS_ENABLED: booleanString.default(true),
+    REMINDER_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
+    /** Secret dédié aux liens d'action des emails (≠ secret des sessions). */
+    EMAIL_ACTION_SECRET: z.string().min(32),
+    /** URL publique de l'application (liens des emails). */
+    APP_PUBLIC_URL: z.url().default('http://localhost:5173'),
+    CLINIC_NAME: z.string().trim().min(2).max(100).default('Cabinet médical'),
+    EMAIL_FROM: z.string().trim().min(3).max(200).default('Cabinet médical <no-reply@cura.local>'),
+    SMTP_HOST: z.string().min(1).default('localhost'),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+    SMTP_SECURE: booleanString.default(false),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
+
     /** Relais outbox → temps réel. */
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(10_000).default(500),
     OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
@@ -63,6 +78,13 @@ export const EnvObject = z
 
 /** Règles transverses (cohérence de la configuration de production). */
 export const EnvSchema = EnvObject.superRefine((env, ctx) => {
+    // Un secret compromis ne doit pas en compromettre un autre.
+    if (env.EMAIL_ACTION_SECRET === env.JWT_ACCESS_SECRET) {
+      ctx.addIssue({ code: 'custom', path: ['EMAIL_ACTION_SECRET'], message: 'doit être différent de JWT_ACCESS_SECRET' });
+    }
+    if ((env.SMTP_USER === undefined) !== (env.SMTP_PASSWORD === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_PASSWORD'], message: 'SMTP_USER et SMTP_PASSWORD vont ensemble' });
+    }
     if (env.NODE_ENV === 'production') {
       if (!env.COOKIE_SECURE) {
         ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'doit être true en production' });

@@ -55,6 +55,14 @@ export class ForbiddenError extends DomainError {
   }
 }
 
+/** Ressource qui a existé mais n'est plus disponible (ex. lien expiré). */
+export class GoneError extends DomainError {
+  readonly httpStatus = 410;
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
 export class BadRequestError extends DomainError {
   readonly httpStatus = 400;
   constructor(readonly code: string, message: string) {

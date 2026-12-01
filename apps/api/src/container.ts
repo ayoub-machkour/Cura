@@ -35,6 +35,10 @@ import { OnboardingRepository } from './modules/onboarding/onboarding.repository
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { PublicService } from './modules/public/public.service';
 import { RecordsRepository } from './modules/records/records.repository';
+import { AppointmentActionTokens } from './modules/reminders/action-tokens';
+import { RemindersRepository } from './modules/reminders/reminders.repository';
+import { RemindersService } from './modules/reminders/reminders.service';
+import { type EmailSender, SmtpEmailSender } from './infra/email';
 import { RecordsService } from './modules/records/records.service';
 import { QueueRepository } from './modules/queue/queue.repository';
 import { QueueService } from './modules/queue/queue.service';
@@ -52,6 +56,7 @@ export interface ContainerOverrides {
   hasher?: PasswordHasher;
   holds?: SlotHoldStore;
   revocations?: SessionRevocationStore;
+  email?: EmailSender;
 }
 
 export function createContainer(env: Env, logger: AppLogger, overrides: ContainerOverrides = {}) {
@@ -74,6 +79,9 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const medicalRepo = new MedicalRepository(pool);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
+  const remindersRepo = new RemindersRepository(pool);
+  const actionTokens = new AppointmentActionTokens(env.EMAIL_ACTION_SECRET);
+  const email = overrides.email ?? new SmtpEmailSender(env, env.EMAIL_FROM);
 
   // Règle d'accès unique (patient : soi + proches ; médecin : son agenda ; secrétariat/admin : tout).
   const access = new PatientAccess(familyRepo);
@@ -122,6 +130,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       types: typesRepo,
       holds,
       access,
+      reminders: remindersRepo,
       clock,
       logger: logger.child({ module: 'booking' }),
       config: {
@@ -149,6 +158,14 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       users: authRepo,
       records: recordsRepo,
       logger: logger.child({ module: 'family' }),
+    }),
+    reminders: new RemindersService({
+      tx,
+      tokens: actionTokens,
+      reminders: remindersRepo,
+      appointments: bookingRepo,
+      clock,
+      logger: logger.child({ module: 'reminders' }),
     }),
     records: new RecordsService({
       tx,
@@ -189,11 +206,13 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     clock,
     access,
     revocations,
-    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo },
+    email,
+    actionTokens,
+    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo },
     hasher,
     services,
     async close() {
-      await Promise.allSettled([pool.end(), redis.quit()]);
+      await Promise.allSettled([pool.end(), redis.quit(), email.close()]);
     },
   };
 }

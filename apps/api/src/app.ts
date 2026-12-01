@@ -23,6 +23,7 @@ import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { publicRoutes } from './modules/public/public.routes';
 import { queueRoutes } from './modules/queue/queue.routes';
 import { recordsRoutes } from './modules/records/records.routes';
+import { remindersRoutes } from './modules/reminders/reminders.routes';
 import { realtimeGateway } from './modules/realtime/realtime.gateway';
 import { slotsRoutes } from './modules/slots/slots.routes';
 import { usersRoutes } from './modules/users/users.routes';
@@ -120,6 +121,7 @@ export async function buildApp(c: Container) {
       await v1.register(usersRoutes(c.services.users));
       await v1.register(publicRoutes(c.services.public, env.RATE_LIMIT_PUBLIC_MAX));
       await v1.register(recordsRoutes(c.services.records));
+      await v1.register(remindersRoutes(c.services.reminders, env.RATE_LIMIT_PUBLIC_MAX));
     },
     { prefix: API_PREFIX },
   );

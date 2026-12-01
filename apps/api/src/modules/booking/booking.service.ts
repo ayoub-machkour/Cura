@@ -31,6 +31,7 @@ import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { PatientAccess } from '../family/patient-access';
+import type { RemindersRepository } from '../reminders/reminders.repository';
 import type { SlotsRepository } from '../slots/slots.repository';
 import { toSlotDto } from '../slots/slots.service';
 import { DuplicateIdempotencyKeyError, PatientTimeConflictError, SlotUnavailableError } from './booking.errors';
@@ -73,6 +74,7 @@ interface Deps {
   types: AppointmentTypesRepository;
   holds: SlotHoldStore;
   access: PatientAccess;
+  reminders: RemindersRepository;
   clock: Clock;
   logger: AppLogger;
   config: BookingConfig;
@@ -99,7 +101,7 @@ export const toAppointmentDto = (a: AppointmentRecord): AppointmentDto => ({
  * Statuts annulables. Le personnel peut aussi annuler une visite en salle d'attente
  * (patient reparti sans consulter) : sinon elle resterait bloquée indéfiniment.
  */
-const CANCELLABLE_BY_PATIENT = new Set(['scheduled', 'confirmed']);
+export const CANCELLABLE_BY_PATIENT = new Set(['scheduled', 'confirmed']);
 const CANCELLABLE_BY_STAFF = new Set(['scheduled', 'confirmed', 'checked_in']);
 
 export class BookingService {
@@ -208,6 +210,8 @@ export class BookingService {
             { appointmentId: appointment.id, from: null, to: appointment.status, actorUserId: cmd.actorUserId ?? null },
             db,
           );
+          // Rappels J-1 / H-2 : créés avec le RDV (même transaction), jamais perdus.
+          await this.deps.reminders.schedule(appointment.id, appointment.startsAt, this.deps.clock.now(), db);
 
           // Même transaction ⇒ l'événement existe si et seulement si le RDV existe.
           await appointments.insertOutboxEvent(
@@ -266,6 +270,7 @@ export class BookingService {
         { appointmentId: appt.id, from: appt.status, to: 'cancelled', actorUserId: principal.sub },
         db,
       );
+      await this.deps.reminders.cancelPending(appt.id, db);
       await appointments.insertOutboxEvent(
         {
           aggregateType: 'appointment',
