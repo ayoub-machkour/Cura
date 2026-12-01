@@ -42,8 +42,19 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Tests unitaires et d'intégration
+      - name: Tests unitaires et d'intégration (API)
         run: pnpm --filter @cura/api test
+
+      - name: Application cabinet — lint et format
+        run: |
+          pnpm --filter @cura/web lint
+          pnpm --filter @cura/web format:check
+
+      - name: Application cabinet — tests
+        run: pnpm --filter @cura/web test
+
+      - name: Application cabinet — build de production
+        run: pnpm --filter @cura/web build
 
       - name: Journaux des conteneurs (en cas d'échec)
         if: failure()
