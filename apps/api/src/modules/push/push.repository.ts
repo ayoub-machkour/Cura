@@ -59,12 +59,14 @@ export class PushRepository {
     await this.pool.query(`UPDATE push_tokens SET disabled_at = now() WHERE id = ANY($1::uuid[]) AND disabled_at IS NULL`, [tokenIds]);
   }
 
-  async addPendingReceipts(items: { ticketId: string; tokenId: string }[]): Promise<void> {
+  /** `sentAt` vient de l'horloge applicative : même référence que la vérification des accusés. */
+  async addPendingReceipts(items: { ticketId: string; tokenId: string }[], sentAt: Date): Promise<void> {
     if (items.length === 0) return;
     await this.pool.query(
-      `INSERT INTO push_receipts_pending (ticket_id, push_token_id)
-       SELECT * FROM unnest($1::text[], $2::uuid[]) ON CONFLICT DO NOTHING`,
-      [items.map((i) => i.ticketId), items.map((i) => i.tokenId)],
+      `INSERT INTO push_receipts_pending (ticket_id, push_token_id, created_at)
+       SELECT t.ticket_id, t.token_id, $3 FROM unnest($1::text[], $2::uuid[]) AS t(ticket_id, token_id)
+       ON CONFLICT DO NOTHING`,
+      [items.map((i) => i.ticketId), items.map((i) => i.tokenId), sentAt],
     );
   }
 

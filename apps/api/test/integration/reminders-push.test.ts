@@ -1,0 +1,247 @@
+/**
+ * Rappels par notification push (en plus de l'email) — tous les flux, horloge contrôlée.
+ * RDV le 20 janvier 2030 à 10:00 (Paris) ; J-1 dû le 19 à 09:00 UTC.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Clock } from '../../src/common/clock';
+import { createReminderDispatcher } from '../../src/modules/reminders/create-dispatcher';
+import { RECEIPT_DELAY_MS, type ReminderDispatcher } from '../../src/modules/reminders/reminder-dispatcher';
+import {
+  as,
+  createTestContext,
+  registerPatient,
+  resetState,
+  seedAppointmentType,
+  seedDoctor,
+  seedSlots,
+  type Session,
+  staffSession,
+  type TestContext,
+} from './helpers';
+
+const START = new Date('2030-01-20T09:00:00Z');
+const DAY_BEFORE = new Date('2030-01-19T09:00:00Z');
+const TWO_HOURS_BEFORE = new Date('2030-01-20T07:00:00Z');
+let current = new Date('2030-01-15T08:00:00Z');
+const clock: Clock = { now: () => current };
+const at = (d: Date) => {
+  current = new Date(d);
+};
+
+let ctx: TestContext;
+let dispatcher: ReminderDispatcher;
+let doctorId: string;
+let typeId: string;
+let slotId: string;
+let secretary: Session;
+
+beforeAll(async () => {
+  ctx = await createTestContext({}, { clock });
+  dispatcher = createReminderDispatcher(ctx.c);
+});
+afterAll(async () => ctx.close());
+beforeEach(async () => {
+  at(new Date('2030-01-15T08:00:00Z'));
+  await resetState(ctx);
+  for (const list of [ctx.email.sent, ctx.push.sent]) list.length = 0;
+  ctx.email.failNext = 0;
+  ctx.email.rejected.clear();
+  ctx.push.failNext = 0;
+  ctx.push.unregistered.clear();
+  ctx.push.receipts.clear();
+  doctorId = await seedDoctor(ctx.c.pool, 'Europe/Paris');
+  typeId = await seedAppointmentType(ctx.c.pool);
+  [slotId] = (await seedSlots(ctx.c.pool, doctorId, START, 1)) as [string];
+  secretary = await staffSession(ctx, 'secretary');
+});
+
+const device = (n: number | string) => `ExponentPushToken[phone-${n}-abcdefgh]`;
+const registerDevice = (s: Session, token: string) =>
+  ctx.app.inject({ method: 'PUT', url: '/api/v1/me/push-tokens', headers: as(s), payload: { token, platform: 'ios' } });
+
+async function book(s: Session, patientId?: string): Promise<string> {
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/appointments',
+    headers: as(s),
+    payload: { slotId, appointmentTypeId: typeId, idempotencyKey: randomUUID(), ...(patientId ? { patientId } : {}) },
+  });
+  if (res.statusCode !== 201) throw new Error(`réservation → ${res.statusCode} ${res.body}`);
+  return res.json().id;
+}
+const reminders = async (id: string) =>
+  (await ctx.app.inject({ method: 'GET', url: `/api/v1/appointments/${id}/reminders`, headers: as(secretary) })).json().data as Record<string, unknown>[];
+const devices = async (s: Session) => (await ctx.app.inject({ method: 'GET', url: '/api/v1/me/push-tokens', headers: as(s) })).json().data as unknown[];
+
+describe('rappel par notification push', () => {
+  it('le patient reçoit l’email ET la notification sur son téléphone (sans le motif)', async () => {
+    const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
+    await registerDevice(patient, device(1));
+    const id = await book(patient);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+
+    expect(ctx.email.sent).toHaveLength(1);
+    expect(ctx.push.sent).toHaveLength(1);
+    expect(ctx.push.sent[0]).toMatchObject({
+      to: device(1),
+      title: 'Rappel de rendez-vous',
+      body: 'Amina : demain à 10:00 avec Dr Alaoui',
+      categoryId: 'appointment_reminder',
+      data: { type: 'appointment_reminder', appointmentId: id, kind: 'day_before', canConfirm: true },
+    });
+    expect(JSON.stringify(ctx.push.sent[0])).not.toContain('Consultation');
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 1 });
+  });
+
+  it('plusieurs téléphones (patient + papa qui gère le dossier) : tous notifiés', async () => {
+    const papa = await registerPatient(ctx.app);
+    const child = (
+      await ctx.app.inject({ method: 'POST', url: '/api/v1/me/family', headers: as(papa), payload: { firstName: 'Yasmine', lastName: 'Amrani', birthDate: '2016-05-10', relationship: 'child' } })
+    ).json().patient.id;
+    await registerDevice(papa, device('papa-phone'));
+    await registerDevice(papa, device('papa-tablet'));
+    await book(papa, child);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.push.sent.map((m) => m.to).sort()).toEqual([device('papa-phone'), device('papa-tablet')].sort());
+    expect(ctx.push.sent[0]!.body).toContain('Yasmine');
+  });
+
+  it('RDV confirmé : la notification H-2 n’a plus de bouton « Confirmer »', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    const id = await book(patient);
+    at(new Date('2030-01-19T20:00:00Z'));
+    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/confirm`, headers: as(patient) });
+    at(TWO_HOURS_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.push.sent.at(-1)).toMatchObject({ categoryId: 'appointment_reminder_confirmed', data: { canConfirm: false, kind: 'two_hours_before' } });
+  });
+
+  it('compte désactivé : ses appareils ne reçoivent plus rien', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    await book(patient);
+    await ctx.c.pool.query(`UPDATE users SET is_active = false WHERE id = $1`, [patient.user.id]);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.push.sent).toHaveLength(0);
+  });
+});
+
+describe('appareils désinstallés', () => {
+  it('signalé dès l’envoi (DeviceNotRegistered) : appareil désactivé, plus jamais sollicité', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device('old'));
+    await registerDevice(patient, device('new'));
+    await book(patient);
+    ctx.push.unregistered.add(device('old'));
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.push.sent.map((m) => m.to)).toEqual([device('new')]);
+    expect(await devices(patient)).toHaveLength(1);
+
+    ctx.push.unregistered.clear();
+    at(TWO_HOURS_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.push.sent.filter((m) => m.to === device('old'))).toHaveLength(0);
+  });
+
+  it('signalé dans l’accusé de réception, vérifié 15 min après l’envoi seulement', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    await book(patient);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    const { rows } = await ctx.c.pool.query(`SELECT ticket_id FROM push_receipts_pending`);
+    expect(rows).toHaveLength(1);
+    ctx.push.receipts.set(rows[0].ticket_id, { ok: false, error: 'gone', deviceNotRegistered: true });
+
+    at(new Date(DAY_BEFORE.getTime() + RECEIPT_DELAY_MS - 60_000)); // trop tôt
+    await dispatcher.tick();
+    expect(await devices(patient)).toHaveLength(1);
+
+    at(new Date(DAY_BEFORE.getTime() + RECEIPT_DELAY_MS + 60_000));
+    await dispatcher.tick();
+    expect(await devices(patient)).toHaveLength(0);
+    expect((await ctx.c.pool.query(`SELECT count(*)::int AS n FROM push_receipts_pending`)).rows[0].n).toBe(0);
+  });
+
+  it('accusé « ok » : rien n’est désactivé ; accusé jamais disponible : oublié après 24 h', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    await book(patient);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    at(new Date(DAY_BEFORE.getTime() + RECEIPT_DELAY_MS + 60_000));
+    await dispatcher.tick(); // pas d'accusé disponible : conservé
+    expect((await ctx.c.pool.query(`SELECT count(*)::int AS n FROM push_receipts_pending`)).rows[0].n).toBe(1);
+    at(new Date(DAY_BEFORE.getTime() + 25 * 3_600_000));
+    await dispatcher.tick();
+    expect((await ctx.c.pool.query(`SELECT count(*)::int AS n FROM push_receipts_pending`)).rows[0].n).toBe(0);
+    expect(await devices(patient)).toHaveLength(1);
+  });
+});
+
+describe('résilience multi-canal', () => {
+  it('Expo indisponible mais email envoyé : rappel considéré envoyé, pas de doublon d’email', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    const id = await book(patient);
+    ctx.push.failNext = 1;
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    await dispatcher.tick();
+    expect(ctx.email.sent).toHaveLength(1);
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 0 });
+  });
+
+  it('email refusé mais notification reçue : rappel envoyé par push seulement', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    const id = await book(patient);
+    ctx.email.rejected.add(patient.user.email);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 0, pushRecipients: 1 });
+  });
+
+  it('les deux canaux en panne : nouvel essai plus tard', async () => {
+    const patient = await registerPatient(ctx.app);
+    await registerDevice(patient, device(1));
+    const id = await book(patient);
+    ctx.email.failNext = 1;
+    ctx.push.failNext = 1;
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect((await reminders(id))[0]).toMatchObject({ status: 'pending', attempts: 1 });
+    at(new Date(DAY_BEFORE.getTime() + 60_000));
+    await dispatcher.tick();
+    expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 1 });
+  });
+});
+
+describe('push désactivé (PUSH_ENABLED=false)', () => {
+  it('seul l’email part ; les appareils ne sont pas sollicités', async () => {
+    const noPush = await createTestContext({ PUSH_ENABLED: 'false' }, { clock });
+    try {
+      const patient = await registerPatient(noPush.app);
+      await noPush.app.inject({ method: 'PUT', url: '/api/v1/me/push-tokens', headers: as(patient), payload: { token: device(1), platform: 'ios' } });
+      const res = await noPush.app.inject({
+        method: 'POST',
+        url: '/api/v1/appointments',
+        headers: as(patient),
+        payload: { slotId, appointmentTypeId: typeId, idempotencyKey: randomUUID() },
+      });
+      expect(res.statusCode).toBe(201);
+      at(DAY_BEFORE);
+      await createReminderDispatcher(noPush.c).tick();
+      expect(noPush.email.sent).toHaveLength(1);
+      expect(noPush.push.sent).toHaveLength(0);
+    } finally {
+      await noPush.close();
+    }
+  });
+});

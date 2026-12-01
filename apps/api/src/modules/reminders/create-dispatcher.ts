@@ -6,6 +6,8 @@ export function createReminderDispatcher(c: Container): ReminderDispatcher {
   return new ReminderDispatcher({
     reminders: c.repositories.reminders,
     email: c.email,
+    push: c.push,
+    pushDevices: c.repositories.push,
     tokens: c.actionTokens,
     clock: c.clock,
     logger: c.logger.child({ module: 'reminders' }),
@@ -16,6 +18,7 @@ export function createReminderDispatcher(c: Container): ReminderDispatcher {
       maxAttempts: 5,
       appPublicUrl: c.env.APP_PUBLIC_URL.replace(/\/$/, ''),
       clinicName: c.env.CLINIC_NAME,
+      pushEnabled: c.env.PUSH_ENABLED,
     },
   });
 }

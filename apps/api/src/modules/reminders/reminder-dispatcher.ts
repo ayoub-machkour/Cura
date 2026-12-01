@@ -13,7 +13,10 @@ import type { Clock } from '../../common/clock';
 import type { EmailSender } from '../../infra/email';
 import type { AppLogger } from '../../infra/logger';
 import type { AppointmentActionTokens } from './action-tokens';
+import type { PushSender } from '../../infra/push';
+import type { PushRepository } from '../push/push.repository';
 import { buildReminderEmail } from './reminder-email';
+import { buildReminderPush } from './reminder-push';
 import type { ClaimedReminder, RemindersRepository } from './reminders.repository';
 
 export interface ReminderDispatcherConfig {
@@ -23,7 +26,13 @@ export interface ReminderDispatcherConfig {
   maxAttempts: number;
   appPublicUrl: string;
   clinicName: string;
+  pushEnabled: boolean;
 }
+
+/** Expo recommande de lire les accusés ~15 min après l'envoi ; il les conserve 24 h. */
+export const RECEIPT_DELAY_MS = 15 * 60_000;
+const RECEIPT_RETENTION_MS = 24 * 3_600_000;
+const RECEIPT_BATCH = 1000;
 
 const ACTIVE = new Set(['scheduled', 'confirmed']);
 const ERROR_BACKOFF_MS = 30_000;
@@ -40,6 +49,8 @@ export class ReminderDispatcher {
     private readonly deps: {
       reminders: RemindersRepository;
       email: EmailSender;
+      push: PushSender;
+      pushDevices: PushRepository;
       tokens: AppointmentActionTokens;
       clock: Clock;
       logger: AppLogger;
@@ -67,7 +78,32 @@ export class ReminderDispatcher {
     const now = clock.now();
     const claimed = await reminders.claimDue(now, new Date(now.getTime() + config.leaseMs), config.batchSize);
     for (const reminder of claimed) await this.process(reminder, now);
+    await this.checkPushReceipts(now);
     return claimed.length;
+  }
+
+  /**
+   * Accusés de réception Expo : un appareil désinstallé est souvent signalé à ce stade.
+   * On le désactive pour ne plus lui écrire. Les accusés jamais disponibles sont oubliés après 24 h.
+   */
+  async checkPushReceipts(now: Date): Promise<void> {
+    if (!this.deps.config.pushEnabled) return;
+    const { pushDevices, push, logger } = this.deps;
+    try {
+      const due = await pushDevices.dueReceipts(new Date(now.getTime() - RECEIPT_DELAY_MS), RECEIPT_BATCH);
+      if (due.length === 0) return;
+      const receipts = await push.getReceipts(due.map((r) => r.ticketId));
+      const unregistered = due.filter((r) => {
+        const receipt = receipts.get(r.ticketId);
+        return receipt !== undefined && !receipt.ok && receipt.deviceNotRegistered;
+      });
+      await pushDevices.disable(unregistered.map((r) => r.tokenId));
+      const done = due.filter((r) => receipts.has(r.ticketId) || now.getTime() - r.createdAt.getTime() > RECEIPT_RETENTION_MS);
+      await pushDevices.deleteReceipts(done.map((r) => r.ticketId));
+      if (unregistered.length > 0) logger.info({ event: 'push.devices_disabled', count: unregistered.length }, 'uninstalled devices disabled');
+    } catch (err) {
+      logger.warn({ err }, 'push receipts check failed (will retry next tick)');
+    }
   }
 
   private async process(reminder: ClaimedReminder, now: Date): Promise<void> {
@@ -85,9 +121,10 @@ export class ReminderDispatcher {
         log.warn({ event: 'reminder.skipped', reason: 'too_late' }, 'reminder skipped: appointment already started');
         return;
       }
-      if (ctx.emails.length === 0) {
+      const devices = this.deps.config.pushEnabled ? ctx.pushTokens : [];
+      if (ctx.emails.length === 0 && devices.length === 0) {
         await reminders.markSkipped(reminder.id, 'no_recipient');
-        log.info({ event: 'reminder.skipped', reason: 'no_recipient' }, 'reminder skipped: no email on file');
+        log.info({ event: 'reminder.skipped', reason: 'no_recipient' }, 'reminder skipped: no email and no device');
         return;
       }
 
@@ -105,21 +142,54 @@ export class ReminderDispatcher {
         manageUrl: `${this.deps.config.appPublicUrl}/rendez-vous`,
       });
 
-      let delivered = 0;
+      let emailDelivered = 0;
       let lastError: unknown;
       for (const to of ctx.emails) {
         try {
           await email.send({ to, ...message });
-          delivered++;
+          emailDelivered++;
         } catch (err) {
           lastError = err;
         }
       }
 
-      if (delivered > 0) {
-        // Envoi partiel : on ne renvoie pas aux destinataires déjà prévenus.
-        await reminders.markSent(reminder.id, { email: delivered, push: 0 });
-        log.info({ event: 'reminder.sent', recipients: delivered, failed: ctx.emails.length - delivered }, 'reminder sent');
+      let pushDelivered = 0;
+      if (devices.length > 0) {
+        const content = buildReminderPush({
+          appointmentId: ctx.appointmentId,
+          kind: reminder.kind,
+          patientFirstName: ctx.patientFirstName,
+          doctorLastName: ctx.doctorLastName,
+          startsAt: ctx.startsAt,
+          timezone: ctx.timezone,
+          now,
+          canConfirm: ctx.status === 'scheduled',
+        });
+        try {
+          const tickets = await this.deps.push.send(devices.map((d) => ({ to: d.token, ...content })));
+          const accepted: { ticketId: string; tokenId: string }[] = [];
+          const gone: string[] = [];
+          tickets.forEach((ticket, i) => {
+            const device = devices[i]!;
+            if (ticket.ok) accepted.push({ ticketId: ticket.ticketId, tokenId: device.id });
+            else if (ticket.deviceNotRegistered) gone.push(device.id);
+          });
+          pushDelivered = accepted.length;
+          await this.deps.pushDevices.addPendingReceipts(accepted, now);
+          await this.deps.pushDevices.disable(gone);
+        } catch (err) {
+          lastError = err;
+          log.warn({ err: { message: err instanceof Error ? err.message : String(err) } }, 'push channel failed');
+        }
+      }
+
+      if (emailDelivered + pushDelivered > 0) {
+        // Au moins un canal a abouti : on ne renvoie pas (pas de doublon pour ceux déjà prévenus).
+        await reminders.markSent(reminder.id, { email: emailDelivered, push: pushDelivered });
+        log.info(
+          { event: 'reminder.sent', email: emailDelivered, push: pushDelivered, emailFailed: ctx.emails.length - emailDelivered, pushFailed: devices.length - pushDelivered },
+          'reminder sent',
+        );
         return;
       }
       await this.retryLater(reminder, now, lastError);

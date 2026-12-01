@@ -4,6 +4,7 @@
 import type { Pool } from 'pg';
 import type { AppointmentStatus } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
+import type { DeliverableToken } from '../push/push.repository';
 
 export type ReminderKind = 'day_before' | 'two_hours_before';
 export type SkipReason = 'no_recipient' | 'appointment_inactive' | 'too_late';
@@ -31,6 +32,8 @@ export interface ReminderContext {
   timezone: string;
   serviceLabel: string;
   emails: string[];
+  /** Appareils actifs des comptes concernés (patient et proches gestionnaires). */
+  pushTokens: DeliverableToken[];
 }
 
 export interface ReminderRecord {
@@ -47,6 +50,8 @@ export interface ReminderRecord {
 
 /** Destinataires distincts par RDV : borne de sécurité (compte, proches, email du dossier). */
 const MAX_RECIPIENTS = 5;
+/** Appareils par RDV : patient et proches, jusqu'à 10 appareils chacun, borné. */
+const MAX_PUSH_TOKENS = 20;
 
 export class RemindersRepository {
   constructor(private readonly pool: Pool) {}
@@ -123,8 +128,18 @@ export class RemindersRepository {
        LIMIT ${MAX_RECIPIENTS}`,
       [row.patientId],
     );
+    const { rows: pushTokens } = await this.pool.query<DeliverableToken>(
+      `SELECT t.id, t.token
+         FROM push_tokens t
+         JOIN users u ON u.id = t.user_id AND u.is_active
+        WHERE t.disabled_at IS NULL
+          AND (u.patient_id = $1 OR u.id IN (SELECT g.user_id FROM patient_guardians g WHERE g.patient_id = $1))
+        ORDER BY t.last_seen_at DESC
+        LIMIT ${MAX_PUSH_TOKENS}`,
+      [row.patientId],
+    );
     const { patientId: _p, ...context } = row;
-    return { ...context, emails: emails.map((e) => e.email) };
+    return { ...context, emails: emails.map((e) => e.email), pushTokens };
   }
 
   async markSent(id: string, delivered: { email: number; push: number }): Promise<void> {
