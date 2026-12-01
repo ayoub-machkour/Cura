@@ -259,7 +259,7 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 
 **Anti-accaparement.** En ligne, un patient a au plus `BOOKING_MAX_ACTIVE_PER_PATIENT` RDV à venir (3 par défaut, sans limite pour le secrétariat). Les réservations d'un même patient sont sérialisées (verrou sur son dossier) : 5 réservations simultanées donnent exactement 3 RDV.
 
-## Rappels J-1 / H-2 par email
+## Rappels J-1 / H-2 par email et notification push
 
 **Planification.** Les rappels sont créés **dans la même transaction que la réservation** (J-1 et H-2, uniquement ceux encore à venir), et annulés avec le RDV. Un walk-in n'en reçoit pas, puisqu'il est déjà là.
 
@@ -279,7 +279,17 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 
 **Suivi** pour le secrétariat : `GET /api/v1/appointments/:id/reminders` (envoyé, à quelle heure, combien de destinataires, ou pourquoi non envoyé).
 
-**En développement**, tous les emails arrivent dans **Mailpit** : http://localhost:8025 (rien ne part sur Internet). En production, renseignez un fournisseur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`). Les notifications push viendront s'ajouter avec l'application mobile.
+**En développement**, tous les emails arrivent dans **Mailpit** : http://localhost:8025 (rien ne part sur Internet). En production, renseignez un fournisseur SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`).
+
+### Notifications push (Expo)
+
+Le même rappel part **aussi** en notification sur les téléphones (service Expo, derrière un port `PushSender` remplaçable).
+- **Appareils** : l'application enregistre son jeton après connexion (`PUT /api/v1/me/push-tokens`, idempotent) et le retire à la déconnexion (`POST /api/v1/me/push-tokens/unregister`). 10 appareils actifs maximum par compte. Un jeton réutilisé sur un autre compte (téléphone revendu) change de propriétaire.
+- **Destinataires** : les appareils du patient et des **proches qui gèrent son dossier**. Comptes désactivés exclus.
+- **Confidentialité** : la notification s'affiche sur l'écran verrouillé. Elle contient le prénom, le jour, l'heure et le médecin, **jamais le motif**. Les boutons « Confirmer / Annuler » sont gérés par l'application, qui appelle l'API authentifiée : aucun secret dans la notification.
+- **Multi-canal** : un canal qui aboutit suffit (`emailRecipients` et `pushRecipients` sont visibles dans le suivi). Si Expo est en panne mais que l'email est parti, pas de renvoi (pas de doublon). Si les deux échouent, nouvel essai comme pour l'email.
+- **Appareils désinstallés** : signalés par Expo à l'envoi ou dans l'accusé de réception (lu 15 min après l'envoi). L'appareil est alors désactivé et n'est plus sollicité.
+- `PUSH_ENABLED=false` coupe ce canal sans toucher à l'email. `EXPO_ACCESS_TOKEN` est optionnel (sécurité renforcée Expo).
 
 ## Test de charge
 
@@ -306,7 +316,7 @@ pnpm --filter @cura/api test         # unitaires + intégration
 pnpm --filter @cura/api test:unit    # sans Docker
 ```
 
-430 tests (97 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
+457 tests (97 % des lignes couvertes, `pnpm --filter @cura/api test:coverage`), dont :
 - 50 réservations simultanées sur le même créneau : exactement 1 gagnant ;
 - rejeu idempotent ;
 - rotation et vol de refresh token ;
@@ -319,14 +329,15 @@ pnpm --filter @cura/api test:unit    # sans Docker
 - parcours de visite (35 combinaisons action × statut), un seul patient en consultation même en concurrence ;
 - temps réel de bout en bout (vraies connexions WebSocket) : authentification, Origin, isolation des salles, expiration de session, relais multi-instance sans doublon ;
 - 5 réservations simultanées d’un même client (limite tenue), walk-ins (double clic, file unique), activation par code (force brute, usage unique, activation concurrente) ;
-- rappels par email : planification, destinataires (famille, guichet), pannes SMTP et reprises, bail expiré, deux workers en parallèle, boutons « Confirmer / Annuler » (idempotence, liens expirés ou falsifiés), vrai client SMTP.
+- rappels par email : planification, destinataires (famille, guichet), pannes SMTP et reprises, bail expiré, deux workers en parallèle, boutons « Confirmer / Annuler » (idempotence, liens expirés ou falsifiés), vrai client SMTP ;
+- notifications push : appareils (propriété, limite, réattribution), famille, appareils désinstallés (à l'envoi et par accusé), panne d'un ou des deux canaux, client Expo contre un faux serveur HTTP.
 
 ## Feuille de route
 
 - [x] File d'attente live et agenda temps réel (Socket.io, relais de l'outbox)
 - [ ] Caisse et facturation (tables prêtes : numérotation sans trou, factures immuables)
 - [x] Rappels J-1 / H-2 par email (confirmation / annulation depuis l'email)
-- [ ] Notifications push (Expo) en complément de l'email
+- [x] Notifications push (Expo) en complément de l'email
 - [ ] Application cabinet (React + Vite) et application mobile (Expo)
 - [ ] CI GitHub Actions (tests sur conteneurs de service)
 

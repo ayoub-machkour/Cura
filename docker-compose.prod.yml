@@ -40,6 +40,9 @@ x-api-env: &api-env
   SMTP_USER: ${SMTP_USER:?SMTP_USER requis}
   SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD requis}
   REMINDERS_ENABLED: ${REMINDERS_ENABLED:-true}
+  PUSH_ENABLED: ${PUSH_ENABLED:-true}
+  EXPO_PUSH_URL: ${EXPO_PUSH_URL:-https://exp.host/--/api/v2/push}
+  EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
 
 services:
   postgres:
