@@ -248,7 +248,10 @@ export function SelectField({
   placeholder,
   ...select
 }: BoundProps &
-  Omit<ComponentProps<typeof Select>, 'name'> & { options: readonly { value: string; label: string }[]; placeholder?: string }) {
+  Omit<ComponentProps<typeof Select>, 'name'> & {
+    options: readonly { value: string; label: string; disabled?: boolean }[];
+    placeholder?: string;
+  }) {
   const { reg, error } = useBound(name, rules);
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
@@ -256,7 +259,7 @@ export function SelectField({
         <Select id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...select} {...reg}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ))}

@@ -9,7 +9,8 @@ export const DOCTOR: DoctorDto = {
   lastName: 'Alaoui',
   specialty: 'Médecine générale',
   registrationNumber: 'CNOM-1234',
-  timezone: 'Africa/Casablanca',
+  // UTC : tests déterministes (les décalages futurs du Maroc dépendent de la base tz du système).
+  timezone: 'UTC',
   isActive: true,
 };
 export const DOCTOR_2: DoctorDto = {

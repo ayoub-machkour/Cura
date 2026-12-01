@@ -1,0 +1,229 @@
+import type { AgendaEntryDto, AppointmentTypeDto, PatientDto, SlotDto } from '@cura/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { api, DOCTOR, page, USERS } from '@/test/fixtures';
+import { renderApp } from '@/test/render';
+
+const DAY = '2030-06-20';
+const CONSULT: AppointmentTypeDto = {
+  id: '33333333-3333-4333-8333-333333333333',
+  code: 'CONSULT',
+  label: 'Consultation',
+  durationMinutes: 20,
+  colorHex: '#0F766E',
+  bookableOnline: true,
+  defaultPriceCents: 25000,
+  isActive: true,
+  doctorId: null,
+};
+const LONG: AppointmentTypeDto = {
+  ...CONSULT,
+  id: '55555555-5555-4555-8555-555555555555',
+  code: 'BILAN',
+  label: 'Bilan complet',
+  durationMinutes: 60,
+};
+
+const slot = (id: string, time: string): SlotDto => ({
+  id,
+  doctorId: DOCTOR.id,
+  startsAt: `${DAY}T${time}:00.000Z`,
+  endsAt: new Date(new Date(`${DAY}T${time}:00.000Z`).getTime() + 30 * 60_000).toISOString(),
+});
+const FREE_10 = slot('a0000000-0000-4000-8000-000000000010', '10:00');
+const FREE_11 = slot('a0000000-0000-4000-8000-000000000011', '11:00');
+const ALT = slot('a0000000-0000-4000-8000-000000000015', '15:00');
+
+const BOOKED: AgendaEntryDto = {
+  id: 'c0000000-0000-4000-8000-000000000001',
+  doctorId: DOCTOR.id,
+  patientId: 'bbbbbbbb-0000-4000-8000-000000000001',
+  appointmentTypeId: CONSULT.id,
+  slotId: 'a0000000-0000-4000-8000-000000000009',
+  startsAt: `${DAY}T09:00:00.000Z`,
+  endsAt: `${DAY}T09:30:00.000Z`,
+  status: 'scheduled',
+  source: 'phone',
+  version: 2,
+  checkedInAt: null,
+  consultationStartedAt: null,
+  completedAt: null,
+  followUpOfId: null,
+  patientFirstName: 'Youssef',
+  patientLastName: 'Haddad',
+  patientPhone: '+212612345678',
+};
+
+const AMINA: PatientDto = {
+  id: 'bbbbbbbb-0000-4000-8000-000000000009',
+  firstName: 'Amina',
+  lastName: 'Amrani',
+  birthDate: '1990-04-12',
+  sex: 'F',
+  phone: '+212612345679',
+  email: null,
+  nationalId: null,
+  createdAt: '2030-01-01T00:00:00Z',
+};
+
+function agendaHandlers({
+  appointments = [BOOKED],
+  slots = [FREE_10, FREE_11],
+}: { appointments?: AgendaEntryDto[]; slots?: SlotDto[] } = {}) {
+  const requests: URL[] = [];
+  return {
+    requests,
+    handlers: [
+      http.get(api('/appointments'), ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json(page(appointments));
+      }),
+      http.get(api(`/doctors/${DOCTOR.id}/slots`), () => HttpResponse.json(page(slots))),
+      http.get(api('/appointment-types'), () => HttpResponse.json(page([CONSULT, LONG]))),
+      http.get(api('/patients'), () => HttpResponse.json(page([AMINA]))),
+    ],
+  };
+}
+
+async function pickAmina(user: ReturnType<typeof renderApp>['user'], dialog: HTMLElement) {
+  await user.type(within(dialog).getByRole('textbox', { name: 'Rechercher un patient' }), 'amina');
+  await user.click(await within(dialog).findByRole('button', { name: /Amina Amrani/ }));
+}
+
+describe('agenda du jour', () => {
+  it('fusionne rendez-vous et créneaux libres dans l’ordre, avec de quoi rappeler le patient', async () => {
+    const { requests, handlers } = agendaHandlers();
+    renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    const day = await screen.findByRole('list', { name: 'Journée' });
+    expect(
+      within(day)
+        .getAllByRole('listitem')
+        .map((li) => li.getAttribute('aria-label')),
+    ).toEqual(['Youssef Haddad', 'Libre 10:00', 'Libre 11:00']);
+
+    const youssef = within(day).getByRole('listitem', { name: 'Youssef Haddad' });
+    expect(youssef).toHaveTextContent('09:00');
+    expect(youssef).toHaveTextContent('+212 6 12 34 56 78');
+    expect(youssef).toHaveTextContent('Consultation');
+    expect(youssef).toHaveTextContent('Téléphone');
+
+    // La journée demandée est celle du cabinet (fuseau du médecin).
+    expect(requests[0]!.searchParams.get('from')).toBe(`${DAY}T00:00:00.000Z`);
+    expect(requests[0]!.searchParams.get('to')).toBe('2030-06-21T00:00:00.000Z');
+  });
+
+  it('jour suivant : nouvelle période demandée, adresse partageable', async () => {
+    const { requests, handlers } = agendaHandlers();
+    const { user, router } = renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    await screen.findByRole('list', { name: 'Journée' });
+    await user.click(screen.getByRole('button', { name: 'Jour suivant' }));
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('from')).toBe('2030-06-21T00:00:00.000Z'));
+    expect(router.state.location.search).toBe('?jour=2030-06-21');
+  });
+
+  it('réservation au guichet : patient, soin compatible avec la durée du créneau, clé d’idempotence', async () => {
+    let body: Record<string, unknown> | undefined;
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api('/appointments'), async ({ request }) => {
+          body = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({}, { status: 201 });
+        }),
+        ...handlers,
+      ],
+    });
+    await user.click(within(await screen.findByRole('listitem', { name: 'Libre 10:00' })).getByRole('button', { name: 'Réserver' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickAmina(user, dialog);
+
+    const service = within(dialog).getByRole('combobox', { name: /Soin/ });
+    expect(within(service).getByRole('option', { name: /Bilan complet.*trop long/ })).toBeDisabled();
+    await user.selectOptions(service, CONSULT.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Réserver' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(body).toMatchObject({ slotId: FREE_10.id, patientId: AMINA.id, appointmentTypeId: CONSULT.id });
+    expect(body!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(body).not.toHaveProperty('note');
+  });
+
+  it('créneau pris entre-temps → alternatives proposées, réservation sur l’une d’elles avec une nouvelle clé', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api('/appointments'), async ({ request }) => {
+          const b = (await request.json()) as Record<string, unknown>;
+          bodies.push(b);
+          if (b.slotId === FREE_10.id) {
+            return HttpResponse.json(
+              { code: 'SLOT_UNAVAILABLE', reason: 'ALREADY_BOOKED', message: 'Ce créneau vient d’être réservé.', alternatives: [ALT] },
+              { status: 409 },
+            );
+          }
+          return HttpResponse.json({}, { status: 201 });
+        }),
+        ...handlers,
+      ],
+    });
+    await user.click(within(await screen.findByRole('listitem', { name: 'Libre 10:00' })).getByRole('button', { name: 'Réserver' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickAmina(user, dialog);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /Soin/ }), CONSULT.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Réserver' }));
+
+    expect(await within(dialog).findByText('Ce créneau vient d’être pris')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: /à 15:00/ }));
+    expect(within(dialog).getByText(/Nouveau créneau/)).toHaveTextContent('15:00');
+    await user.click(within(dialog).getByRole('button', { name: 'Réserver' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bodies.map((b) => b.slotId)).toEqual([FREE_10.id, ALT.id]);
+    expect(bodies[1]!.idempotencyKey).not.toBe(bodies[0]!.idempotencyKey);
+  });
+
+  it('confirmer et annuler (avec motif) depuis l’agenda', async () => {
+    const calls: { path: string; body: unknown }[] = [];
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api('/appointments/:id/:action'), async ({ request, params }) => {
+          calls.push({ path: `${params.id as string}/${params.action as string}`, body: await request.json() });
+          return HttpResponse.json({});
+        }),
+        ...handlers,
+      ],
+    });
+    const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
+    await user.click(within(youssef).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls).toContainEqual({ path: `${BOOKED.id}/confirm`, body: { expectedVersion: 2 } }));
+
+    await user.click(within(youssef).getByRole('button', { name: 'Annuler' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^Motif/), 'Empêchement');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler le rendez-vous' }));
+    await waitFor(() => expect(calls).toContainEqual({ path: `${BOOKED.id}/cancel`, body: { reason: 'Empêchement' } }));
+  });
+
+  it('médecin : consulte, réserve, mais ne confirme pas à la place du patient', async () => {
+    const { handlers } = agendaHandlers();
+    renderApp(`/agenda?jour=${DAY}`, { user: USERS.doctor, handlers });
+    const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
+    expect(within(youssef).queryByRole('button', { name: 'Confirmer' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('listitem', { name: 'Libre 10:00' })).getByRole('button', { name: 'Réserver' })).toBeInTheDocument();
+  });
+
+  it('jour passé : pas de créneaux libres ni d’annulation', async () => {
+    const past = '2020-01-15';
+    const { handlers } = agendaHandlers({ appointments: [{ ...BOOKED, startsAt: `${past}T09:00:00.000Z` }] });
+    renderApp(`/agenda?jour=${past}`, { user: USERS.secretary, handlers });
+    const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
+    expect(within(youssef).queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument();
+  });
+});

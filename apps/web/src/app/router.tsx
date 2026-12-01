@@ -2,6 +2,7 @@ import { Construction } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { EmptyState } from '@/components/ui/feedback';
+import { AgendaPage } from '@/features/agenda/AgendaPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { QueuePage } from '@/features/queue/QueuePage';
 import { AppShell } from './AppShell';
@@ -11,6 +12,7 @@ import { NAVIGATION } from './navigation';
 /** Pages par chemin de navigation. Une entrée absente affiche « en préparation ». */
 const PAGES: Partial<Record<string, ReactNode>> = {
   '/file': <QueuePage />,
+  '/agenda': <AgendaPage />,
 };
 
 function Pending() {
