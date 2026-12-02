@@ -33,10 +33,15 @@ export { expect };
 
 /** Le secrétariat choisit le médecin de démonstration (le choix est mémorisé sur le poste). */
 export async function chooseDemoDoctor(page: Page) {
-  const picker = page.getByRole('combobox', { name: 'Médecin' });
-  await expect(picker).toBeVisible();
-  const value = await picker.locator('option', { hasText: 'Dr Benali' }).getAttribute('value');
-  await picker.selectOption(value!);
+  // Un seul médecin actif (base neuve, CI) : pas de sélecteur, son nom est affiché directement.
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('combobox', { name: 'Médecin' }).or(header.getByText('Dr Benali')).first()).toBeVisible();
+  const picker = header.getByRole('combobox', { name: 'Médecin' });
+  if (await picker.isVisible()) {
+    const value = await picker.locator('option', { hasText: 'Dr Benali' }).getAttribute('value');
+    await picker.selectOption(value!);
+  }
+  await expect(header).toContainText('Dr Benali');
 }
 
 /**
