@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Cura",
+    "slug": "cura",
+    "scheme": "cura",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "ma.cura.patient",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "ma.cura.patient",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F766E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      ["expo-secure-store", { "configureAndroidBackup": true }]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
