@@ -1,3 +1,4 @@
+import { formatBirthDate } from '@cura/shared';
 import { LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { Select } from '@/components/ui/input';
@@ -51,7 +52,7 @@ export function AppShell() {
                 <Logo />
               </div>
               <nav aria-label="Navigation principale" className="flex-1 space-y-0.5 overflow-y-auto p-3">
-                {navigationFor(user.role).map(({ path, label, icon: Icon }) => (
+                {navigationFor(user).map(({ path, label, icon: Icon }) => (
                   <NavLink
                     key={path}
                     to={path}
@@ -85,6 +86,11 @@ export function AppShell() {
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
               <header className="sticky top-0 z-10 flex h-14 items-center justify-end gap-4 border-b border-border bg-surface/95 px-6 backdrop-blur">
+                {user.access && (
+                  <span role="status" className="mr-auto rounded-full bg-warning-soft px-3 py-1 text-xs font-medium text-warning">
+                    Accès {user.access.kind === 'replacement' ? 'remplaçant' : 'stagiaire'} jusqu’au {formatBirthDate(user.access.endsOn)}
+                  </span>
+                )}
                 <DoctorPicker />
                 <NotificationsMenu />
               </header>

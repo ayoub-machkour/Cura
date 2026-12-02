@@ -1,0 +1,290 @@
+import {
+  addDays,
+  CreateInternRequest,
+  CreateReplacementRequest,
+  formatBirthDate,
+  localDate,
+  type PracticeAccessDto,
+  UpdatePracticeAccessRequest,
+} from '@cura/shared';
+import { CalendarRange, GraduationCap, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
+import { useState } from 'react';
+import { Form, TextField, useZodForm } from '@/components/form/form';
+import { Alert } from '@/components/ui/alert';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader } from '@/components/ui/card';
+import { Dialog } from '@/components/ui/dialog';
+import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
+import { useDoctorContext } from '@/features/doctors/doctor-context';
+import { useAddIntern, useAddReplacement, useEndAccess, useTeam, useUpdatePeriod } from './api';
+
+const STATUS: Record<PracticeAccessDto['status'], { label: string; tone: BadgeTone }> = {
+  active: { label: 'En cours', tone: 'success' },
+  upcoming: { label: 'À venir', tone: 'info' },
+  ended: { label: 'Terminé', tone: 'neutral' },
+};
+const KIND = { replacement: 'Remplaçant', intern: 'Stagiaire' } as const;
+
+type DialogState =
+  { kind: 'replacement' | 'intern' } | { kind: 'period'; access: PracticeAccessDto } | { kind: 'end'; access: PracticeAccessDto } | null;
+
+/**
+ * Équipe du cabinet : le médecin titulaire, et les accès DATÉS des remplaçants et stagiaires.
+ * À la date de fin (ou à « Mettre fin »), l'accès se coupe : la personne ne peut plus se connecter.
+ */
+export function TeamPage() {
+  const team = useTeam();
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const close = () => setDialog(null);
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">Équipe</h1>
+          <p className="mt-0.5 text-ink-muted">Remplaçants et stagiaires : un accès daté, coupé automatiquement à la fin.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setDialog({ kind: 'intern' })}>
+            <GraduationCap className="size-4" aria-hidden />
+            Ajouter un stagiaire
+          </Button>
+          <Button onClick={() => setDialog({ kind: 'replacement' })}>
+            <UserPlus className="size-4" aria-hidden />
+            Ajouter un remplaçant
+          </Button>
+        </div>
+      </div>
+
+      {team.isError ? (
+        <ErrorState error={team.error} onRetry={() => void team.refetch()} />
+      ) : team.isPending ? (
+        <Spinner />
+      ) : (
+        <>
+          <Card>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Stethoscope className="size-4" aria-hidden />
+                  Médecin titulaire
+                </span>
+              }
+            />
+            <p className="px-5 py-4">
+              {team.data.titular ? (
+                <>
+                  <span className="font-medium">
+                    Dr {team.data.titular.firstName} {team.data.titular.lastName}
+                  </span>{' '}
+                  <span className="text-ink-muted">— {team.data.titular.specialty}</span>
+                </>
+              ) : (
+                <span className="text-ink-muted">Aucun titulaire : ajoutez le médecin du cabinet (page Personnel).</span>
+              )}
+            </p>
+          </Card>
+
+          <Card>
+            <CardHeader title="Accès temporaires" />
+            {team.data.accesses.length === 0 ? (
+              <EmptyState icon={<UsersRound />} title="Aucun remplaçant ni stagiaire">
+                Ajoutez un remplaçant pour vos absences, ou un stagiaire pour sa période de stage.
+              </EmptyState>
+            ) : (
+              <ul aria-label="Accès temporaires" className="divide-y divide-border">
+                {team.data.accesses.map((a) => (
+                  <li key={a.id} aria-label={`${a.firstName} ${a.lastName}`} className="flex flex-wrap items-center gap-4 px-5 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium">
+                          {a.kind === 'replacement' ? 'Dr ' : ''}
+                          {a.firstName} {a.lastName}
+                        </p>
+                        <Badge>{KIND[a.kind]}</Badge>
+                        <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        Du {formatBirthDate(a.startsOn)} au {formatBirthDate(a.endsOn)} · {a.email}
+                        {a.revokedAt && ' · arrêté avant la date prévue'}
+                      </p>
+                    </div>
+                    {a.status !== 'ended' && (
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'period', access: a })}>
+                          <CalendarRange className="size-3.5" aria-hidden />
+                          Modifier les dates
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'end', access: a })}>
+                          Mettre fin
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </>
+      )}
+
+      <Dialog open={dialog?.kind === 'replacement'} onOpenChange={(o) => !o && close()} title="Ajouter un remplaçant" size="lg">
+        <ReplacementForm onDone={close} />
+      </Dialog>
+      <Dialog open={dialog?.kind === 'intern'} onOpenChange={(o) => !o && close()} title="Ajouter un stagiaire" size="lg">
+        <InternForm onDone={close} />
+      </Dialog>
+      <Dialog open={dialog?.kind === 'period'} onOpenChange={(o) => !o && close()} title="Modifier les dates d’accès" size="sm">
+        {dialog?.kind === 'period' && <PeriodForm access={dialog.access} onDone={close} />}
+      </Dialog>
+      <Dialog open={dialog?.kind === 'end'} onOpenChange={(o) => !o && close()} title="Mettre fin à l’accès" size="sm">
+        {dialog?.kind === 'end' && <EndAccess access={dialog.access} onDone={close} />}
+      </Dialog>
+    </div>
+  );
+}
+
+/** Période proposée par défaut : aujourd'hui (jour du cabinet) et deux semaines. */
+function useDefaultPeriod() {
+  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
+  const today = localDate(new Date(), tz);
+  return { startsOn: today, endsOn: addDays(today, 13) };
+}
+
+function PeriodFields() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField name="startsOn" label="Du" type="date" required />
+      <TextField name="endsOn" label="Au (inclus)" type="date" hint="Un an au plus, renouvelable" required />
+    </div>
+  );
+}
+
+function AccountFields() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <TextField name="email" label="Email de connexion" type="email" autoComplete="off" required />
+      <TextField
+        name="password"
+        label="Mot de passe provisoire"
+        type="password"
+        autoComplete="new-password"
+        hint="12 caractères minimum, à remettre en personne"
+        required
+      />
+    </div>
+  );
+}
+
+function ReplacementForm({ onDone }: { onDone: () => void }) {
+  const add = useAddReplacement();
+  const form = useZodForm(CreateReplacementRequest, {
+    defaultValues: { firstName: '', lastName: '', specialty: '', registrationNumber: '', email: '', password: '', ...useDefaultPeriod() },
+  });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        await add.mutateAsync(v);
+        onDone();
+      }}
+    >
+      <Alert>Pendant sa période, il consulte sur votre agenda et vos dossiers. Il ne gère ni les tarifs ni l’équipe.</Alert>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="firstName" label="Prénom" required />
+        <TextField name="lastName" label="Nom" required />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="specialty" label="Spécialité" placeholder="ex. Médecine générale" required />
+        <TextField name="registrationNumber" label="N° d’inscription à l’Ordre" required />
+      </div>
+      <AccountFields />
+      <PeriodFields />
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onDone}>
+          Annuler
+        </Button>
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Ajouter le remplaçant
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function InternForm({ onDone }: { onDone: () => void }) {
+  const add = useAddIntern();
+  const form = useZodForm(CreateInternRequest, {
+    defaultValues: { firstName: '', lastName: '', email: '', password: '', ...useDefaultPeriod() },
+  });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        await add.mutateAsync(v);
+        onDone();
+      }}
+    >
+      <Alert>Il consulte l’agenda, la file et les dossiers (profil médical en lecture seule) et peut enregistrer les arrivées.</Alert>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="firstName" label="Prénom" required />
+        <TextField name="lastName" label="Nom" required />
+      </div>
+      <AccountFields />
+      <PeriodFields />
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onDone}>
+          Annuler
+        </Button>
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Ajouter le stagiaire
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function PeriodForm({ access, onDone }: { access: PracticeAccessDto; onDone: () => void }) {
+  const update = useUpdatePeriod();
+  const form = useZodForm(UpdatePracticeAccessRequest, { defaultValues: { startsOn: access.startsOn, endsOn: access.endsOn } });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        await update.mutateAsync({ id: access.id, ...v });
+        onDone();
+      }}
+    >
+      <PeriodFields />
+      <div className="flex justify-end">
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Enregistrer
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function EndAccess({ access, onDone }: { access: PracticeAccessDto; onDone: () => void }) {
+  const end = useEndAccess();
+  return (
+    <div className="space-y-4">
+      <p>
+        <strong>
+          {access.firstName} {access.lastName}
+        </strong>{' '}
+        ne pourra plus se connecter, et ses sessions ouvertes sont coupées immédiatement.
+      </p>
+      {end.isError && <Alert tone="danger">{errorMessage(end.error)}</Alert>}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>
+          Retour
+        </Button>
+        <Button variant="danger" loading={end.isPending} onClick={() => end.mutate(access.id, { onSuccess: onDone })}>
+          Mettre fin maintenant
+        </Button>
+      </div>
+    </div>
+  );
+}

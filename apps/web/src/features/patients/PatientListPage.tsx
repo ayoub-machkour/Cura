@@ -2,6 +2,7 @@ import { Search, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { useCurrentUser } from '@/features/auth/session';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
@@ -13,6 +14,7 @@ import { fullName, searchable, useDebounced, usePatientList } from './api';
 import { CreatePatientForm } from './PatientForm';
 
 export function PatientListPage() {
+  const user = useCurrentUser();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const debounced = useDebounced(search);
@@ -30,10 +32,12 @@ export function PatientListPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-xl font-semibold">Patients</h1>
-        <Button onClick={() => setCreating(true)}>
-          <UserPlus className="size-4" aria-hidden />
-          Nouveau patient
-        </Button>
+        {user.role !== 'intern' && (
+          <Button onClick={() => setCreating(true)}>
+            <UserPlus className="size-4" aria-hidden />
+            Nouveau patient
+          </Button>
+        )}
       </div>
 
       <label className="relative block max-w-md">

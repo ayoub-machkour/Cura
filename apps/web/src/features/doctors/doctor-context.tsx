@@ -60,12 +60,17 @@ export function DoctorProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<DoctorContextValue>(() => {
+    // Cabinet à un médecin titulaire : tout le monde (secrétariat, remplaçant, stagiaire) travaille
+    // sur SON agenda. À défaut de titulaire désigné, le médecin choisi ou le premier actif.
     const active = doctors.filter((d) => d.isActive);
+    const titular = active.find((d) => d.isTitular);
     const doctor =
-      user.role === 'doctor'
-        ? (doctors.find((d) => d.id === user.doctorId) ?? null)
-        : (active.find((d) => d.id === chosen) ?? active[0] ?? null);
-    return { doctors: active, doctor, canChoose: user.role !== 'doctor' && active.length > 1, select, isLoading };
+      titular ??
+      (user.role === 'doctor' ? active.find((d) => d.id === user.doctorId) : undefined) ??
+      active.find((d) => d.id === chosen) ??
+      active[0] ??
+      null;
+    return { doctors: active, doctor, canChoose: !titular && user.role !== 'doctor' && active.length > 1, select, isLoading };
   }, [doctors, user, chosen, select, isLoading]);
 
   return <DoctorContext.Provider value={value}>{children}</DoctorContext.Provider>;

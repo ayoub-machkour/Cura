@@ -41,6 +41,7 @@ export function PatientDetailPage() {
 function PatientRecord({ patient }: { patient: PatientDto }) {
   const [editing, setEditing] = useState(false);
   const user = useCurrentUser();
+  const readOnly = user.role === 'intern';
   const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
   const sex = SEX_OPTIONS.find((o) => o.value === patient.sex)?.label;
   return (
@@ -55,10 +56,12 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
           title={<span className="text-xl">{fullName(patient)}</span>}
           description={`${ageFrom(patient.birthDate)} ans${sex ? ` · ${sex}` : ''}`}
           actions={
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              <Pencil className="size-3.5" aria-hidden />
-              Modifier
-            </Button>
+            !readOnly && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                <Pencil className="size-3.5" aria-hidden />
+                Modifier
+              </Button>
+            )
           }
         />
         <CardBody>
@@ -72,15 +75,20 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
       </Card>
 
       {/* Données de santé : le médecin seulement (l'API refuse le secrétariat et l'admin). */}
-      {user.role === 'doctor' && <MedicalProfileCard patientId={patient.id} timezone={tz} />}
+      {(user.role === 'doctor' || user.role === 'intern') && (
+        <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
+      )}
 
       <Visits patientId={patient.id} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <FamilyCard patient={patient} />
-        <AppAccessCard patient={patient} />
-        <DuplicateCard patient={patient} />
-      </div>
+      {/* Stagiaire : consultation seulement (l'API refuse aussi ces actions). */}
+      {!readOnly && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <FamilyCard patient={patient} />
+          <AppAccessCard patient={patient} />
+          <DuplicateCard patient={patient} />
+        </div>
+      )}
 
       <Dialog open={editing} onOpenChange={setEditing} title="Modifier le dossier" size="lg">
         <EditPatientForm patient={patient} onDone={() => setEditing(false)} />

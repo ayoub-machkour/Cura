@@ -1,0 +1,166 @@
+import type { PatientDto, PracticeAccessDto, TeamDto } from '@cura/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { api, page, USERS } from '@/test/fixtures';
+import { renderApp } from '@/test/render';
+
+const access = (over: Partial<PracticeAccessDto>): PracticeAccessDto => ({
+  id: 'eeeeeeee-0000-4000-8000-000000000001',
+  userId: 'aaaaaaaa-0000-4000-8000-000000000099',
+  kind: 'replacement',
+  firstName: 'Salma',
+  lastName: 'Bennani',
+  email: 'salma@cabinet.ma',
+  startsOn: '2030-08-01',
+  endsOn: '2030-08-15',
+  revokedAt: null,
+  status: 'active',
+  ...over,
+});
+
+const team = (accesses: PracticeAccessDto[]): TeamDto => ({
+  titular: { id: '11111111-1111-4111-8111-111111111111', firstName: 'Karim', lastName: 'Alaoui', specialty: 'Médecine générale' },
+  accesses,
+});
+
+describe('équipe', () => {
+  it('titulaire, accès en cours / à venir / terminés avec leurs dates', async () => {
+    renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () =>
+          HttpResponse.json(
+            team([
+              access({}),
+              access({
+                id: 'e2',
+                kind: 'intern',
+                firstName: 'Yassine',
+                lastName: 'Idrissi',
+                status: 'upcoming',
+                startsOn: '2030-09-01',
+                endsOn: '2030-12-31',
+              }),
+              access({ id: 'e3', firstName: 'Omar', lastName: 'Tazi', status: 'ended', revokedAt: '2030-07-10T10:00:00Z' }),
+            ]),
+          ),
+        ),
+      ],
+    });
+    expect(await screen.findByText('Dr Karim Alaoui')).toBeInTheDocument();
+    const salma = screen.getByRole('listitem', { name: 'Salma Bennani' });
+    expect(salma).toHaveTextContent('Remplaçant');
+    expect(salma).toHaveTextContent('En cours');
+    expect(salma).toHaveTextContent('Du 01/08/2030 au 15/08/2030');
+    expect(screen.getByRole('listitem', { name: 'Yassine Idrissi' })).toHaveTextContent('À venir');
+    const omar = screen.getByRole('listitem', { name: 'Omar Tazi' });
+    expect(omar).toHaveTextContent('arrêté avant la date prévue');
+    expect(within(omar).queryByRole('button', { name: 'Mettre fin' })).not.toBeInTheDocument();
+  });
+
+  it('ajouter un remplaçant : identité, n° d’inscription, compte, période (règles partagées)', async () => {
+    let body: Record<string, unknown> | undefined;
+    const { user } = renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([]))),
+        http.post(api('/team/replacements'), async ({ request }) => {
+          body = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json(access({}), { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un remplaçant' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^Prénom/), 'Salma');
+    await user.type(within(dialog).getByLabelText(/^Nom/), 'Bennani');
+    await user.type(within(dialog).getByLabelText(/^Spécialité/), 'Médecine générale');
+    await user.type(within(dialog).getByLabelText(/^N° d’inscription/), 'CNOM-9876');
+    await user.type(within(dialog).getByLabelText(/^Email de connexion/), 'salma@cabinet.ma');
+    await user.type(within(dialog).getByLabelText(/^Mot de passe provisoire/), 'mot-de-passe-solide');
+    const from = within(dialog).getByLabelText(/^Du/);
+    const to = within(dialog).getByLabelText(/^Au/);
+    await user.clear(from);
+    await user.type(from, '2030-08-15');
+    await user.clear(to);
+    await user.type(to, '2030-08-01');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter le remplaçant' }));
+    expect(await within(dialog).findByText('La fin doit être le même jour ou après le début')).toBeInTheDocument();
+    expect(body).toBeUndefined();
+
+    await user.clear(to);
+    await user.type(to, '2030-08-30');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter le remplaçant' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(body).toMatchObject({ firstName: 'Salma', registrationNumber: 'CNOM-9876', startsOn: '2030-08-15', endsOn: '2030-08-30' });
+  });
+
+  it('mettre fin à un accès : confirmation explicite, puis appel', async () => {
+    let ended = false;
+    const { user } = renderApp('/equipe', {
+      user: USERS.admin,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([access({ status: ended ? 'ended' : 'active' })]))),
+        http.post(api('/team/:id/end'), () => {
+          ended = true;
+          return HttpResponse.json(access({ status: 'ended' }));
+        }),
+      ],
+    });
+    await user.click(within(await screen.findByRole('listitem', { name: 'Salma Bennani' })).getByRole('button', { name: 'Mettre fin' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('ses sessions ouvertes sont coupées immédiatement');
+    expect(ended).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Mettre fin maintenant' }));
+    await waitFor(() => expect(within(screen.getByRole('listitem', { name: 'Salma Bennani' })).getByText('Terminé')).toBeInTheDocument());
+  });
+
+  it('remplaçant : la page Équipe lui est fermée', async () => {
+    renderApp('/equipe', { user: { ...USERS.doctor, access: { kind: 'replacement', endsOn: '2030-08-15' } } });
+    expect(await screen.findByText('Accès réservé')).toBeInTheDocument();
+  });
+});
+
+describe('stagiaire sur un dossier patient', () => {
+  it('voit le dossier et le profil médical en lecture seule ; aucune action de modification', async () => {
+    const patient: PatientDto = {
+      id: 'bbbbbbbb-0000-4000-8000-000000000001',
+      firstName: 'Amina',
+      lastName: 'Amrani',
+      birthDate: '1990-04-12',
+      sex: 'F',
+      phone: '+212612345678',
+      email: null,
+      nationalId: null,
+      createdAt: '2030-01-01T00:00:00Z',
+    };
+    renderApp(`/patients/${patient.id}`, {
+      user: { ...USERS.secretary, role: 'intern', access: { kind: 'intern', endsOn: '2030-09-30' } },
+      handlers: [
+        http.get(api(`/patients/${patient.id}`), () => HttpResponse.json(patient)),
+        http.get(api(`/patients/${patient.id}/appointments`), () => HttpResponse.json(page([]))),
+        http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
+        http.get(api(`/patients/${patient.id}/medical-profile`), () =>
+          HttpResponse.json({
+            patientId: patient.id,
+            bloodType: 'A+',
+            allergies: ['Pénicilline'],
+            chronicConditions: [],
+            currentMedications: [],
+            pastSurgeries: [],
+            emergencyContactName: null,
+            emergencyContactPhone: null,
+            notes: null,
+            updatedAt: '2030-01-10T09:00:00Z',
+          }),
+        ),
+      ],
+    });
+    expect(await screen.findByText('Pénicilline')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rattacher' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Signaler un doublon' })).not.toBeInTheDocument();
+  });
+});

@@ -2,7 +2,8 @@ import { ShieldX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
-import { CurrentUserContext, isStaff, type StaffRole, useSession } from '@/features/auth/session';
+import { CurrentUserContext, isStaff, useSession } from '@/features/auth/session';
+import { canSee, type NavItem } from './navigation';
 
 /** Sans session du personnel → écran de connexion, en mémorisant la page demandée. */
 export function RequireSession({ children }: { children: ReactNode }) {
@@ -17,12 +18,12 @@ export function RequireSession({ children }: { children: ReactNode }) {
 }
 
 /** Page réservée à certains rôles (l'API refuse de toute façon : ici, on évite une page vide). */
-export function RequireRole({ roles, children }: { roles: readonly StaffRole[]; children: ReactNode }) {
+export function RequireRole({ item, children }: { item: NavItem; children: ReactNode }) {
   const { data } = useSession();
-  if (!isStaff(data) || !roles.includes(data.role)) {
+  if (!isStaff(data) || !canSee(item, data)) {
     return (
       <EmptyState icon={<ShieldX />} title="Accès réservé">
-        Votre rôle ne permet pas d’accéder à cette page.
+        Votre rôle ou votre accès ne permet pas d’ouvrir cette page.
       </EmptyState>
     );
   }

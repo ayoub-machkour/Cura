@@ -1,5 +1,5 @@
-import { CalendarClock, CalendarDays, GitMerge, ListOrdered, type LucideIcon, Stethoscope, UserCog, Users } from 'lucide-react';
-import type { StaffRole } from '@/features/auth/session';
+import { CalendarClock, CalendarDays, GitMerge, ListOrdered, type LucideIcon, Stethoscope, UserCog, Users, UsersRound } from 'lucide-react';
+import type { StaffRole, StaffUser } from '@/features/auth/session';
 
 export interface NavItem {
   path: string;
@@ -7,22 +7,36 @@ export interface NavItem {
   icon: LucideIcon;
   /** Miroir des autorisations de l'API : on n'affiche que ce que le rôle peut réellement faire. */
   roles: readonly StaffRole[];
+  /** Réservé au titulaire : masqué pour un médecin remplaçant (l'API le lui refuse aussi). */
+  notForReplacement?: boolean;
 }
 
-const ALL: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
+const ALL: readonly StaffRole[] = ['admin', 'doctor', 'secretary', 'intern'];
+const STAFF: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
 
 export const NAVIGATION = [
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
-  { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: ALL },
-  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
+  { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
+  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
+  { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },
 ] as const satisfies readonly NavItem[];
 
 export type NavPath = (typeof NAVIGATION)[number]['path'];
 
-export const navigationFor = (role: StaffRole) => NAVIGATION.filter((item) => (item.roles as readonly StaffRole[]).includes(role));
+export const isReplacement = (user: StaffUser) => user.access?.kind === 'replacement';
 
-export const ROLE_LABELS: Record<StaffRole, string> = { admin: 'Administrateur', doctor: 'Médecin', secretary: 'Secrétariat' };
+export const canSee = (item: NavItem, user: StaffUser) =>
+  item.roles.includes(user.role) && !(item.notForReplacement && isReplacement(user));
+
+export const navigationFor = (user: StaffUser) => NAVIGATION.filter((item) => canSee(item, user));
+
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  admin: 'Administrateur',
+  doctor: 'Médecin',
+  secretary: 'Secrétariat',
+  intern: 'Stagiaire',
+};

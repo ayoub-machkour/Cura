@@ -18,6 +18,7 @@ const PAGES: Record<NavPath, ComponentType> = {
   '/rapprochements': page(() => import('@/features/records/LinkRequestsPage'), 'LinkRequestsPage'),
   '/soins': page(() => import('@/features/services/ServicesPage'), 'ServicesPage'),
   '/creneaux': page(() => import('@/features/slots/SlotsPage'), 'SlotsPage'),
+  '/equipe': page(() => import('@/features/team/TeamPage'), 'TeamPage'),
   '/personnel': page(() => import('@/features/staff/StaffPage'), 'StaffPage'),
 };
 
@@ -37,7 +38,7 @@ export const routes: RouteObject[] = [
         return {
           path: `${item.path.slice(1)}/*`,
           element: (
-            <RequireRole roles={item.roles}>
+            <RequireRole item={item}>
               <Suspense fallback={<Spinner />}>
                 <Page />
               </Suspense>

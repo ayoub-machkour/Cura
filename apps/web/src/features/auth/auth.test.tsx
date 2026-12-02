@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { api, USERS } from '@/test/fixtures';
+import { api, DOCTOR_2, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 
 const navLinks = () =>
@@ -97,17 +97,31 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Créneaux']);
   });
 
-  it('médecin : ses soins et tarifs, pas les créneaux ni le personnel ; son propre agenda sans choix', async () => {
+  it('médecin titulaire : ses soins et tarifs et son équipe, pas les créneaux ni le personnel', async () => {
     renderApp('/file', { user: USERS.doctor });
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs']);
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs', 'Équipe']);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('admin : tout, et choix du médecin', async () => {
+  it('admin : tout ; un seul agenda, celui du titulaire (pas de choix de médecin)', async () => {
     renderApp('/file', { user: USERS.admin });
-    expect(await screen.findByRole('combobox')).toHaveDisplayValue('Dr Alaoui — Médecine générale');
-    expect(navLinks()).toContain('Personnel');
+    expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(navLinks()).toEqual(expect.arrayContaining(['Équipe', 'Personnel', 'Créneaux', 'Soins et tarifs']));
+  });
+
+  it('remplaçant : agenda du titulaire, sans tarifs ni équipe ; date de fin rappelée', async () => {
+    renderApp('/file', { user: { ...USERS.doctor, doctorId: DOCTOR_2.id, access: { kind: 'replacement', endsOn: '2030-08-15' } } });
+    expect(await screen.findByText('Accès remplaçant jusqu’au 15/08/2030')).toBeInTheDocument();
+    expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument(); // l'agenda du titulaire, pas le sien
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher']);
+  });
+
+  it('stagiaire : file, agenda et dossiers seulement', async () => {
+    renderApp('/file', { user: { ...USERS.secretary, role: 'intern', access: { kind: 'intern', endsOn: '2030-09-30' } } });
+    expect(await screen.findByText('Accès stagiaire jusqu’au 30/09/2030')).toBeInTheDocument();
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients']);
   });
 
   it('URL saisie à la main hors de son rôle → « Accès réservé »', async () => {

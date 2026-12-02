@@ -12,6 +12,7 @@ export const DOCTOR: DoctorDto = {
   // UTC : tests déterministes (les décalages futurs du Maroc dépendent de la base tz du système).
   timezone: 'UTC',
   isActive: true,
+  isTitular: true,
 };
 export const DOCTOR_2: DoctorDto = {
   ...DOCTOR,
@@ -19,6 +20,7 @@ export const DOCTOR_2: DoctorDto = {
   firstName: 'Salma',
   lastName: 'Bennani',
   specialty: 'Pédiatrie',
+  isTitular: false,
 };
 
 export const USERS = {

@@ -26,7 +26,8 @@ const LISTS = [
  * Profil médical — réservé au médecin (et au patient dans son application).
  * Données de santé : jamais chargées pour un autre rôle, chaque modification est tracée côté API.
  */
-export function MedicalProfileCard({ patientId, timezone }: { patientId: string; timezone: string }) {
+/** `readOnly` : stagiaire (lecture pour sa formation, jamais de modification). */
+export function MedicalProfileCard({ patientId, timezone, readOnly = false }: { patientId: string; timezone: string; readOnly?: boolean }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
   const profile = useQuery({
@@ -52,7 +53,8 @@ export function MedicalProfileCard({ patientId, timezone }: { patientId: string;
           </span>
         }
         actions={
-          profile.isSuccess && (
+          profile.isSuccess &&
+          !readOnly && (
             <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="size-3.5" aria-hidden />
               Mettre à jour
