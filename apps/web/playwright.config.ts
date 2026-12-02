@@ -19,7 +19,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]] : 'list',
+  // En CI, « github » transforme chaque échec en annotation visible sur la page du workflow.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]] : 'list',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
     locale: 'fr-FR',
