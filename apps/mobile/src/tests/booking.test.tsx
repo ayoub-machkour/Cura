@@ -46,7 +46,7 @@ function bookingApi(slots: SlotDto[] = [S1, S2, S3, S4]) {
 async function openCalendar(api = bookingApi()) {
   const user = userEvent.setup();
   const app = await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
-  await screen.findByText(/Connecté avec/);
+  await screen.findByText('Bonjour Amina');
   await user.press(screen.getByRole('button', { name: /^Réserver, tab/ }));
   // Un seul médecin : l'étape « médecin » est passée automatiquement.
   await user.press(await screen.findByRole('button', { name: /^Consultation, 30 min/ }));

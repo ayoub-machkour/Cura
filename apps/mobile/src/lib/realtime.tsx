@@ -5,7 +5,7 @@
  * de réservation, eux, sont empêchés par la base de données côté serveur, même sans temps réel.
  * Le jeton d'accès est transmis à chaque (re)connexion via `auth` (pas de cookie sur mobile).
  */
-import { AVAILABILITY_EVENT, type AvailabilityEvent, REALTIME_PATH } from '@cura/shared';
+import { AVAILABILITY_EVENT, type AvailabilityEvent, REALTIME_EVENTS, REALTIME_PATH } from '@cura/shared';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { API_ORIGIN } from './config';
@@ -109,4 +109,19 @@ export function useAvailability(doctorId: string | undefined, onChange: (event: 
       if (socket.connected) socket.emit('unwatch_availability', { doctorId });
     };
   }, [socket, doctorId, onChange]);
+}
+
+/**
+ * Mes rendez-vous (et ceux de mes proches) changent côté cabinet : arrivée enregistrée, appel en
+ * consultation, annulation… Le serveur place automatiquement le patient dans sa salle.
+ */
+export function useMyAppointmentEvents(onChange: () => void): void {
+  const socket = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    for (const type of REALTIME_EVENTS) socket.on(type, onChange);
+    return () => {
+      for (const type of REALTIME_EVENTS) socket.off(type, onChange);
+    };
+  }, [socket, onChange]);
 }

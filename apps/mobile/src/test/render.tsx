@@ -3,7 +3,7 @@ import { ApiClient } from '@/lib/api';
 import { setSocketFactory } from '@/lib/realtime';
 import { setApiClientFactory } from '@/lib/session';
 import { memoryTokenStore } from '@/lib/token-store';
-import { type FakeApi, fakeApi } from './fake-api';
+import { type FakeApi, fakeApi, withSignedInDefaults } from './fake-api';
 import { FakeSocket } from './fake-socket';
 
 /** Dossier des routes, relatif à la racine du projet mobile (où Jest s'exécute). */
@@ -15,6 +15,7 @@ const APP_DIR = './src/app';
  */
 export async function renderApp({ api = fakeApi(), refreshToken = null as string | null, initialUrl = '/' } = {}) {
   const store = memoryTokenStore(refreshToken);
+  withSignedInDefaults(api);
   setApiClientFactory(() => new ApiClient(store, api.fetch));
   const socket = new FakeSocket();
   setSocketFactory(() => socket);

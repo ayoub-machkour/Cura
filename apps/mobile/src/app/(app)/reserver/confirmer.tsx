@@ -72,7 +72,14 @@ export default function Confirm() {
             Vous recevrez un rappel la veille et deux heures avant.
           </AppText>
         </View>
-        <Button title="Voir mes rendez-vous" onPress={() => router.dismissTo('/')} />
+        <Button
+          title="Voir mes rendez-vous"
+          onPress={() => {
+            // Fermer le parcours de réservation (le prochain passage repart du début), puis l'accueil.
+            router.dismissAll();
+            router.navigate('/');
+          }}
+        />
       </Screen>
     );
   }

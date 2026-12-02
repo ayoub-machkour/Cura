@@ -11,6 +11,8 @@ type Handler = (req: {
 export interface FakeApi {
   fetch: typeof fetch;
   on(route: string, handler: Handler | { status?: number; body?: unknown }): FakeApi;
+  /** Réponse par défaut : seulement si le test n'a rien déclaré pour cette route. */
+  orElse(route: string, handler: Handler | { status?: number; body?: unknown }): FakeApi;
   calls: { route: string; body: unknown; headers: Record<string, string> }[];
 }
 
@@ -22,6 +24,9 @@ export function fakeApi(): FakeApi {
     on(route, handler) {
       routes.set(route, typeof handler === 'function' ? handler : () => handler);
       return api;
+    },
+    orElse(route, handler) {
+      return routes.has(route) ? api : api.on(route, handler);
     },
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -61,3 +66,26 @@ export const nativeSession = (n: number) => ({
   refreshToken: `refresh-${n}-${'x'.repeat(20)}`,
   refreshTokenExpiresAt: '2030-01-31T00:00:00.000Z',
 });
+
+export const PATIENT_RECORD = {
+  id: PATIENT_USER.patientId,
+  firstName: 'Amina',
+  lastName: 'El Amrani',
+  birthDate: '1990-04-12',
+  sex: 'F' as const,
+  phone: '+212612345678',
+  email: 'amina@mail.ma',
+  nationalId: 'AB123456',
+  createdAt: '2030-01-01T00:00:00Z',
+};
+
+const emptyPage = { data: [], page: { limit: 50, nextCursor: null, hasMore: false } };
+
+/** Réponses par défaut de l'espace connecté (accueil) : dossier, rendez-vous, famille, médecins. */
+export function withSignedInDefaults(api: FakeApi): FakeApi {
+  return api
+    .orElse('GET /patients/me', { body: PATIENT_RECORD })
+    .orElse('GET /appointments/me', { body: emptyPage })
+    .orElse('GET /me/family', { body: { data: [] } })
+    .orElse('GET /public/doctors', { body: emptyPage });
+}

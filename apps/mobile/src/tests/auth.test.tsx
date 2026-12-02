@@ -18,7 +18,7 @@ describe('accès à l’application patient', () => {
       .on('POST /auth/native/refresh', { body: nativeSession(2) })
       .on('GET /auth/me', { body: PATIENT_USER });
     await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
-    expect(await screen.findByText(`Connecté avec ${PATIENT_USER.email}`)).toBeOnTheScreen();
+    expect(await screen.findByText('Bonjour Amina')).toBeOnTheScreen();
   });
 
   it('connexion : email normalisé, session ouverte, puis déconnexion', async () => {
@@ -36,7 +36,7 @@ describe('accès à l’application patient', () => {
     await user.type(screen.getByLabelText('Mot de passe'), 'mot-de-passe-solide');
     await user.press(screen.getByRole('button', { name: 'Se connecter' }));
 
-    expect(await screen.findByText(`Connecté avec ${PATIENT_USER.email}`)).toBeOnTheScreen();
+    expect(await screen.findByText('Bonjour Amina')).toBeOnTheScreen();
     expect(store.value).toBe(nativeSession(1).refreshToken);
 
     // Onglet : bouton dont le libellé accessible est « Profil, tab, 2 of 2 ».
@@ -112,7 +112,7 @@ describe('accès à l’application patient', () => {
         password: 'mot-de-passe-solide',
       }),
     );
-    expect(await screen.findByText(`Connecté avec ${PATIENT_USER.email}`)).toBeOnTheScreen();
+    expect(await screen.findByText('Bonjour Amina')).toBeOnTheScreen();
   });
 
   it('activation avec le code du cabinet : code normalisé (minuscules, tiret)', async () => {
