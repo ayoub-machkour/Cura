@@ -90,9 +90,13 @@ export const PATTERNS = {
   },
 } as const;
 
-export const USER_ROLES = ['admin', 'doctor', 'secretary', 'patient'] as const;
+/** intern : stagiaire, accès temporaire en lecture et file d'attente. */
+export const USER_ROLES = ['admin', 'doctor', 'secretary', 'patient', 'intern'] as const;
 export type Role = (typeof USER_ROLES)[number];
+/** Personnel qui AGIT (crée, modifie, réserve). */
 export const STAFF_ROLES = ['admin', 'doctor', 'secretary'] as const satisfies readonly Role[];
+/** Tout le personnel du cabinet, stagiaire compris : CONSULTATION (agenda, file, dossiers). */
+export const CABINET_ROLES = [...STAFF_ROLES, 'intern'] as const satisfies readonly Role[];
 
 export const APPOINTMENT_STATUSES = [
   'scheduled', 'confirmed', 'checked_in', 'in_consultation', 'completed', 'cancelled', 'no_show',

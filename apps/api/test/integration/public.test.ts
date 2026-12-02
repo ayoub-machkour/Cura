@@ -17,6 +17,8 @@ afterAll(async () => ctx.close());
 beforeEach(async () => {
   await resetState(ctx);
   doctorId = await seedDoctor(ctx.c.pool);
+  // Cabinet à un médecin titulaire : c'est lui que les patients voient et réservent.
+  await ctx.c.pool.query('UPDATE doctors SET is_titular = true WHERE id = $1', [doctorId]);
   const insertType = (code: string, label: string, doctor: string | null, online = true, active = true) =>
     ctx.c.pool.query(
       `INSERT INTO appointment_types (code, label, duration_minutes, color_hex, default_price_cents, doctor_id, bookable_online, is_active)
@@ -34,6 +36,12 @@ const get = (url: string) => ctx.app.inject({ method: 'GET', url: `/api/v1/publi
 const range = () => `from=${encodeURIComponent(new Date().toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 3 * 86_400_000).toISOString())}`;
 
 describe('sans compte', () => {
+  it('seul le médecin titulaire est proposé aux patients (pas un remplaçant)', async () => {
+    await seedDoctor(ctx.c.pool); // médecin non titulaire (ex. remplaçant)
+    const res = await ctx.app.inject({ method: 'GET', url: '/api/v1/public/doctors' });
+    expect(res.json().data.map((d: { id: string }) => d.id)).toEqual([doctorId]);
+  });
+
   it('liste des médecins : sans numéro d’inscription ni donnée interne', async () => {
     const res = await get('/doctors');
     expect(res.statusCode).toBe(200);

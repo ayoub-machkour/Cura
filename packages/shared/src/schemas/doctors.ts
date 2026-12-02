@@ -45,6 +45,8 @@ export const DoctorDto = z.object({
   registrationNumber: z.string(),
   timezone: z.string(),
   isActive: z.boolean(),
+  /** Médecin titulaire du cabinet : c'est son agenda que les patients réservent. */
+  isTitular: z.boolean(),
 });
 export type DoctorDto = z.infer<typeof DoctorDto>;
 

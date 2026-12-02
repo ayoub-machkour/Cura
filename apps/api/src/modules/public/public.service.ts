@@ -15,7 +15,8 @@ export class PublicService {
   ) {}
 
   async doctors(query: PaginationQuery): Promise<Page<PublicDoctorDto>> {
-    const rows = await this.deps.doctors.listActive(query.limit, decodeCursor(query.cursor, NameIdCursor));
+    // Les patients réservent « au cabinet » : l'agenda du médecin titulaire (pas celui d'un remplaçant).
+    const rows = await this.deps.doctors.listActive(query.limit, decodeCursor(query.cursor, NameIdCursor), { onlyTitular: true });
     return toPage(
       rows,
       query.limit,
