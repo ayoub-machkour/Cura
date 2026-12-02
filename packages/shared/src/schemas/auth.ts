@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constraints';
-import { BirthDate, Email, IsoDateTime, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
+import { BirthDate, Email, IsoDate, IsoDateTime, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
+import { PracticeAccessKind } from './team';
 
 export const UserRole = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof UserRole>;
@@ -43,6 +44,8 @@ export const UserDto = z.object({
   role: UserRole,
   patientId: Uuid.nullable(),
   doctorId: Uuid.nullable(),
+  /** Remplaçant ou stagiaire : accès temporaire en cours (jusqu'au …). */
+  access: z.object({ kind: PracticeAccessKind, endsOn: IsoDate }).nullable().optional(),
 });
 export type UserDto = z.infer<typeof UserDto>;
 

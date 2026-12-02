@@ -10,6 +10,7 @@ import {
   ListPatientsQuery,
   PatientDto,
   PatientPage,
+  CABINET_ROLES,
   STAFF_ROLES,
   UpdateMyProfileRequest,
   UpdatePatientRequest,
@@ -24,6 +25,8 @@ export const patientsRoutes =
   (service: PatientsService): FastifyPluginAsyncZod =>
   async (app) => {
     const staffOnly = { onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)] };
+    // Consultation : tout le cabinet, stagiaire compris.
+    const cabinet = { onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)] };
     const patientOnly = { onRequest: [app.authenticate, app.authorize('patient')] };
 
     // --- Espace patient (app mobile) -------------------------------------------------
@@ -39,7 +42,7 @@ export const patientsRoutes =
 
     // --- Espace cabinet ---------------------------------------------------------------
     app.get('/patients', {
-      ...staffOnly,
+      ...cabinet,
       schema: {
         tags: ['patients'],
         summary: 'Lister / rechercher les patients (alphabétique, paginé)',
@@ -54,7 +57,7 @@ export const patientsRoutes =
     }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req).sub)));
 
     app.get('/patients/:id', {
-      ...staffOnly,
+      ...cabinet,
       schema: { tags: ['patients'], summary: 'Consulter un dossier patient', params: IdParams, response: { 200: PatientDto, ...errors } },
     }, async (req) => service.get(req.params.id));
 

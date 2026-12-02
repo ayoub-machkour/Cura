@@ -21,7 +21,8 @@ export const AuthPrincipal = z.object({
   sub: z.uuid(),
   role: z.enum(USER_ROLES),
   pid: z.uuid().nullable(), // patient lié
-  did: z.uuid().nullable(), // médecin lié
+  did: z.uuid().nullable(), // agenda sur lequel le compte agit (titulaire pour un remplaçant)
+  rep: z.boolean().optional(), // remplaçant : pas de gestion des tarifs ni de l'équipe
 });
 export type AuthPrincipal = z.infer<typeof AuthPrincipal>;
 

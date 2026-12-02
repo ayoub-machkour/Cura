@@ -14,7 +14,7 @@ import {
   SlotHoldResponse,
   SlotParams,
   SlotUnavailableResponse,
-  STAFF_ROLES,
+  CABINET_ROLES,
 } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import type { BookingService } from './booking.service';
@@ -70,7 +70,7 @@ export const bookingRoutes =
     }, async (req) => service.listMine(principalOf(req), req.query));
 
     app.get('/patients/:id/appointments', {
-      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
       schema: {
         tags: ['patients'],
         summary: 'Historique des visites d’un patient (passées par défaut, paginé)',
@@ -81,7 +81,7 @@ export const bookingRoutes =
     }, async (req) => service.listForPatientRecord(req.params.id, req.query));
 
     app.get('/appointments', {
-      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
       schema: {
         tags: ['appointments'],
         summary: 'Agenda d’un médecin sur une période, avec le nom du patient (paginé)',

@@ -37,7 +37,7 @@ export interface RefreshTokenRecord {
   revokedReason: string | null;
 }
 
-export type RevocationReason = 'rotated' | 'logout' | 'reuse_detected' | 'password_change' | 'admin';
+export type RevocationReason = 'rotated' | 'logout' | 'reuse_detected' | 'password_change' | 'admin' | 'access_ended';
 
 const USER_COLUMNS = `
   id, email::text AS email, password_hash AS "passwordHash", role,

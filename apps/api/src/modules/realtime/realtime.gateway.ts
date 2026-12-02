@@ -157,7 +157,10 @@ export const realtimeGateway = fp<RealtimeOptions>(
 
         const { doctorId } = parsed.data;
         const allowedToFollow =
-          principal.role === 'admin' || principal.role === 'secretary' || (principal.role === 'doctor' && principal.did === doctorId);
+          principal.role === 'admin' ||
+          principal.role === 'secretary' ||
+          principal.role === 'intern' ||
+          (principal.role === 'doctor' && principal.did === doctorId);
         if (!allowedToFollow) {
           slog.warn({ event: 'realtime.subscribe_forbidden', doctorId }, 'subscription denied');
           return reply({ ok: false, code: 'FORBIDDEN', message: 'Accès refusé' });

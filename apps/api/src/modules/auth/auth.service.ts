@@ -11,6 +11,7 @@ import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { PatientsRepository } from '../patients/patients.repository';
 import type { RecordsRepository } from '../records/records.repository';
+import { AccessNotActiveError, type PracticeAccessResolver } from '../team/practice-access';
 import type { AuthRepository, UserRecord } from './auth.repository';
 
 export const MAX_FAILED_LOGINS = 5;
@@ -39,6 +40,8 @@ interface AuthServiceDeps {
   records: RecordsRepository;
   hasher: PasswordHasher;
   accessTokens: AccessTokenService;
+  /** Droits effectifs (titulaire, remplaçant, stagiaire et leurs périodes). */
+  access: PracticeAccessResolver;
   refreshTtlDays: number;
   logger: AppLogger;
 }
@@ -147,7 +150,7 @@ export class AuthService {
 
       const next = await this.issueRefreshToken(user.id, token.familyId, ctx, db);
       await auth.revokeToken(token.id, 'rotated', next.id, db);
-      return { kind: 'ok' as const, user, next };
+      return { kind: 'ok' as const, user, next, familyId: token.familyId };
     });
 
     if (outcome.kind === 'reused') {
@@ -156,7 +159,13 @@ export class AuthService {
     }
     if (outcome.kind === 'invalid') throw invalidRefresh();
 
-    return this.buildSession(outcome.user, outcome.next.raw, outcome.next.expiresAt);
+    try {
+      return await this.buildSession(outcome.user, outcome.next.raw, outcome.next.expiresAt);
+    } catch (err) {
+      // Accès temporaire terminé : l'appareil est déconnecté, pas seulement refusé.
+      if (err instanceof AccessNotActiveError) await auth.revokeFamily(outcome.familyId, 'access_ended');
+      throw err;
+    }
   }
 
   /** Révoque toute la famille (l'appareil courant). Idempotent. */
@@ -170,7 +179,8 @@ export class AuthService {
   async me(userId: string): Promise<UserDto> {
     const user = await this.deps.auth.findUserById(userId);
     if (!user || !user.isActive) throw new NotFoundError('Utilisateur');
-    return toUserDto(user);
+    const effective = await this.deps.access.resolve(user);
+    return { ...toUserDto(user), access: effective.access };
   }
 
   /** Ouvre une session (cookies posés par la route) pour un compte authentifié par un autre moyen (ex. invitation). */
@@ -194,11 +204,19 @@ export class AuthService {
     return { id, raw, expiresAt };
   }
 
-  private buildSession(user: UserRecord, refreshToken: string, refreshExpiresAt: Date): Session {
+  private async buildSession(user: UserRecord, refreshToken: string, refreshExpiresAt: Date): Promise<Session> {
     const { accessTokens } = this.deps;
+    // Remplaçant ou stagiaire hors période : refusé ici (403 ACCESS_NOT_ACTIVE, message daté).
+    const effective = await this.deps.access.resolve(user);
     return {
-      user: toUserDto(user),
-      accessToken: accessTokens.sign({ sub: user.id, role: user.role, pid: user.patientId, did: user.doctorId }),
+      user: { ...toUserDto(user), access: effective.access },
+      accessToken: accessTokens.sign({
+        sub: user.id,
+        role: user.role,
+        pid: user.patientId,
+        did: effective.did,
+        ...(effective.rep ? { rep: true } : {}),
+      }),
       accessTokenTtlSeconds: accessTokens.ttlSeconds,
       refreshToken,
       refreshExpiresAt,

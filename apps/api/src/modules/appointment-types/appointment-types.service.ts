@@ -17,6 +17,7 @@ export class AppointmentTypesService {
 
   async create(input: CreateAppointmentTypeRequest, principal: AuthPrincipal): Promise<AppointmentTypeDto> {
     let doctorId = input.doctorId ?? null;
+    if (principal.rep) throw new ForbiddenError('Les soins et tarifs sont gérés par le médecin titulaire.');
     if (principal.role === 'doctor') {
       // Un médecin ne crée que SES soins (jamais un motif commun au cabinet).
       if (!principal.did) throw new ForbiddenError('Aucun médecin lié à ce compte');
@@ -30,6 +31,7 @@ export class AppointmentTypesService {
   }
 
   async update(id: string, changes: UpdateAppointmentTypeRequest, principal: AuthPrincipal): Promise<AppointmentTypeDto> {
+    if (principal.rep) throw new ForbiddenError('Les soins et tarifs sont gérés par le médecin titulaire.');
     const existing = await this.repo.findById(id);
     // Un médecin ne voit pas (404) les soins des autres ni les motifs communs, réservés à l'admin.
     if (!existing || (principal.role === 'doctor' && existing.doctorId !== principal.did)) throw new NotFoundError('Soin');

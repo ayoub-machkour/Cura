@@ -55,7 +55,7 @@ export class MedicalService {
 
   /** Remplace le profil (les listes sont envoyées complètes : pas d'ambiguïté d'ajout/suppression). */
   async update(patientId: string, input: UpdateMedicalProfileRequest, principal: AuthPrincipal): Promise<MedicalProfileDto> {
-    await this.assertAccess(patientId, principal);
+    await this.assertAccess(patientId, principal, 'write');
     const { tx, repo, logger } = this.deps;
 
     const { saved, changed } = await tx.run(async (db) => {
@@ -74,11 +74,13 @@ export class MedicalService {
   }
 
   /** Rôle non habilité → 403 ; patient hors périmètre → 404 (on ne révèle pas l'existence du dossier). */
-  private async assertAccess(patientId: string, principal: AuthPrincipal): Promise<void> {
-    const access = await this.deps.access.medicalAccess(principal, patientId);
+  private async assertAccess(patientId: string, principal: AuthPrincipal, mode: 'read' | 'write' = 'read'): Promise<void> {
+    const access = await this.deps.access.medicalAccess(principal, patientId, mode);
     if (access === 'forbidden') {
       this.deps.logger.warn({ event: 'medical_profile.access_denied', patientId, actorId: principal.sub, role: principal.role }, 'medical access denied');
-      throw new ForbiddenError('Le profil médical est réservé au médecin et au patient.');
+      throw new ForbiddenError(
+        principal.role === 'intern' ? 'Le profil médical est en lecture seule pour un stagiaire.' : 'Le profil médical est réservé au médecin et au patient.',
+      );
     }
     if (access === 'hidden' || !(await this.deps.repo.patientExists(patientId))) throw new NotFoundError('Patient');
   }

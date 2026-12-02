@@ -22,6 +22,9 @@ import { BookingRepository } from './modules/booking/booking.repository';
 import { BookingService } from './modules/booking/booking.service';
 import type { SlotHoldStore } from './modules/booking/booking.ports';
 import { RedisSlotHoldStore } from './modules/booking/slot-hold.store';
+import { PracticeAccessResolver } from './modules/team/practice-access';
+import { TeamRepository } from './modules/team/team.repository';
+import { TeamService } from './modules/team/team.service';
 import { DoctorsRepository } from './modules/doctors/doctors.repository';
 import { DoctorsService } from './modules/doctors/doctors.service';
 import { PatientsRepository } from './modules/patients/patients.repository';
@@ -106,6 +109,10 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     overrides.revocations ??
     new RedisSessionRevocationStore(redis, (env.ACCESS_TOKEN_TTL_SECONDS + 60) * 1000, `${env.REDIS_KEY_PREFIX}session-revoked`);
 
+  // Équipe : titulaire et accès temporaires (remplaçant, stagiaire).
+  const teamRepo = new TeamRepository(pool);
+  const practiceAccess = new PracticeAccessResolver({ doctors: doctorsRepo, team: teamRepo, clock });
+
   // Services (logique métier)
   const coreServices = {
     auth: new AuthService({
@@ -115,6 +122,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       records: recordsRepo,
       hasher,
       accessTokens,
+      access: practiceAccess,
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
       logger: logger.child({ module: 'auth' }),
     }),
@@ -185,6 +193,18 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     }),
     medical: new MedicalService({ tx, repo: medicalRepo, access, logger: logger.child({ module: 'medical' }) }),
     users: new UsersService({ tx, users: usersRepo, revocations, clock, logger: logger.child({ module: 'users' }) }),
+    team: new TeamService({
+      tx,
+      team: teamRepo,
+      doctors: doctorsRepo,
+      auth: authRepo,
+      users: usersRepo,
+      hasher,
+      access: practiceAccess,
+      revocations,
+      clock,
+      logger: logger.child({ module: 'team' }),
+    }),
   };
   // Services qui dépendent d'autres services.
   const services = {

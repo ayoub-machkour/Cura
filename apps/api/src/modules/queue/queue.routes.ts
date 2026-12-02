@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { ErrorResponse, IdParams, QueueDto, QueuePositionDto, QueueQuery, STAFF_ROLES } from '@cura/shared';
+import { ErrorResponse, IdParams, QueueDto, QueuePositionDto, QueueQuery, CABINET_ROLES } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import type { QueueService } from './queue.service';
 
@@ -9,7 +9,7 @@ export const queueRoutes =
   (service: QueueService): FastifyPluginAsyncZod =>
   async (app) => {
     app.get('/queue', {
-      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
       schema: {
         tags: ['visits'],
         summary: 'File d’attente du jour d’un médecin (consultation en cours, salle d’attente, attendus)',

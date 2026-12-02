@@ -7,7 +7,7 @@ import {
   ErrorResponse,
   IdParams,
   ReminderList,
-  STAFF_ROLES,
+  CABINET_ROLES,
 } from '@cura/shared';
 import type { RemindersService } from './reminders.service';
 
@@ -42,7 +42,7 @@ export const remindersRoutes =
     }, async (req) => service.apply(req.body.token));
 
     app.get('/appointments/:id/reminders', {
-      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
       schema: {
         tags: ['appointments'],
         summary: 'Suivi des rappels d’un RDV (le patient a-t-il été prévenu ?)',
