@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, localDate, startOfLocalDay } from './format';
+import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, localDate, startOfLocalDay } from './dates';
 
 describe('dates dans le fuseau du cabinet', () => {
   it('heure affichée dans le fuseau du médecin, pas celui du poste', () => {

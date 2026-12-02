@@ -12,8 +12,8 @@ import { canDo, useAppointmentTypeMap, useVisitTransition } from '@/features/app
 import { ACTIVE_STATUSES, SOURCE_LABELS, STATUS } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
-import { addDays, formatDayLong, formatTime, localDate } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { addDays, formatDayLong, formatTime, localDate } from '@cura/shared';
+import { formatPhone } from '@cura/shared';
 import { useDoctorLive } from '@/lib/realtime';
 import { cn } from '@/lib/cn';
 import { mergeAgenda, useDayAgenda } from './api';

@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/f
 import { LoadMore } from '@/components/ui/load-more';
 import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext, useDoctors } from '@/features/doctors/doctor-context';
-import { formatDateShort, formatTime } from '@/lib/format';
+import { formatDateShort, formatTime } from '@cura/shared';
 import { useAccounts, useCreateAccount, useCreateDoctor, useSetAccountActive } from './api';
 
 /** Fuseaux proposés : le Maroc d'abord ; tout fuseau IANA reste accepté par l'API. */

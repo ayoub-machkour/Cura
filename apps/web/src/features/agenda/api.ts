@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/client';
 import { fetchAllPages } from '@/lib/api/paginate';
 import { useApi } from '@/lib/api/provider';
-import { addDays, startOfLocalDay } from '@/lib/format';
+import { addDays, startOfLocalDay } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 
 /** Bornes UTC d'une journée locale du cabinet. */

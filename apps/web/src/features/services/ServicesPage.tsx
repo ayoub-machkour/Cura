@@ -14,7 +14,7 @@ import { type StaffUser, useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { formatPrice } from '@/lib/format';
+import { formatPrice } from '@cura/shared';
 
 /** Un médecin gère SES soins ; les motifs communs au cabinet relèvent de l'administrateur (règle de l'API). */
 const canEdit = (user: StaffUser, type: AppointmentTypeDto) =>

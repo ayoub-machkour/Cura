@@ -13,7 +13,7 @@ import { STATUS } from '@/features/appointments/status';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { ApiError } from '@/lib/api/client';
 import { useApi } from '@/lib/api/provider';
-import { durationSince, formatDayLong, formatTime } from '@/lib/format';
+import { durationSince, formatDayLong, formatTime } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
 import { WalkInDialog } from './WalkInDialog';

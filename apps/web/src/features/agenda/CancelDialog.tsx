@@ -3,7 +3,7 @@ import { Form, TextareaField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useCancelAppointment } from '@/features/appointments/api';
-import { formatDayLong, formatTime } from '@/lib/format';
+import { formatDayLong, formatTime } from '@cura/shared';
 
 /** Annulation avec motif facultatif ; le créneau redevient aussitôt réservable (visible en direct). */
 export function CancelDialog({

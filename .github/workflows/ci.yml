@@ -45,6 +45,12 @@ jobs:
       - name: Tests unitaires et d'intégration (API)
         run: pnpm --filter @cura/api test
 
+      - name: Règles et utilitaires partagés — tests
+        run: pnpm --filter @cura/shared test
+
+      - name: Application mobile — tests
+        run: pnpm --filter @cura/mobile test
+
       - name: Application cabinet — lint et format
         run: |
           pnpm --filter @cura/web lint

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
-import { ageFrom, formatBirthDate } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { ageFrom, formatBirthDate } from '@cura/shared';
+import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientSearch } from './api';
 import { CreatePatientForm } from './PatientForm';
 

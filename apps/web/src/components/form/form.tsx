@@ -27,7 +27,7 @@ import { Input, Select, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
 import { UserFacingError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
-import { normalizePhone } from '@/lib/phone';
+import { normalizePhone } from '@cura/shared';
 
 /** '' → undefined, récursivement : un champ facultatif laissé vide est simplement absent. */
 export function stripEmpty(value: unknown): unknown {

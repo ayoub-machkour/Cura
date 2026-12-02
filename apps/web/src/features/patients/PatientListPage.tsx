@@ -7,8 +7,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
-import { ageFrom, formatBirthDate } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { ageFrom, formatBirthDate } from '@cura/shared';
+import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientList } from './api';
 import { CreatePatientForm } from './PatientForm';
 

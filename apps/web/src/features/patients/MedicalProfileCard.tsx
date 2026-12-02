@@ -9,8 +9,8 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, Spinner } from '@/components/ui/feedback';
 import { useApi } from '@/lib/api/provider';
-import { formatDateShort, formatTime } from '@/lib/format';
-import { formatPhone } from '@/lib/phone';
+import { formatDateShort, formatTime } from '@cura/shared';
+import { formatPhone } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 
 const BLOOD_OPTIONS = BLOOD_TYPES.map((t) => ({ value: t, label: t }));

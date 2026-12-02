@@ -1,4 +1,4 @@
-import { PhoneE164 } from '@cura/shared';
+import { PhoneE164 } from '../primitives';
 import { describe, expect, it } from 'vitest';
 import { formatPhone, normalizePhone } from './phone';
 

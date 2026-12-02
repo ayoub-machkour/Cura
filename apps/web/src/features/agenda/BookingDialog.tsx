@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { useAppointmentTypes } from '@/features/appointments/api';
 import { doctorName } from '@/features/doctors/doctor-context';
 import { PatientIdentity, PatientPicker } from '@/features/patients/PatientPicker';
-import { formatDayLong, formatTime } from '@/lib/format';
+import { formatDayLong, formatTime } from '@cura/shared';
 import { slotConflict, useBookAppointment } from './api';
 
 /**

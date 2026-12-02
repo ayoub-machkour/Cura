@@ -10,7 +10,7 @@ import { EmptyState, Spinner } from '@/components/ui/feedback';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { addDays, localDate } from '@/lib/format';
+import { addDays, localDate } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
