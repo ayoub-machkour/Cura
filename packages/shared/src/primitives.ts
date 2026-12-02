@@ -36,12 +36,17 @@ export const Email = z
   .max(LIMITS.email.max)
   .regex(PATTERNS.email.js, 'Adresse email invalide');
 
+/** Les espaces en début et en fin ne comptent pas : « 12 espaces » n'est pas un mot de passe. */
 export const Password = z
   .string()
   .min(LIMITS.password.min, `Au moins ${LIMITS.password.min} caractères`)
-  .max(LIMITS.password.max);
+  .max(LIMITS.password.max)
+  .refine((v) => v.trim().length >= LIMITS.password.min, {
+    error: `Au moins ${LIMITS.password.min} caractères, sans compter les espaces au début et à la fin`,
+  });
 
-export const BirthDate = IsoDate.refine((d) => d >= LIMITS.birthDateMin, { error: 'Date de naissance invalide' }).refine(
+// Message propre : « date ISO invalide » ne veut rien dire pour un patient.
+export const BirthDate = z.iso.date({ error: 'Date de naissance invalide' }).refine((d) => d >= LIMITS.birthDateMin, { error: 'Date de naissance invalide' }).refine(
   (d) => d <= new Date().toISOString().slice(0, 10),
   { error: 'La date de naissance ne peut pas être dans le futur' },
 );
