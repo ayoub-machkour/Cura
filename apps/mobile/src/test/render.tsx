@@ -1,8 +1,10 @@
 import { renderRouter } from 'expo-router/testing-library';
 import { ApiClient } from '@/lib/api';
+import { setSocketFactory } from '@/lib/realtime';
 import { setApiClientFactory } from '@/lib/session';
 import { memoryTokenStore } from '@/lib/token-store';
 import { type FakeApi, fakeApi } from './fake-api';
+import { FakeSocket } from './fake-socket';
 
 /** Dossier des routes, relatif à la racine du projet mobile (où Jest s'exécute). */
 const APP_DIR = './src/app';
@@ -14,8 +16,10 @@ const APP_DIR = './src/app';
 export async function renderApp({ api = fakeApi(), refreshToken = null as string | null, initialUrl = '/' } = {}) {
   const store = memoryTokenStore(refreshToken);
   setApiClientFactory(() => new ApiClient(store, api.fetch));
+  const socket = new FakeSocket();
+  setSocketFactory(() => socket);
   const result = await renderRouter(APP_DIR, { initialUrl });
-  return { ...result, api, store };
+  return { ...result, api, store, socket };
 }
 
 export type { FakeApi };
