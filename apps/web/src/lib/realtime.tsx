@@ -32,6 +32,10 @@ export const SocketFactoryContext = createContext<SocketFactory>(defaultFactory)
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 
+/** Délai avant le n-ième nouvel essai : 1 s, 2 s, 4 s… plafonné à 30 s. */
+export const reconnectDelay = (attempt: number) => Math.min(30_000, 1000 * 2 ** attempt);
+const REFRESH_MIN_INTERVAL_MS = 60_000;
+
 const Ctx = createContext<{ socket: RealtimeSocket | null; status: LiveStatus }>({ socket: null, status: 'offline' });
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
@@ -42,29 +46,52 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const s = factory();
-    let refreshing = false;
-    // Jeton expiré : on prolonge la session (cookie) puis on se reconnecte avec le nouveau jeton.
-    const renew = async () => {
-      if (refreshing) return;
-      refreshing = true;
-      const ok = await api.refresh();
-      refreshing = false;
-      if (ok) s.connect();
-      else setStatus('offline');
+    let attempts = 0;
+    let lastRefresh = Number.NEGATIVE_INFINITY;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+
+    /**
+     * Reconnexion après refus (jeton expiré, serveur redémarré…) : la session n'est renouvelée
+     * qu'une fois par minute au plus, et les essais s'espacent (1 s, 2 s, 4 s… 30 s).
+     * Sans ce frein, un refus persistant déclenchait une boucle de reconnexions et de renouvellements.
+     */
+    const retry = (renewFirst: boolean) => {
+      clearTimeout(timer);
+      const delay = renewFirst ? 0 : reconnectDelay(attempts);
+      attempts++;
+      timer = setTimeout(async () => {
+        if (closed) return;
+        if (renewFirst || Date.now() - lastRefresh > REFRESH_MIN_INTERVAL_MS) {
+          lastRefresh = Date.now();
+          if (!(await api.refresh())) {
+            setStatus('offline'); // session terminée : l'application revient à la connexion
+            return;
+          }
+        }
+        if (!closed) s.connect();
+      }, delay);
     };
-    const onConnect = () => setStatus('live');
+
+    const onConnect = () => {
+      attempts = 0;
+      setStatus('live');
+    };
     const onDisconnect = () => setStatus('connecting');
     const onError = () => {
       setStatus('offline');
-      void renew();
+      retry(false);
     };
-    const onExpired = () => void renew();
+    // Le serveur prévient juste avant l'expiration du jeton : on renouvelle tout de suite.
+    const onExpired = () => retry(true);
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onError);
     s.on('session.expired', onExpired);
     setSocket(s);
     return () => {
+      closed = true;
+      clearTimeout(timer);
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onError);
