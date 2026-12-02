@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io as connectClient, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type RealtimeEnvelope, RealtimeEnvelope as EnvelopeSchema, type SubscribeAck } from '@cura/shared';
+import { REALTIME_PATH, type RealtimeEnvelope, RealtimeEnvelope as EnvelopeSchema, type SubscribeAck } from '@cura/shared';
 import { AccessTokenService } from '../../src/common/security/tokens';
 import { COOKIE } from '../../src/http/cookies';
 import { createOutboxRelay } from '../../src/modules/realtime/create-relay';
@@ -14,6 +14,7 @@ import { OutboxRelay } from '../../src/modules/realtime/outbox.relay';
 import type { OutboxRecord } from '../../src/modules/realtime/outbox.repository';
 import {
   as,
+  PASSWORD,
   createTestContext,
   registerPatient,
   resetState,
@@ -59,7 +60,7 @@ function connect(opts: { session?: Session; token?: string; origin?: string } = 
   const headers: Record<string, string> = { origin: opts.origin ?? ALLOWED_ORIGIN };
   if (opts.session) headers.cookie = `${COOKIE.access}=${opts.session.cookies[COOKIE.access]}`;
   const socket = connectClient(baseUrl, {
-    path: '/socket.io',
+    path: REALTIME_PATH,
     transports: ['websocket'],
     reconnection: false,
     forceNew: true,
@@ -103,6 +104,19 @@ async function patientBooks(patient: Session, slotIndex: number): Promise<string
 // --- tests -------------------------------------------------------------------------
 
 describe('authentification de la connexion', () => {
+  /**
+   * Régression (constatée dans un vrai navigateur) : un navigateur n'envoie un cookie qu'aux URL
+   * situées sous son « Path ». Le cookie de session était limité à /api alors que la connexion
+   * temps réel était sur /socket.io : jamais authentifiée hors des tests.
+   */
+  it('le navigateur envoie bien le cookie de session à l’adresse du temps réel', async () => {
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: `rt-${Date.now()}@cura.test`, password: PASSWORD, firstName: 'Amina', lastName: 'Benali', birthDate: '1992-03-14', phone: '+212600000001' } });
+    const access = res.cookies.find((c) => c.name === COOKIE.access);
+    expect(access?.path).toBeDefined();
+    // Règle des navigateurs (RFC 6265, §5.1.4) : le chemin de la requête commence par le Path du cookie, suivi de « / ».
+    expect(`${REALTIME_PATH}/`.startsWith(`${access!.path!.replace(/\/$/, '')}/`)).toBe(true);
+  });
+
   it('refuse une connexion sans jeton ou avec un jeton falsifié', async () => {
     await expect(connect()).rejects.toThrow('UNAUTHORIZED');
     await expect(connect({ token: 'forged.jwt.token' })).rejects.toThrow('UNAUTHORIZED');

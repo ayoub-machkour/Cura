@@ -261,7 +261,7 @@ La base garantit en plus :
 
 Le médecin reste libre d'appeler un autre patient. Le patient obtient sa place avec `GET /appointments/:id/queue-position`.
 
-**Temps réel.** Socket.io sur `/socket.io`, contrat dans [`realtime.ts`](packages/shared/src/schemas/realtime.ts) :
+**Temps réel.** Socket.io sur `/api/socket.io`, contrat dans [`realtime.ts`](packages/shared/src/schemas/realtime.ts) :
 - Authentification par le cookie httpOnly de session (ou `auth.token` pour un client natif). La connexion est coupée à l'expiration du jeton (événement `session.expired`).
 - **Origin vérifiée** avant la mise à niveau WebSocket, contre le *Cross-Site WebSocket Hijacking*.
 - Salles : un patient reçoit uniquement ses propres RDV ; un médecin reçoit son agenda ; le secrétariat émet `subscribe { doctorId }` (50 agendas maximum par connexion).

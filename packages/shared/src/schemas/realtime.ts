@@ -1,5 +1,5 @@
 /**
- * Contrat temps réel (Socket.io, chemin /socket.io).
+ * Contrat temps réel (Socket.io, chemin /api/socket.io).
  *
  * Authentification : le cookie httpOnly de session est envoyé automatiquement à la
  * connexion (navigateur), ou `auth: { token }` pour un client natif.
@@ -18,7 +18,11 @@ import { z } from 'zod';
 import { IsoDateTime, Uuid } from '../primitives';
 import { AppointmentDto, AppointmentStatus } from './appointments';
 
-export const REALTIME_PATH = '/socket.io';
+/**
+ * Sous /api : le cookie de session (httpOnly, chemin /api) est envoyé par le navigateur à la
+ * connexion. Sur /socket.io, il ne l'était pas : la connexion temps réel échouait dans un navigateur.
+ */
+export const REALTIME_PATH = '/api/socket.io';
 
 export const REALTIME_EVENTS = ['appointment.booked', 'appointment.cancelled', 'appointment.status_changed'] as const;
 export const RealtimeEventType = z.enum(REALTIME_EVENTS);

@@ -18,6 +18,8 @@ export const COOKIE = {
 
 export const CSRF_HEADER = 'x-csrf-token';
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
+/** Le jeton d'accès accompagne toute requête /api, y compris la connexion temps réel (/api/socket.io). */
+export const ACCESS_COOKIE_PATH = '/api';
 
 export interface CookieConfig {
   secure: boolean;
@@ -35,7 +37,7 @@ export function setSessionCookies(reply: FastifyReply, session: Session, cfg: Co
     .setCookie(COOKIE.access, session.accessToken, {
       ...base(cfg),
       httpOnly: true,
-      path: '/api',
+      path: ACCESS_COOKIE_PATH,
       maxAge: session.accessTokenTtlSeconds,
     })
     .setCookie(COOKIE.refresh, session.refreshToken, {
@@ -54,7 +56,7 @@ export function setSessionCookies(reply: FastifyReply, session: Session, cfg: Co
 
 export function clearSessionCookies(reply: FastifyReply, cfg: CookieConfig): void {
   reply
-    .clearCookie(COOKIE.access, { ...base(cfg), path: '/api' })
+    .clearCookie(COOKIE.access, { ...base(cfg), path: ACCESS_COOKIE_PATH })
     .clearCookie(COOKIE.refresh, { ...base(cfg), path: REFRESH_COOKIE_PATH })
     .clearCookie(COOKIE.csrf, { ...base(cfg), path: '/' });
 }

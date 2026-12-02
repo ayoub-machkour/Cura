@@ -2,6 +2,7 @@
  * Gestion des comptes : une secrétaire quitte le cabinet → accès coupé IMMÉDIATEMENT.
  */
 import type { AddressInfo } from 'node:net';
+import { REALTIME_PATH } from '@cura/shared';
 import { io as connectClient, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COOKIE } from '../../src/http/cookies';
@@ -46,7 +47,7 @@ describe('désactivation d’un compte (départ d’une secrétaire)', () => {
   it('coupe aussi sa connexion temps réel en cours', async () => {
     const secretary = await staffSession(ctx, 'secretary');
     const socket: Socket = connectClient(baseUrl, {
-      path: '/socket.io',
+      path: REALTIME_PATH,
       transports: ['websocket'],
       reconnection: false,
       forceNew: true,
@@ -63,7 +64,7 @@ describe('désactivation d’un compte (départ d’une secrétaire)', () => {
 
       // Et elle ne peut pas se reconnecter avec son ancien jeton.
       const retry = connectClient(baseUrl, {
-        path: '/socket.io',
+        path: REALTIME_PATH,
         transports: ['websocket'],
         reconnection: false,
         forceNew: true,

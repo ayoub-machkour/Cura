@@ -14,8 +14,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': { target: API_TARGET, changeOrigin: false },
-      '/socket.io': { target: API_TARGET, ws: true, changeOrigin: false },
+      // ws : la connexion temps réel passe par /api/socket.io.
+      '/api': { target: API_TARGET, ws: true, changeOrigin: false },
     },
   },
   build: {
@@ -38,6 +38,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['src/test/setup.ts'],
+    // Les tests de bout en bout (e2e/) tournent avec Playwright, dans un vrai navigateur.
+    include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
     // Le premier chargement d'une page (import dynamique) est transformé à la volée par Vite.
