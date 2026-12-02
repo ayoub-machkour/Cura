@@ -96,3 +96,15 @@ export function frDateToIso(text: string): string {
   const date = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : text.trim();
 }
+
+/**
+ * Masque de saisie d'une date pendant la frappe : seuls les chiffres comptent et les « / » sont
+ * ajoutés automatiquement (« 30032002 » → « 30/03/2002 », « 300 » → « 30/0 »).
+ * Effacer reste naturel : on ne recolle jamais une barre après le dernier chiffre tapé.
+ */
+export function maskDateInput(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}

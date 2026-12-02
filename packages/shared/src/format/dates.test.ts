@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BirthDate } from '../primitives';
-import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, frDateToIso, localDate, startOfLocalDay } from './dates';
+import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, frDateToIso, localDate, maskDateInput, startOfLocalDay } from './dates';
 
 describe('dates dans le fuseau du cabinet', () => {
   it('heure affichée dans le fuseau du médecin, pas celui du poste', () => {
@@ -65,5 +65,26 @@ describe('saisie d’une date (JJ/MM/AAAA)', () => {
     expect(frDateToIso('29/02/2023')).toBe('29/02/2023');
     expect(frDateToIso('12/04')).toBe('12/04');
     expect(BirthDate.safeParse(frDateToIso('31/02/1990')).success).toBe(false);
+  });
+});
+
+describe('masque de saisie de date', () => {
+  it.each([
+    ['3', '3'],
+    ['30', '30'],
+    ['300', '30/0'],
+    ['3003', '30/03'],
+    ['30032', '30/03/2'],
+    ['30032002', '30/03/2002'],
+    ['300320021', '30/03/2002'], // pas plus de 8 chiffres
+    ['30/03/2002', '30/03/2002'], // déjà formatée (collage)
+    ['30-03-2002', '30/03/2002'],
+    ['', ''],
+  ])('« %s » → « %s »', (input, shown) => {
+    expect(maskDateInput(input)).toBe(shown);
+  });
+
+  it('saisie complète masquée puis convertie : acceptée par le schéma partagé', () => {
+    expect(BirthDate.safeParse(frDateToIso(maskDateInput('30032002'))).success).toBe(true);
   });
 });
