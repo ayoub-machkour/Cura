@@ -112,6 +112,30 @@ describe('appointment-types', () => {
     expect(forStaff.sort()).toEqual(['CONSULT', 'DESK_ONLY', 'OLD']);
   });
 
+  it('pas deux soins actifs du même nom chez un médecin (le patient ne saurait lequel choisir)', async () => {
+    const doctorId = (await post('/api/v1/doctors', admin, doctorBody)).json().id;
+    const other = (await post('/api/v1/doctors', admin, { ...doctorBody, registrationNumber: 'MED-002' })).json().id;
+    await post('/api/v1/appointment-types', admin, { ...typeBody, doctorId });
+
+    // Même nom (casse et espaces ignorés) chez le même médecin, ou en motif commun : refusé.
+    const own = await post('/api/v1/appointment-types', admin, { ...typeBody, code: 'C2', label: '  consultation ', doctorId });
+    expect(own.statusCode).toBe(409);
+    expect(own.json()).toMatchObject({ code: 'LABEL_TAKEN', message: expect.stringContaining('« consultation » est déjà proposé') });
+    expect((await post('/api/v1/appointment-types', admin, { ...typeBody, code: 'C3' })).statusCode).toBe(409);
+
+    // Chez un autre médecin : permis (chacun son prix).
+    expect((await post('/api/v1/appointment-types', admin, { ...typeBody, code: 'C4', doctorId: other })).statusCode).toBe(201);
+
+    // Renommer un soin en doublon : refusé ; un soin désactivé ne bloque plus le nom.
+    const controle = (await post('/api/v1/appointment-types', admin, { ...typeBody, code: 'CTRL', label: 'Contrôle', doctorId })).json().id;
+    expect((await patch(`/api/v1/appointment-types/${controle}`, admin, { label: 'CONSULTATION' })).statusCode).toBe(409);
+    const first = (await get(`/api/v1/appointment-types?doctorId=${doctorId}`, admin)).json().data.find((t: { code: string }) => t.code === 'CONSULT').id;
+    await patch(`/api/v1/appointment-types/${first}`, admin, { isActive: false });
+    expect((await patch(`/api/v1/appointment-types/${controle}`, admin, { label: 'Consultation' })).statusCode).toBe(200);
+    // Réactiver l'ancien : il ferait doublon.
+    expect((await patch(`/api/v1/appointment-types/${first}`, admin, { isActive: true })).statusCode).toBe(409);
+  });
+
   it('PATCH : 200 (admin), 400 si vide, 404 si inconnu, 403 hors admin', async () => {
     const id = (await post('/api/v1/appointment-types', admin, typeBody)).json().id;
     const ok = await patch(`/api/v1/appointment-types/${id}`, admin, { label: 'Consultation longue', durationMinutes: 40 });

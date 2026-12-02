@@ -51,7 +51,8 @@ describe('le médecin gère ses soins et leurs prix', () => {
     expect(a.statusCode).toBe(201);
     expect(a.json()).toMatchObject({ doctorId: drA, defaultPriceCents: 30000 });
     expect(b.json()).toMatchObject({ doctorId: drB, defaultPriceCents: 35000 });
-    expect((await createType(doctorA, {})).json().code).toBe('CODE_TAKEN');
+    // Même code chez le même médecin (avec un autre libellé) : refusé.
+    expect((await createType(doctorA, { label: 'Détartrage complet' })).json().code).toBe('CODE_TAKEN');
   });
 
   it('un médecin ne crée pas pour un confrère (403) et ne modifie ni ses soins ni les motifs communs (404)', async () => {

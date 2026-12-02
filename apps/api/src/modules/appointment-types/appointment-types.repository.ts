@@ -63,6 +63,24 @@ export class AppointmentTypesRepository {
     return rows[0] ?? null;
   }
 
+  /**
+   * Soin ACTIF portant déjà ce libellé (sans tenir compte de la casse) parmi ceux que verrait le patient :
+   * - soin d'un médecin : ses soins + les motifs communs ;
+   * - motif commun : tous les soins (il apparaît chez chaque médecin).
+   */
+  async findActiveLabelConflict(label: string, doctorId: string | null, excludeId?: string): Promise<{ id: string } | null> {
+    const { rows } = await this.pool.query<{ id: string }>(
+      `SELECT id FROM appointment_types
+        WHERE is_active
+          AND lower(label) = lower($1)
+          AND ($2::uuid IS NULL OR doctor_id IS NULL OR doctor_id = $2::uuid)
+          AND ($3::uuid IS NULL OR id <> $3::uuid)
+        LIMIT 1`,
+      [label.trim(), doctorId, excludeId ?? null],
+    );
+    return rows[0] ?? null;
+  }
+
   async findById(id: string, db: Db = this.pool): Promise<AppointmentTypeRecord | null> {
     const { rows } = await db.query<AppointmentTypeRecord>(`SELECT ${COLUMNS} FROM appointment_types WHERE id = $1`, [id]);
     return rows[0] ?? null;
