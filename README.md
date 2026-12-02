@@ -94,6 +94,14 @@ Application web du **personnel** (accueil, médecins, administrateur), en franç
 | Soins et tarifs | médecin, admin | Durée, tarif (saisi en dirhams, envoyé en centimes), couleur, réservable en ligne ou non. |
 | Créneaux | accueil, admin | Ouverture des créneaux d'une période et de jours choisis. |
 | Personnel | admin | Médecins, comptes, désactivation immédiate. |
+| Équipe | titulaire, admin | Remplaçants et stagiaires avec une **période datée** (un an au plus) : modifier les dates, mettre fin à l’accès (sessions coupées aussitôt). |
+
+**Un cabinet, un médecin titulaire.** Tout le monde travaille sur l’agenda du titulaire, et les patients le réservent.
+- **Remplaçant** : un médecin avec sa propre identité (n° d’inscription, d’où la traçabilité de qui a consulté), qui agit sur l’agenda du titulaire pendant sa période. Il ne gère ni les tarifs ni l’équipe.
+- **Stagiaire** : consulte l’agenda, la file et les dossiers (profil médical en lecture seule) et enregistre les arrivées.
+- Hors période, la connexion est refusée avec la date (« Votre accès a pris fin le … »). Les droits sont recalculés à chaque connexion et à chaque renouvellement de session.
+
+**Notifications** : quand un patient réserve depuis l’application, le médecin et le secrétariat reçoivent une alerte (nom, date, soin, lien vers l’agenda), sur n’importe quelle page. La notification Windows est optionnelle, quand l’onglet est en arrière-plan. Chacun peut les désactiver depuis la cloche ; le réglage est mémorisé sur le poste.
 
 **Principes**
 - **Une règle, un endroit** : chaque formulaire valide avec le schéma Zod de `@cura/shared`, le même que l'API et
