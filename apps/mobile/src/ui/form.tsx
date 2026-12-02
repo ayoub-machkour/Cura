@@ -1,0 +1,291 @@
+/**
+ * Formulaires de l'application patient : TOUTE validation passe par les schémas Zod de @cura/shared
+ * (les mêmes que l'API, la base de données et l'application cabinet). Aucune règle n'est réécrite ici.
+ */
+import { zodResolver } from '@hookform/resolvers/zod';
+import { formatBirthDate, frDateToIso, normalizePhone, stripEmpty } from '@cura/shared';
+import { type ReactNode, useState } from 'react';
+import {
+  Controller,
+  type FieldValues,
+  FormProvider,
+  type Path,
+  type Resolver,
+  useForm,
+  type UseFormProps,
+  type UseFormReturn,
+  useFormContext,
+} from 'react-hook-form';
+import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import type { z } from 'zod';
+import { ApiError } from '@/lib/api';
+import { UserFacingError } from '@/lib/errors';
+import { Banner, Button } from './components';
+import { colors, radius, space, text, TOUCH_MIN } from './theme';
+
+type Schema = z.ZodType<FieldValues, FieldValues>;
+
+export function useZodForm<S extends Schema>(
+  schema: S,
+  props: Omit<UseFormProps<z.input<S>, unknown, z.output<S>>, 'resolver'> = {},
+): UseFormReturn<z.input<S>, unknown, z.output<S>> {
+  const base = zodResolver(schema as never) as unknown as Resolver<z.input<S>, unknown, z.output<S>>;
+  const resolver: Resolver<z.input<S>, unknown, z.output<S>> = (values, ctx, opts) => base(stripEmpty(values) as z.input<S>, ctx, opts);
+  return useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...props, resolver });
+}
+
+/** Erreurs de l'API : sous le bon champ quand elles sont détaillées, sinon en message global. */
+export function applyServerErrors<T extends FieldValues>(form: UseFormReturn<T>, error: unknown): void {
+  if (error instanceof ApiError) {
+    const fields = Object.entries(error.fieldErrors).filter(([path]) => path in form.getValues());
+    for (const [path, message] of fields) form.setError(path as Path<T>, { type: 'server', message });
+    if (fields.length === 0) form.setError('root.server', { type: 'server', message: error.message });
+    return;
+  }
+  const message = error instanceof UserFacingError ? error.message : 'Une erreur inattendue est survenue. Réessayez.';
+  form.setError('root.server', { type: 'server', message });
+}
+
+export function Form<TIn extends FieldValues, TOut>({ form, children }: { form: UseFormReturn<TIn, unknown, TOut>; children: ReactNode }) {
+  return (
+    <FormProvider {...(form as unknown as UseFormReturn<FieldValues>)}>
+      <View style={{ gap: space.lg }}>
+        <FormError />
+        {children}
+      </View>
+    </FormProvider>
+  );
+}
+
+function FormError() {
+  const { formState } = useFormContext();
+  const message = (formState.errors.root as { server?: { message?: string } } | undefined)?.server?.message;
+  return message ? <Banner tone="danger" message={message} /> : null;
+}
+
+/** Bouton d'envoi : valide, appelle `onSubmit`, reporte les erreurs de l'API sur le formulaire. */
+export function SubmitButton<TIn extends FieldValues, TOut>({
+  form,
+  onSubmit,
+  title,
+}: {
+  form: UseFormReturn<TIn, unknown, TOut>;
+  onSubmit: (values: TOut) => Promise<unknown>;
+  title: string;
+}) {
+  const submit = form.handleSubmit(async (values) => {
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      applyServerErrors(form as unknown as UseFormReturn<FieldValues>, err);
+    }
+  });
+  return <Button title={title} loading={form.formState.isSubmitting} onPress={() => void submit()} />;
+}
+
+function errorOf(errors: Record<string, unknown>, name: string): string | undefined {
+  return (
+    name.split('.').reduce<unknown>((acc, k) => (acc as Record<string, unknown> | undefined)?.[k], errors) as
+      { message?: string } | undefined
+  )?.message;
+}
+
+function FieldShell({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text style={text.label}>{label}</Text>
+      {children}
+      {error ? (
+        <Text style={[text.small, { color: colors.danger }]} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : (
+        hint && <Text style={text.small}>{hint}</Text>
+      )}
+    </View>
+  );
+}
+
+type FieldProps = { name: string; label: string; hint?: string } & Omit<TextInputProps, 'value' | 'onChangeText'>;
+
+export function TextField({ name, label, hint, ...input }: FieldProps) {
+  const { control, formState } = useFormContext();
+  const error = errorOf(formState.errors, name);
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FieldShell label={label} hint={hint} error={error}>
+          <TextInput
+            accessibilityLabel={label}
+            accessibilityHint={error ?? hint}
+            value={(field.value as string | undefined) ?? ''}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholderTextColor={colors.inkSubtle}
+            style={[styles.input, error ? styles.inputError : null]}
+            {...input}
+          />
+        </FieldShell>
+      )}
+    />
+  );
+}
+
+/**
+ * Saisie « affichée » différente de la valeur envoyée (téléphone, date) : on garde le texte tapé
+ * et on transmet au formulaire la valeur normalisée, validée ensuite par le schéma partagé.
+ */
+function TransformedField({
+  name,
+  label,
+  hint,
+  toValue,
+  toText,
+  ...input
+}: FieldProps & { toValue: (t: string) => string; toText: (v: string) => string }) {
+  const { control, formState } = useFormContext();
+  const error = errorOf(formState.errors, name);
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <TransformedInput field={field} label={label} hint={hint} error={error} toValue={toValue} toText={toText} input={input} />
+      )}
+    />
+  );
+}
+
+function TransformedInput({
+  field,
+  label,
+  hint,
+  error,
+  toValue,
+  toText,
+  input,
+}: {
+  field: { value: unknown; onChange: (v: string) => void; onBlur: () => void };
+  label: string;
+  hint?: string;
+  error?: string;
+  toValue: (t: string) => string;
+  toText: (v: string) => string;
+  input: Omit<TextInputProps, 'value' | 'onChangeText'>;
+}) {
+  const [shown, setShown] = useState(() => (typeof field.value === 'string' && field.value ? toText(field.value) : ''));
+  return (
+    <FieldShell label={label} hint={hint} error={error}>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={error ?? hint}
+        value={shown}
+        onChangeText={(t) => {
+          setShown(t);
+          field.onChange(toValue(t));
+        }}
+        onBlur={field.onBlur}
+        placeholderTextColor={colors.inkSubtle}
+        style={[styles.input, error ? styles.inputError : null]}
+        {...input}
+      />
+    </FieldShell>
+  );
+}
+
+/** Téléphone : « 06 12 34 56 78 » → +212612345678 (validé par PhoneE164). */
+export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
+  return (
+    <TransformedField
+      keyboardType="phone-pad"
+      autoComplete="tel"
+      placeholder="06 12 34 56 78"
+      hint="Numéro marocain ou international (+33…)"
+      {...props}
+      toValue={normalizePhone}
+      toText={(v) => v}
+    />
+  );
+}
+
+/** Date de naissance tapée « JJ/MM/AAAA » → 1990-04-12 (validée par BirthDate). */
+export function DateField(props: Omit<FieldProps, 'keyboardType'>) {
+  return (
+    <TransformedField
+      keyboardType="numbers-and-punctuation"
+      placeholder="JJ/MM/AAAA"
+      maxLength={10}
+      {...props}
+      toValue={frDateToIso}
+      toText={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatBirthDate(v) : v)}
+    />
+  );
+}
+
+/** Choix exclusif (sexe, lien familial…) : boutons accessibles comme boutons radio. */
+export function ChoiceField({
+  name,
+  label,
+  options,
+}: {
+  name: string;
+  label: string;
+  options: readonly { value: string; label: string }[];
+}) {
+  const { control, formState } = useFormContext();
+  const error = errorOf(formState.errors, name);
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FieldShell label={label} error={error}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choices}>
+            {options.map((o) => {
+              const selected = field.value === o.value;
+              return (
+                <Pressable
+                  key={o.value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={o.label}
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => field.onChange(o.value)}
+                  style={[styles.choice, selected && styles.choiceSelected]}
+                >
+                  <Text style={[text.body, selected && { color: colors.primary, fontWeight: '600' }]}>{o.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </FieldShell>
+      )}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  input: {
+    minHeight: TOUCH_MIN,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: space.md,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  inputError: { borderColor: colors.danger },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  choice: {
+    minHeight: TOUCH_MIN - 8,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  choiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+});

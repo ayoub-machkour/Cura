@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, localDate, startOfLocalDay } from './dates';
+import { BirthDate } from '../primitives';
+import { addDays, ageFrom, durationSince, formatBirthDate, formatPrice, formatTime, frDateToIso, localDate, startOfLocalDay } from './dates';
 
 describe('dates dans le fuseau du cabinet', () => {
   it('heure affichée dans le fuseau du médecin, pas celui du poste', () => {
@@ -45,5 +46,24 @@ describe('affichages', () => {
   it('date de naissance et prix', () => {
     expect(formatBirthDate('1990-04-12')).toBe('12/04/1990');
     expect(formatPrice(25000)).toMatch(/^250,00\sMAD$/);
+  });
+});
+
+describe('saisie d’une date (JJ/MM/AAAA)', () => {
+  it.each([
+    ['12/04/1990', '1990-04-12'],
+    ['1/4/1990', '1990-04-01'],
+    ['12-04-1990', '1990-04-12'],
+    [' 12.04.1990 ', '1990-04-12'],
+    ['29/02/2024', '2024-02-29'],
+  ])('« %s » → %s', (input, iso) => {
+    expect(frDateToIso(input)).toBe(iso);
+  });
+
+  it('date impossible ou incomplète : renvoyée telle quelle (le schéma partagé la refusera)', () => {
+    expect(frDateToIso('31/02/1990')).toBe('31/02/1990');
+    expect(frDateToIso('29/02/2023')).toBe('29/02/2023');
+    expect(frDateToIso('12/04')).toBe('12/04');
+    expect(BirthDate.safeParse(frDateToIso('31/02/1990')).success).toBe(false);
   });
 });

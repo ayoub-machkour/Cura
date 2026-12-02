@@ -193,7 +193,8 @@ export class ApiClient {
     throw new ApiError(
       res.status,
       err?.code ?? `HTTP_${res.status}`,
-      err?.message ?? (res.status >= 500 ? 'Le service est momentanément indisponible. Réessayez dans un instant.' : 'La demande a échoué.'),
+      err?.message ??
+        (res.status >= 500 ? 'Le service est momentanément indisponible. Réessayez dans un instant.' : 'La demande a échoué.'),
       body,
     );
   }

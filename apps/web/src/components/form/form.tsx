@@ -27,17 +27,7 @@ import { Input, Select, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
 import { UserFacingError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
-import { normalizePhone } from '@cura/shared';
-
-/** '' → undefined, récursivement : un champ facultatif laissé vide est simplement absent. */
-export function stripEmpty(value: unknown): unknown {
-  if (value === '') return undefined;
-  if (Array.isArray(value)) return value.map(stripEmpty);
-  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripEmpty(v)]));
-  }
-  return value;
-}
+import { normalizePhone, stripEmpty } from '@cura/shared';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
 

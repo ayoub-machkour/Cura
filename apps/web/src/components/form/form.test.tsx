@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api/client';
-import { Form, PhoneField, stripEmpty, TextField, useZodForm } from './form';
+import { Form, PhoneField, TextField, useZodForm } from './form';
 
 function PatientForm({ onSubmit }: { onSubmit: (v: unknown) => Promise<void> | void }) {
   const form = useZodForm(CreatePatientRequest);
@@ -75,19 +75,5 @@ describe('formulaires validés par les schémas partagés', () => {
     await fill(user, { Prénom: 'Amina', Nom: 'Amrani', 'Date de naissance': '1990-04-12', Téléphone: '0612345678' });
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Un dossier existe déjà avec ce numéro.');
-  });
-});
-
-describe('stripEmpty', () => {
-  it('transforme les chaînes vides en absence, en profondeur, sans toucher au reste', () => {
-    expect(stripEmpty({ a: '', b: 'x', c: { d: '' }, e: ['', 'y'], f: null, g: 0, h: false })).toEqual({
-      a: undefined,
-      b: 'x',
-      c: { d: undefined },
-      e: [undefined, 'y'],
-      f: null,
-      g: 0,
-      h: false,
-    });
   });
 });

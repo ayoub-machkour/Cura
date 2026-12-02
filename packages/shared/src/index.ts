@@ -17,3 +17,4 @@ export * from './schemas/reminders';
 export * from './schemas/push';
 export * from './format/dates';
 export * from './format/phone';
+export * from './forms';

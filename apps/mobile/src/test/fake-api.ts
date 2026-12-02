@@ -2,7 +2,11 @@
  * API simulée pour les tests : on déclare des réponses par « MÉTHODE /chemin » et on inspecte
  * les requêtes reçues. Toute requête non prévue fait échouer le test.
  */
-type Handler = (req: { body: unknown; headers: Record<string, string>; query: URLSearchParams }) => { status?: number; body?: unknown } | Promise<{ status?: number; body?: unknown }>;
+type Handler = (req: {
+  body: unknown;
+  headers: Record<string, string>;
+  query: URLSearchParams;
+}) => { status?: number; body?: unknown } | Promise<{ status?: number; body?: unknown }>;
 
 export interface FakeApi {
   fetch: typeof fetch;

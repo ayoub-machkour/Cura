@@ -48,8 +48,11 @@ jobs:
       - name: Règles et utilitaires partagés — tests
         run: pnpm --filter @cura/shared test
 
-      - name: Application mobile — tests
-        run: pnpm --filter @cura/mobile test
+      - name: Application mobile — lint, format et tests
+        run: |
+          pnpm --filter @cura/mobile lint
+          pnpm --filter @cura/mobile format:check
+          pnpm --filter @cura/mobile test
 
       - name: Application cabinet — lint et format
         run: |

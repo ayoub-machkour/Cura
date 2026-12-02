@@ -82,3 +82,17 @@ export function addDays(date: string, days: number): string {
 /** Prix en centimes → « 250,00 MAD ». */
 export const formatPrice = (cents: number, currency = 'MAD') =>
   new Intl.NumberFormat('fr-MA', { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100);
+
+/**
+ * Saisie française d'une date (« 12/04/1990 », « 12-04-1990 », « 12.04.1990 ») → « 1990-04-12 ».
+ * Une saisie incomplète ou impossible (31/02) est renvoyée telle quelle : le schéma partagé
+ * (BirthDate) la refusera avec un message clair, sans « correction » silencieuse.
+ */
+export function frDateToIso(text: string): string {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(text);
+  if (!m) return text.trim();
+  const [, d, mo, y] = m as unknown as [string, string, string, string];
+  const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : text.trim();
+}

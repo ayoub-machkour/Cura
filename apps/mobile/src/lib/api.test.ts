@@ -44,7 +44,9 @@ describe('session de l’application', () => {
         return { body: nativeSession(2) };
       })
       .on('GET /appointments/me', ({ headers }) =>
-        headers.authorization === 'Bearer access-2' ? { body: { ok: true } } : { status: 401, body: { code: 'UNAUTHENTICATED', message: '' } },
+        headers.authorization === 'Bearer access-2'
+          ? { body: { ok: true } }
+          : { status: 401, body: { code: 'UNAUTHENTICATED', message: '' } },
       );
     const client = new ApiClient(memoryTokenStore(), api.fetch);
     await client.login('amina@mail.ma', 'secret');
@@ -84,7 +86,10 @@ describe('session de l’application', () => {
     const client = new ApiClient(store, offline);
     expect(await client.restore()).toBeNull();
     expect(store.value).toBe('saved-refresh-token-0001');
-    await expect(client.get('/public/doctors')).rejects.toMatchObject({ code: 'NETWORK_ERROR', message: expect.stringContaining('Vérifiez votre connexion') });
+    await expect(client.get('/public/doctors')).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+      message: expect.stringContaining('Vérifiez votre connexion'),
+    });
   });
 
   it('déconnexion : déconnecté localement même si le serveur est injoignable', async () => {

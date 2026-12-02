@@ -24,7 +24,13 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      ["expo-secure-store", { "configureAndroidBackup": true }]
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
