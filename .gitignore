@@ -37,3 +37,8 @@ Thumbs.db
 .expo/
 ios/
 android/
+
+# Tests de bout en bout (Playwright) : sessions et rapports locaux
+apps/web/e2e/.auth/
+apps/web/e2e/.results/
+apps/web/e2e/.report/

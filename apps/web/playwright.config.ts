@@ -1,0 +1,35 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Tests de bout en bout dans un VRAI navigateur, contre la vraie stack :
+ *   docker compose up -d --build && pnpm --filter @cura/api seed:demo
+ *   pnpm --filter @cura/web e2e
+ *
+ * Connexion une seule fois par rôle (projet « setup ») : la limite anti force brute du login
+ * n'est jamais atteinte, et chaque test démarre déjà connecté.
+ *
+ * Navigateur : Chromium en CI (Linux) ; en local, Microsoft Edge déjà installé sous Windows
+ * (moteur Chromium, aucun téléchargement). Remplaçable : E2E_CHANNEL=chromium|chrome|msedge.
+ */
+const channel = process.env.E2E_CHANNEL ?? (process.env.CI ? 'chromium' : 'msedge');
+
+export default defineConfig({
+  testDir: 'e2e',
+  outputDir: 'e2e/.results',
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'e2e/.report' }]] : 'list',
+  use: {
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080',
+    locale: 'fr-FR',
+    timezoneId: 'Africa/Casablanca',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    channel,
+  },
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], channel }, dependencies: ['setup'] },
+  ],
+});
