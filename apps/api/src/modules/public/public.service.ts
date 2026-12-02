@@ -19,7 +19,7 @@ export class PublicService {
     return toPage(
       rows,
       query.limit,
-      (d) => ({ id: d.id, firstName: d.firstName, lastName: d.lastName, specialty: d.specialty }),
+      (d) => ({ id: d.id, firstName: d.firstName, lastName: d.lastName, specialty: d.specialty, timezone: d.timezone }),
       (r) => [r.sortLast, r.sortFirst, r.id],
     );
   }

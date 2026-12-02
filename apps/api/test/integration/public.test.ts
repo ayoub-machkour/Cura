@@ -37,7 +37,8 @@ describe('sans compte', () => {
   it('liste des médecins : sans numéro d’inscription ni donnée interne', async () => {
     const res = await get('/doctors');
     expect(res.statusCode).toBe(200);
-    expect(res.json().data[0]).toEqual({ id: doctorId, firstName: 'Karim', lastName: 'Alaoui', specialty: 'Médecine générale' });
+    // Le fuseau du cabinet est public : l'application affiche les heures dans ce fuseau.
+    expect(res.json().data[0]).toEqual({ id: doctorId, firstName: 'Karim', lastName: 'Alaoui', specialty: 'Médecine générale', timezone: expect.any(String) });
   });
 
   it('soins réservables en ligne avec leur prix (ni les soins internes, ni les inactifs)', async () => {

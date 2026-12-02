@@ -10,6 +10,8 @@ export const PublicDoctorDto = z.object({
   firstName: z.string(),
   lastName: z.string(),
   specialty: z.string(),
+  /** Fuseau du cabinet : les heures des créneaux s'affichent dans ce fuseau, quel que soit le réglage du téléphone. */
+  timezone: z.string(),
 });
 export type PublicDoctorDto = z.infer<typeof PublicDoctorDto>;
 export const PublicDoctorPage = page(PublicDoctorDto);
