@@ -15,6 +15,25 @@ globalThis.Request = class extends NodeRequest {
   }
 } as typeof Request;
 
+/*
+ * Node 26 expose un localStorage expérimental (inactif sans fichier) qui masque celui de jsdom :
+ * on fournit un stockage en mémoire, remis à zéro entre les tests.
+ */
+if (!globalThis.localStorage) {
+  const data = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return data.size;
+    },
+    clear: () => data.clear(),
+    getItem: (k) => data.get(k) ?? null,
+    key: (i) => [...data.keys()][i] ?? null,
+    removeItem: (k) => void data.delete(k),
+    setItem: (k, v) => void data.set(k, String(v)),
+  };
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+}
+
 // Pages chargées à la demande : la première transformation par Vite peut prendre quelques secondes.
 configure({ asyncUtilTimeout: 8_000 });
 
@@ -22,6 +41,7 @@ configure({ asyncUtilTimeout: 8_000 });
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   server.resetHandlers();
+  localStorage.clear();
   cleanup();
   document.cookie.split(';').forEach((c) => {
     document.cookie = `${c.split('=')[0]!.trim()}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;

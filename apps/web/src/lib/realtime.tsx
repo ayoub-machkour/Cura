@@ -36,12 +36,49 @@ export type LiveStatus = 'connecting' | 'live' | 'offline';
 export const reconnectDelay = (attempt: number) => Math.min(30_000, 1000 * 2 ** attempt);
 const REFRESH_MIN_INTERVAL_MS = 60_000;
 
-const Ctx = createContext<{ socket: RealtimeSocket | null; status: LiveStatus }>({ socket: null, status: 'offline' });
+/**
+ * Abonnements aux médecins, COMPTÉS : plusieurs écrans (file, agenda, notifications) peuvent suivre
+ * le même médecin ; on ne se désabonne côté serveur que lorsque plus personne ne l'écoute.
+ */
+export class DoctorSubscriptions {
+  private readonly counts = new Map<string, number>();
+  constructor(private readonly socket: Pick<RealtimeSocket, 'connected' | 'emit'>) {}
+
+  acquire(doctorId: string): () => void {
+    const n = this.counts.get(doctorId) ?? 0;
+    this.counts.set(doctorId, n + 1);
+    if (n === 0 && this.socket.connected) this.socket.emit('subscribe', { doctorId });
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.counts.get(doctorId) ?? 1) - 1;
+      if (left > 0) {
+        this.counts.set(doctorId, left);
+        return;
+      }
+      this.counts.delete(doctorId);
+      if (this.socket.connected) this.socket.emit('unsubscribe', { doctorId });
+    };
+  }
+
+  /** Après une (re)connexion, le serveur a oublié les abonnements : on les rétablit tous. */
+  resubscribeAll(): void {
+    for (const doctorId of this.counts.keys()) this.socket.emit('subscribe', { doctorId });
+  }
+}
+
+const Ctx = createContext<{ socket: RealtimeSocket | null; status: LiveStatus; subscriptions: DoctorSubscriptions | null }>({
+  socket: null,
+  status: 'offline',
+  subscriptions: null,
+});
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const factory = useContext(SocketFactoryContext);
   const [socket, setSocket] = useState<RealtimeSocket | null>(null);
+  const [subscriptions, setSubscriptions] = useState<DoctorSubscriptions | null>(null);
   const [status, setStatus] = useState<LiveStatus>('connecting');
 
   useEffect(() => {
@@ -73,8 +110,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }, delay);
     };
 
+    const subs = new DoctorSubscriptions(s);
     const onConnect = () => {
       attempts = 0;
+      subs.resubscribeAll();
       setStatus('live');
     };
     const onDisconnect = () => setStatus('connecting');
@@ -89,6 +128,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     s.on('connect_error', onError);
     s.on('session.expired', onExpired);
     setSocket(s);
+    setSubscriptions(subs);
     return () => {
       closed = true;
       clearTimeout(timer);
@@ -100,33 +140,47 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
   }, [factory, api]);
 
-  return <Ctx.Provider value={{ socket, status }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ socket, status, subscriptions }}>{children}</Ctx.Provider>;
 }
 
 export const useLiveStatus = () => useContext(Ctx).status;
 
 /** Suit en direct la file et l'agenda d'un médecin. */
 export function useDoctorLive(doctorId: string | undefined): void {
-  const { socket } = useContext(Ctx);
+  const { socket, subscriptions } = useContext(Ctx);
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (!socket || !doctorId) return;
+    if (!socket || !subscriptions || !doctorId) return;
     const refresh = () => void qc.invalidateQueries({ queryKey: keys.doctor(doctorId) });
-    const subscribe = () => {
-      socket.emit('subscribe', { doctorId });
-      refresh();
-    };
     const onEvent = (event: RealtimeEnvelope) => {
       if (event.data.doctorId === doctorId) refresh();
     };
-    if (socket.connected) socket.emit('subscribe', { doctorId });
-    socket.on('connect', subscribe);
+    const release = subscriptions.acquire(doctorId);
+    // Reconnexion : on recharge tout, pour rattraper ce qui a pu être manqué pendant la coupure.
+    socket.on('connect', refresh);
     for (const type of REALTIME_EVENTS) socket.on(type, onEvent);
     return () => {
-      socket.off('connect', subscribe);
+      socket.off('connect', refresh);
       for (const type of REALTIME_EVENTS) socket.off(type, onEvent);
-      if (socket.connected) socket.emit('unsubscribe', { doctorId });
+      release();
     };
-  }, [socket, doctorId, qc]);
+  }, [socket, subscriptions, doctorId, qc]);
+}
+
+/** Reçoit les événements temps réel d'un médecin (abonnement compté, partagé avec les autres écrans). */
+export function useRealtimeEvents(doctorId: string | undefined, onEvent: (event: RealtimeEnvelope) => void): void {
+  const { socket, subscriptions } = useContext(Ctx);
+  useEffect(() => {
+    if (!socket || !subscriptions || !doctorId) return;
+    const handler = (event: RealtimeEnvelope) => {
+      if (event.data.doctorId === doctorId) onEvent(event);
+    };
+    const release = subscriptions.acquire(doctorId);
+    for (const type of REALTIME_EVENTS) socket.on(type, handler);
+    return () => {
+      for (const type of REALTIME_EVENTS) socket.off(type, handler);
+      release();
+    };
+  }, [socket, subscriptions, doctorId, onEvent]);
 }

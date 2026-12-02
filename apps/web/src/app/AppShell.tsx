@@ -4,6 +4,7 @@ import { Select } from '@/components/ui/input';
 import { useCurrentUser, useLogout } from '@/features/auth/session';
 import { DoctorProvider, doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
+import { NotificationsMenu, NotificationsProvider } from '@/features/notifications/notifications';
 import { RealtimeProvider } from '@/lib/realtime';
 import { navigationFor, ROLE_LABELS } from './navigation';
 
@@ -43,53 +44,56 @@ export function AppShell() {
   return (
     <DoctorProvider>
       <RealtimeProvider>
-        <div className="flex min-h-screen">
-          <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface">
-            <div className="flex h-14 items-center border-b border-border px-3">
-              <Logo />
-            </div>
-            <nav aria-label="Navigation principale" className="flex-1 space-y-0.5 overflow-y-auto p-3">
-              {navigationFor(user.role).map(({ path, label, icon: Icon }) => (
-                <NavLink
-                  key={path}
-                  to={path}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-md px-3 py-2 font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink',
-                      isActive && 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary',
-                    )
-                  }
+        <NotificationsProvider>
+          <div className="flex min-h-screen">
+            <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface">
+              <div className="flex h-14 items-center border-b border-border px-3">
+                <Logo />
+              </div>
+              <nav aria-label="Navigation principale" className="flex-1 space-y-0.5 overflow-y-auto p-3">
+                {navigationFor(user.role).map(({ path, label, icon: Icon }) => (
+                  <NavLink
+                    key={path}
+                    to={path}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-md px-3 py-2 font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink',
+                        isActive && 'bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary',
+                      )
+                    }
+                  >
+                    <Icon className="size-4" aria-hidden />
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+              <div className="border-t border-border p-3">
+                <p className="truncate px-2 font-medium" title={user.email}>
+                  {user.email}
+                </p>
+                <p className="px-2 text-xs text-ink-muted">{ROLE_LABELS[user.role]}</p>
+                <button
+                  type="button"
+                  onClick={() => logout.mutate()}
+                  disabled={logout.isPending}
+                  className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
                 >
-                  <Icon className="size-4" aria-hidden />
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-            <div className="border-t border-border p-3">
-              <p className="truncate px-2 font-medium" title={user.email}>
-                {user.email}
-              </p>
-              <p className="px-2 text-xs text-ink-muted">{ROLE_LABELS[user.role]}</p>
-              <button
-                type="button"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
-                className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
-              >
-                <LogOut className="size-4" aria-hidden />
-                Se déconnecter
-              </button>
+                  <LogOut className="size-4" aria-hidden />
+                  Se déconnecter
+                </button>
+              </div>
+            </aside>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <header className="sticky top-0 z-10 flex h-14 items-center justify-end gap-4 border-b border-border bg-surface/95 px-6 backdrop-blur">
+                <DoctorPicker />
+                <NotificationsMenu />
+              </header>
+              <main className="flex-1 p-6">
+                <Outlet />
+              </main>
             </div>
-          </aside>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-10 flex h-14 items-center justify-end gap-4 border-b border-border bg-surface/95 px-6 backdrop-blur">
-              <DoctorPicker />
-            </header>
-            <main className="flex-1 p-6">
-              <Outlet />
-            </main>
           </div>
-        </div>
+        </NotificationsProvider>
       </RealtimeProvider>
     </DoctorProvider>
   );
