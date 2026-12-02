@@ -13,6 +13,7 @@ import { security } from './http/security';
 import { swaggerDocs } from './http/swagger';
 import { appointmentTypesRoutes } from './modules/appointment-types/appointment-types.routes';
 import { authRoutes } from './modules/auth/auth.routes';
+import { nativeAuthRoutes } from './modules/auth/native-auth.routes';
 import { bookingRoutes } from './modules/booking/booking.routes';
 import { doctorsRoutes } from './modules/doctors/doctors.routes';
 import { healthRoutes } from './modules/health/health.routes';
@@ -108,6 +109,7 @@ export async function buildApp(c: Container) {
       }));
 
       await v1.register(authRoutes(c.services.auth, cookieConfig, env.RATE_LIMIT_AUTH_MAX));
+      await v1.register(nativeAuthRoutes(c.services.auth, c.services.onboarding, env.RATE_LIMIT_AUTH_MAX));
       await v1.register(patientsRoutes(c.services.patients));
       await v1.register(doctorsRoutes(c.services.doctors));
       await v1.register(appointmentTypesRoutes(c.services.appointmentTypes));

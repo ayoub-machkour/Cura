@@ -62,6 +62,24 @@ export type ListAccountsQuery = z.infer<typeof ListAccountsQuery>;
 
 export const AccountPage = page(AccountDto);
 
+/**
+ * Session d'une APPLICATION NATIVE (mobile) : pas de cookies, les jetons sont dans la réponse.
+ * L'application garde le jeton de renouvellement dans le coffre sécurisé du téléphone
+ * (Keychain iOS / Keystore Android) et envoie le jeton d'accès en `Authorization: Bearer`.
+ * Mêmes règles que le navigateur : rotation à chaque renouvellement, vol détecté (réutilisation).
+ */
+export const NativeSessionResponse = z.object({
+  user: UserDto,
+  accessToken: z.string(),
+  accessTokenExpiresAt: IsoDateTime,
+  refreshToken: z.string(),
+  refreshTokenExpiresAt: IsoDateTime,
+});
+export type NativeSessionResponse = z.infer<typeof NativeSessionResponse>;
+
+export const NativeRefreshRequest = z.object({ refreshToken: z.string().min(16).max(256) });
+export type NativeRefreshRequest = z.infer<typeof NativeRefreshRequest>;
+
 /** Le jeton CSRF est aussi renvoyé dans le corps pour les clients qui ne lisent pas les cookies (Swagger). */
 export const AuthSessionResponse = z.object({
   user: UserDto,
