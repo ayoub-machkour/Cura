@@ -1,7 +1,7 @@
 import { RegisterPatientRequest } from '@cura/shared';
 import { useSession } from '@/lib/session';
 import { Banner, Screen } from '@/ui/components';
-import { DateField, Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
+import { DateField, Form, PasswordField, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 
 /**
  * Inscription libre, sans code : si le patient était déjà suivi au cabinet, son dossier est
@@ -28,13 +28,11 @@ export default function Register() {
           autoComplete="email"
           textContentType="emailAddress"
         />
-        <TextField
+        <PasswordField
           name="password"
           label="Mot de passe"
-          hint="12 caractères minimum"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
+          hint="12 caractères minimum — votre téléphone peut en proposer un et le retenir"
+          isNew
         />
         <SubmitButton form={form} title="Créer mon compte" onSubmit={(v) => signIn((api) => api.register(v))} />
       </Form>

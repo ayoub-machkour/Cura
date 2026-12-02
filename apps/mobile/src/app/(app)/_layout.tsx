@@ -18,6 +18,8 @@ export default function AppLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Pendant la saisie, la barre d'onglets laisse la place au clavier.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.inkMuted,
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },

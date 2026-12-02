@@ -3,7 +3,8 @@
  * (les mêmes que l'API, la base de données et l'application cabinet). Aucune règle n'est réécrite ici.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formatBirthDate, frDateToIso, normalizePhone, stripEmpty } from '@cura/shared';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { formatBirthDate, frDateToIso, maskDateInput, normalizePhone, stripEmpty } from '@cura/shared';
 import { type ReactNode, useState } from 'react';
 import {
   Controller,
@@ -108,6 +109,44 @@ function FieldShell({ label, hint, error, children }: { label: string; hint?: st
 
 type FieldProps = { name: string; label: string; hint?: string } & Omit<TextInputProps, 'value' | 'onChangeText'>;
 
+/**
+ * Zone de saisie commune à tous les champs : le champ actif est bien visible (bordure et fond),
+ * et un mot de passe peut être affiché pour vérifier ce qu'on a tapé.
+ */
+function Input({ error, secure = false, onFocus, onBlur, ...props }: TextInputProps & { error?: string; secure?: boolean }) {
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(true);
+  return (
+    <View style={[styles.inputBox, focused && styles.inputFocused, error ? styles.inputError : null]}>
+      <TextInput
+        placeholderTextColor={colors.inkSubtle}
+        style={styles.inputText}
+        secureTextEntry={secure && hidden}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        {...props}
+      />
+      {secure && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe'}
+          hitSlop={8}
+          onPress={() => setHidden((h) => !h)}
+          style={styles.inputAction}
+        >
+          <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={22} color={colors.inkMuted} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function TextField({ name, label, hint, ...input }: FieldProps) {
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
@@ -117,14 +156,13 @@ export function TextField({ name, label, hint, ...input }: FieldProps) {
       name={name}
       render={({ field }) => (
         <FieldShell label={label} hint={hint} error={error}>
-          <TextInput
+          <Input
             accessibilityLabel={label}
             accessibilityHint={error ?? hint}
             value={(field.value as string | undefined) ?? ''}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            placeholderTextColor={colors.inkSubtle}
-            style={[styles.input, error ? styles.inputError : null]}
+            error={error}
             {...input}
           />
         </FieldShell>
@@ -143,8 +181,9 @@ function TransformedField({
   hint,
   toValue,
   toText,
+  mask,
   ...input
-}: FieldProps & { toValue: (t: string) => string; toText: (v: string) => string }) {
+}: FieldProps & { toValue: (t: string) => string; toText: (v: string) => string; mask?: (t: string) => string }) {
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
   return (
@@ -152,7 +191,16 @@ function TransformedField({
       control={control}
       name={name}
       render={({ field }) => (
-        <TransformedInput field={field} label={label} hint={hint} error={error} toValue={toValue} toText={toText} input={input} />
+        <TransformedInput
+          field={field}
+          label={label}
+          hint={hint}
+          error={error}
+          toValue={toValue}
+          toText={toText}
+          mask={mask}
+          input={input}
+        />
       )}
     />
   );
@@ -165,6 +213,7 @@ function TransformedInput({
   error,
   toValue,
   toText,
+  mask = (t) => t,
   input,
 }: {
   field: { value: unknown; onChange: (v: string) => void; onBlur: () => void };
@@ -173,22 +222,24 @@ function TransformedInput({
   error?: string;
   toValue: (t: string) => string;
   toText: (v: string) => string;
+  /** Mise en forme pendant la frappe (ex. ajout automatique des « / » d'une date). */
+  mask?: (t: string) => string;
   input: Omit<TextInputProps, 'value' | 'onChangeText'>;
 }) {
   const [shown, setShown] = useState(() => (typeof field.value === 'string' && field.value ? toText(field.value) : ''));
   return (
     <FieldShell label={label} hint={hint} error={error}>
-      <TextInput
+      <Input
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
         value={shown}
         onChangeText={(t) => {
-          setShown(t);
-          field.onChange(toValue(t));
+          const masked = mask(t);
+          setShown(masked);
+          field.onChange(toValue(masked));
         }}
         onBlur={field.onBlur}
-        placeholderTextColor={colors.inkSubtle}
-        style={[styles.input, error ? styles.inputError : null]}
+        error={error}
         {...input}
       />
     </FieldShell>
@@ -214,12 +265,57 @@ export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
 export function DateField(props: Omit<FieldProps, 'keyboardType'>) {
   return (
     <TransformedField
-      keyboardType="numbers-and-punctuation"
+      keyboardType="number-pad"
       placeholder="JJ/MM/AAAA"
+      hint="Tapez les chiffres, les « / » s’ajoutent seuls"
       maxLength={10}
       {...props}
+      mask={maskDateInput}
       toValue={frDateToIso}
       toText={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatBirthDate(v) : v)}
+    />
+  );
+}
+
+/**
+ * Mot de passe : affichable, et relié au gestionnaire de mots de passe du téléphone
+ * (Google / iCloud) qui propose un mot de passe fort à l'inscription, l'enregistre et le
+ * pré-remplit ensuite. Une fois connecté, l'application garde la session : pas besoin de le retaper.
+ */
+export function PasswordField({ isNew = false, ...props }: Omit<FieldProps, 'secureTextEntry'> & { isNew?: boolean }) {
+  return (
+    <SecureTextField
+      autoCapitalize="none"
+      autoCorrect={false}
+      autoComplete={isNew ? 'new-password' : 'current-password'}
+      textContentType={isNew ? 'newPassword' : 'password'}
+      passwordRules={isNew ? 'minlength: 12;' : undefined}
+      {...props}
+    />
+  );
+}
+
+function SecureTextField({ name, label, hint, ...input }: FieldProps) {
+  const { control, formState } = useFormContext();
+  const error = errorOf(formState.errors, name);
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FieldShell label={label} hint={hint} error={error}>
+          <Input
+            secure
+            accessibilityLabel={label}
+            accessibilityHint={error ?? hint}
+            value={(field.value as string | undefined) ?? ''}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            error={error}
+            {...input}
+          />
+        </FieldShell>
+      )}
     />
   );
 }
@@ -266,17 +362,20 @@ export function ChoiceField({
 }
 
 const styles = StyleSheet.create({
-  input: {
+  inputBox: {
     minHeight: TOUCH_MIN,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.borderStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    paddingHorizontal: space.md,
-    fontSize: 16,
-    color: colors.ink,
   },
+  // Champ actif : bordure épaisse de la couleur principale et fond teinté, bien visible.
+  inputFocused: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft },
   inputError: { borderColor: colors.danger },
+  inputText: { flex: 1, minHeight: TOUCH_MIN, paddingHorizontal: space.md, fontSize: 17, color: colors.ink },
+  inputAction: { paddingHorizontal: space.md, minHeight: TOUCH_MIN, justifyContent: 'center' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   choice: {
     minHeight: TOUCH_MIN - 8,

@@ -1,7 +1,7 @@
 import { LoginRequest } from '@cura/shared';
 import { useSession } from '@/lib/session';
 import { Screen } from '@/ui/components';
-import { Form, SubmitButton, TextField, useZodForm } from '@/ui/form';
+import { Form, PasswordField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 
 export default function Login() {
   const { signIn } = useSession();
@@ -17,7 +17,7 @@ export default function Login() {
           autoComplete="email"
           textContentType="emailAddress"
         />
-        <TextField name="password" label="Mot de passe" secureTextEntry autoComplete="current-password" textContentType="password" />
+        <PasswordField name="password" label="Mot de passe" />
         <SubmitButton form={form} title="Se connecter" onSubmit={(v) => signIn((api) => api.login(v.email, v.password))} />
       </Form>
     </Screen>

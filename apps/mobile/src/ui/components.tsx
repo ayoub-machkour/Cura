@@ -1,17 +1,21 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, type TextProps, View, type ViewProps } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, type TextProps, View, type ViewProps } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, space, text, TOUCH_MIN } from './theme';
 
-/** Écran : zone sûre (encoche, barre système), fond, défilement et marges communes. */
+/**
+ * Écran : zone sûre (encoche, barre système), fond, marges communes, et défilement qui amène
+ * automatiquement le champ en cours de saisie AU-DESSUS du clavier (Android et iOS).
+ */
 export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
   const content = <View style={styles.content}>{children}</View>;
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <KeyboardAwareScrollView bottomOffset={space.xl} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
           {content}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       ) : (
         content
       )}

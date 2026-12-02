@@ -4,4 +4,5 @@
  *
  * Aucun appel réseau réel : chaque test fournit son propre `fetch` simulé (voir test/fake-api.ts).
  */
-export {};
+// Modules natifs : doubles fournis par les bibliothèques elles-mêmes (pas de téléphone en test).
+jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));

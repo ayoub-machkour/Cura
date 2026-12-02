@@ -1,7 +1,7 @@
 import { ClaimAccountRequest } from '@cura/shared';
 import { useSession } from '@/lib/session';
 import { Banner, Screen } from '@/ui/components';
-import { DateField, Form, SubmitButton, TextField, useZodForm } from '@/ui/form';
+import { DateField, Form, PasswordField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 
 /** Activation avec le code remis au cabinet : le patient retrouve aussitôt tout son historique. */
 export default function Activation() {
@@ -21,13 +21,11 @@ export default function Activation() {
           autoComplete="email"
           textContentType="emailAddress"
         />
-        <TextField
+        <PasswordField
           name="password"
           label="Mot de passe"
-          hint="12 caractères minimum"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
+          hint="12 caractères minimum — votre téléphone peut en proposer un et le retenir"
+          isNew
         />
         <SubmitButton form={form} title="Activer mon compte" onSubmit={(v) => signIn((api) => api.claim(v))} />
       </Form>

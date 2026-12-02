@@ -85,16 +85,19 @@ describe('accès à l’application patient', () => {
 
     await user.type(await screen.findByLabelText('Prénom'), 'Amina');
     await user.type(screen.getByLabelText('Nom'), 'El Amrani');
-    await user.type(screen.getByLabelText('Date de naissance'), '31/02/1990');
+    // Saisie comme sur un téléphone : chiffres seuls, les « / » s'ajoutent pendant la frappe.
+    await user.type(screen.getByLabelText('Date de naissance'), '31021990');
+    expect(screen.getByLabelText('Date de naissance')).toHaveDisplayValue('31/02/1990');
     await user.type(screen.getByLabelText('Téléphone'), '06 12 34 56 78');
     await user.type(screen.getByLabelText('Email'), 'amina@mail.ma');
     await user.type(screen.getByLabelText('Mot de passe'), 'court');
     await user.press(screen.getByRole('button', { name: 'Créer mon compte' }));
     expect(await screen.findByText('Au moins 12 caractères')).toBeOnTheScreen();
+    expect(screen.getByText('Date de naissance invalide')).toBeOnTheScreen();
     expect(sent).toBeUndefined();
 
     await user.clear(screen.getByLabelText('Date de naissance'));
-    await user.type(screen.getByLabelText('Date de naissance'), '12/04/1990');
+    await user.type(screen.getByLabelText('Date de naissance'), '12041990');
     await user.clear(screen.getByLabelText('Mot de passe'));
     await user.type(screen.getByLabelText('Mot de passe'), 'mot-de-passe-solide');
     await user.press(screen.getByRole('button', { name: 'Créer mon compte' }));
@@ -121,10 +124,26 @@ describe('accès à l’application patient', () => {
     });
     await renderApp({ api, initialUrl: '/activation' });
     await user.type(await screen.findByLabelText('Code d’activation'), 'k7qm-4xrp');
-    await user.type(screen.getByLabelText('Date de naissance'), '30/01/1960');
+    await user.type(screen.getByLabelText('Date de naissance'), '30011960');
     await user.type(screen.getByLabelText('Email'), 'omar@mail.ma');
     await user.type(screen.getByLabelText('Mot de passe'), 'mot-de-passe-solide');
     await user.press(screen.getByRole('button', { name: 'Activer mon compte' }));
     await waitFor(() => expect(sent).toMatchObject({ code: 'K7QM4XRP', birthDate: '1960-01-30' }));
+  });
+
+  it('mot de passe : masqué par défaut, affichable pour vérifier ; 12 espaces refusés', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    await renderApp({ api, initialUrl: '/inscription' });
+    const password = await screen.findByLabelText('Mot de passe');
+    expect(password).toHaveProp('secureTextEntry', true);
+    await user.press(screen.getByRole('button', { name: 'Afficher le mot de passe' }));
+    expect(screen.getByLabelText('Mot de passe')).toHaveProp('secureTextEntry', false);
+    expect(screen.getByRole('button', { name: 'Masquer le mot de passe' })).toBeOnTheScreen();
+
+    await user.type(screen.getByLabelText('Mot de passe'), ' '.repeat(12));
+    await user.press(screen.getByRole('button', { name: 'Créer mon compte' }));
+    expect(await screen.findByText(/sans compter les espaces/)).toBeOnTheScreen();
+    expect(api.calls).toHaveLength(0);
   });
 });

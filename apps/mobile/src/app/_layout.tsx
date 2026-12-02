@@ -1,6 +1,7 @@
 import '@/lib/zod-locale';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProviders, useSession } from '@/lib/session';
 import { Loading } from '@/ui/components';
@@ -29,10 +30,12 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppProviders>
-        <StatusBar style="dark" />
-        <RootNavigator />
-      </AppProviders>
+      <KeyboardProvider>
+        <AppProviders>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </AppProviders>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
