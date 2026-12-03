@@ -21,9 +21,24 @@ export function mergeAgenda(appointments: AgendaEntryDto[], slots: SlotDto[]): A
   ].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === 'appointment' ? -1 : 1));
 }
 
+/** Lundi de la semaine qui contient `date` (AAAA-MM-JJ). */
+export function weekStart(date: string): string {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay(); // 0 = dimanche
+  return addDays(date, -((weekday + 6) % 7));
+}
+
+/** Les `days` jours qui commencent à `fromDate`. */
+export const daysFrom = (fromDate: string, days: number) => Array.from({ length: days }, (_, i) => addDays(fromDate, i));
+
 export function useDayAgenda(doctor: DoctorDto, date: string) {
+  return useRangeAgenda(doctor, date, 1);
+}
+
+/** Rendez-vous et créneaux libres de `days` jours locaux consécutifs (jour, semaine). */
+export function useRangeAgenda(doctor: DoctorDto, fromDate: string, days: number) {
   const api = useApi();
-  const { from, to } = dayBounds(date, doctor.timezone);
+  const from = dayBounds(fromDate, doctor.timezone).from;
+  const to = dayBounds(addDays(fromDate, days - 1), doctor.timezone).to;
   const appointments = useQuery({
     queryKey: keys.agenda(doctor.id, from, to),
     queryFn: ({ signal }) => fetchAllPages<AgendaEntryDto>(api, '/appointments', { doctorId: doctor.id, from, to }, signal),

@@ -227,3 +227,71 @@ describe('agenda du jour', () => {
     expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument();
   });
 });
+
+describe('affichages de l’agenda', () => {
+  const OTHER_DAY: AgendaEntryDto = {
+    ...BOOKED,
+    id: 'c0000000-0000-4000-8000-000000000002',
+    startsAt: '2030-06-18T14:00:00.000Z',
+    endsAt: '2030-06-18T14:30:00.000Z',
+    status: 'confirmed',
+    patientFirstName: 'Salma',
+    patientLastName: 'Idrissi',
+    patientPhone: '+212612000222',
+  };
+  const CANCELLED: AgendaEntryDto = {
+    ...OTHER_DAY,
+    id: 'c0000000-0000-4000-8000-000000000003',
+    status: 'cancelled',
+    patientFirstName: 'Rachid',
+  };
+
+  it('« Semaine » en un clic : semaine du lundi au dimanche, rendez-vous et créneaux libres par jour ; un jour s’ouvre en vue « Jour »', async () => {
+    const { requests, handlers } = agendaHandlers({ appointments: [BOOKED, OTHER_DAY, CANCELLED] });
+    const { user, router } = renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    await screen.findByRole('list', { name: 'Journée' });
+
+    await user.click(screen.getByRole('tab', { name: 'Semaine' }));
+    expect(router.state.location.search).toBe(`?jour=${DAY}&vue=semaine`);
+    expect(screen.getByText(/Semaine du lundi 17 juin 2030 au dimanche 23 juin 2030/i)).toBeInTheDocument();
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('from')).toBe('2030-06-17T00:00:00.000Z'));
+    expect(requests.at(-1)!.searchParams.get('to')).toBe('2030-06-24T00:00:00.000Z');
+
+    const tuesday = await screen.findByRole('region', { name: 'mar. 18 juin' });
+    expect(within(tuesday).getByText('Salma Idrissi')).toBeInTheDocument();
+    expect(within(tuesday).queryByText(/Rachid/)).not.toBeInTheDocument(); // annulé : pas dans la grille
+    const thursday = screen.getByRole('region', { name: 'jeu. 20 juin' });
+    expect(within(thursday).getByText('Youssef Haddad')).toBeInTheDocument();
+    expect(within(thursday).getByText('À confirmer')).toBeInTheDocument();
+    expect(within(thursday).getByText('1 RDV · 2 libres')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir la journée du mar. 18 juin' }));
+    expect(router.state.location.search).toBe('?jour=2030-06-18&vue=jour');
+    expect(await screen.findByRole('list', { name: 'Journée' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Jour' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('« Liste » : tableau de la semaine avec téléphone et statut ; semaine suivante ; vue mémorisée sur le poste', async () => {
+    const { requests, handlers } = agendaHandlers({ appointments: [BOOKED, OTHER_DAY, CANCELLED] });
+    const { user, router, unmount } = renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    await user.click(await screen.findByRole('tab', { name: 'Liste' }));
+
+    const rows = within(await screen.findByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
+    expect(rows.map((r) => within(r).getAllByRole('cell')[2]!.textContent)).toEqual(['Salma Idrissi', 'Rachid Idrissi', 'Youssef Haddad']);
+    expect(within(rows[0]!).getByText('+212 6 12 00 02 22')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Annulé')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Semaine suivante' }));
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('from')).toBe('2030-06-24T00:00:00.000Z'));
+    expect(router.state.location.search).toBe('?jour=2030-06-27&vue=liste');
+    expect(localStorage.getItem(`cura.agenda.view.${USERS.secretary.id}`)).toBe('liste');
+
+    // Retour sur l'agenda sans préciser la vue : la dernière choisie est reprise.
+    unmount();
+    renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
