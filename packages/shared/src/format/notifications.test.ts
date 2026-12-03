@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTIFICATION_KINDS } from '../constraints';
-import { describeNotification, formatTimeAgo } from './notifications';
+import { describeNotification, formatTimeAgo, unreadBadge } from './notifications';
 
 const AT = '2030-06-20T09:30:00.000Z';
 
@@ -42,4 +42,8 @@ describe('formatTimeAgo', () => {
   ])('%s → %s', (iso, expected) => {
     expect(formatTimeAgo(iso, 'UTC', now)).toBe(expected);
   });
+});
+
+it('unreadBadge : 99+ au-delà de 99', () => {
+  expect([1, 99, 100, 150].map(unreadBadge)).toEqual(['1', '99', '99+', '99+']);
 });

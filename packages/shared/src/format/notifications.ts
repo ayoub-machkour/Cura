@@ -49,3 +49,6 @@ export function formatTimeAgo(iso: string, tz: string, now: Date = new Date()): 
   if (day(iso) === day(new Date(now.getTime() - 86_400_000))) return `hier à ${formatTime(iso, tz)}`;
   return `${day(iso)} à ${formatTime(iso, tz)}`;
 }
+
+/** Pastille des non lues : « 99+ » au-delà (le serveur plafonne le décompte à 100). */
+export const unreadBadge = (count: number) => (count > 99 ? '99+' : String(count));

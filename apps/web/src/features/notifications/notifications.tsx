@@ -17,6 +17,7 @@ import {
   type NotificationKindValue,
   type PatientDto,
   type RealtimeEnvelope,
+  unreadBadge,
 } from '@cura/shared';
 import { Bell, BellOff, CalendarCheck, CalendarPlus, CalendarX, CheckCheck, Settings, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
@@ -205,9 +206,6 @@ function Toaster() {
   );
 }
 
-/** « 99+ » au-delà (le serveur plafonne le décompte à 100). */
-export const badgeText = (count: number) => (count > 99 ? '99+' : String(count));
-
 /**
  * Cloche de l'en-tête : pastille des non lues, historique (plus récent d'abord, « Voir plus »),
  * « Tout marquer comme lu », et les réglages (alertes, son, notifications du système).
@@ -228,7 +226,7 @@ export function NotificationsMenu() {
       }}
     >
       <Popover.Trigger
-        aria-label={count > 0 ? `Notifications, ${badgeText(count)} non lue${count > 1 ? 's' : ''}` : 'Notifications'}
+        aria-label={count > 0 ? `Notifications, ${unreadBadge(count)} non lue${count > 1 ? 's' : ''}` : 'Notifications'}
         className="relative cursor-pointer rounded-md p-2 text-ink-muted hover:bg-surface-muted hover:text-ink"
       >
         {settings.enabled ? <Bell className="size-5" /> : <BellOff className="size-5" />}
@@ -237,7 +235,7 @@ export function NotificationsMenu() {
             aria-hidden
             className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-semibold text-white tabular-nums"
           >
-            {badgeText(count)}
+            {unreadBadge(count)}
           </span>
         )}
       </Popover.Trigger>
