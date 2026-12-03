@@ -1,0 +1,125 @@
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { fakeApi, nativeSession, PATIENT_USER } from '@/test/fake-api';
+import { renderApp } from '@/test/render';
+
+jest.setTimeout(30_000);
+
+const DOCTOR = {
+  id: '11111111-1111-4111-8111-111111111111',
+  firstName: 'Karim',
+  lastName: 'Benali',
+  specialty: 'Médecine générale',
+  timezone: 'UTC',
+};
+const page = <T,>(data: T[], nextCursor: string | null = null) => ({ data, page: { limit: 20, nextCursor, hasMore: nextCursor !== null } });
+
+const notif = (id: number, over: Record<string, unknown> = {}) => ({
+  id: String(id),
+  kind: 'booked_by_cabinet',
+  createdAt: new Date(Date.now() - id * 60_000).toISOString(),
+  read: false,
+  patient: { id: PATIENT_USER.patientId, firstName: 'Amina', lastName: 'El Amrani' },
+  doctorId: DOCTOR.id,
+  appointmentId: 'c0000000-0000-4000-8000-000000000001',
+  appointmentTypeId: '33333333-3333-4333-8333-333333333333',
+  startsAt: '2030-06-20T09:00:00.000Z',
+  ...over,
+});
+
+function signedIn(state: { unread: number; reads: string[]; readAll: number }) {
+  return fakeApi()
+    .on('POST /auth/native/refresh', { body: nativeSession(2) })
+    .on('GET /auth/me', { body: PATIENT_USER })
+    .on('GET /public/doctors', { body: page([DOCTOR]) })
+    .on('GET /notifications/unread-count', () => ({ body: { count: state.unread } }))
+    .on('GET /notifications', ({ query }) =>
+      query.get('cursor')
+        ? { body: page([notif(3, { kind: 'cancelled_by_cabinet', read: true })]) }
+        : {
+            body: page(
+              [
+                notif(1, {
+                  kind: 'follow_up_scheduled',
+                  patient: { id: 'bbbbbbbb-0000-4000-8000-000000000009', firstName: 'Yasmine', lastName: 'El Amrani' },
+                }),
+                notif(2, { read: true }),
+              ],
+              'next',
+            ),
+          },
+    )
+    .on('POST /notifications/:id/read', () => {
+      state.unread = Math.max(0, state.unread - 1);
+      return { status: 204 };
+    })
+    .on('POST /notifications/read-all', () => {
+      state.readAll++;
+      state.unread = 0;
+      return { status: 204 };
+    });
+}
+
+describe('notifications', () => {
+  it('pastille sur l’onglet ; historique du plus récent au plus ancien, pour moi ou un proche ; « Voir plus »', async () => {
+    const state = { unread: 1, reads: [], readAll: 0 };
+    const user = userEvent.setup();
+    await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+
+    await user.press(await screen.findByRole('button', { name: 'Notifications, 1 non lue' }));
+    expect(await screen.findByText('Rendez-vous de contrôle fixé par le médecin')).toBeOnTheScreen();
+    expect(screen.getByText(/^Pour Yasmine · .*20 juin 2030 à 09:00 · Dr Benali$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Pour vous · /)).toBeOnTheScreen();
+    expect(screen.getByText('il y a 1 min')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Non lue\. Rendez-vous de contrôle/ })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Voir plus' }));
+    expect(await screen.findByText('Rendez-vous annulé par le cabinet')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Voir plus' })).not.toBeOnTheScreen();
+  });
+
+  it('toucher une notification : marquée lue, retour à mes rendez-vous', async () => {
+    const state = { unread: 1, reads: [], readAll: 0 };
+    const user = userEvent.setup();
+    const { api } = await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+
+    await user.press(await screen.findByRole('button', { name: 'Notifications, 1 non lue' }));
+    await user.press(await screen.findByRole('button', { name: /^Non lue\. Rendez-vous de contrôle/ }));
+    await waitFor(() => expect(api.calls.map((c) => c.route)).toContain('POST /notifications/1/read'));
+    expect(await screen.findByText('Bonjour Amina')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+  });
+
+  it('« Tout marquer comme lu »', async () => {
+    const state = { unread: 150, reads: [], readAll: 0 };
+    const user = userEvent.setup();
+    await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+
+    await user.press(await screen.findByRole('button', { name: 'Notifications, 99+ non lues' }));
+    expect(await screen.findByText('99+ non lues.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Tout marquer comme lu' }));
+    expect(await screen.findByText('Tout est lu.')).toBeOnTheScreen();
+    expect(state.readAll).toBe(1);
+    expect(screen.queryByRole('button', { name: 'Tout marquer comme lu' })).not.toBeOnTheScreen();
+  });
+
+  it('le cabinet agit sur un rendez-vous : la pastille se met à jour en direct', async () => {
+    const state = { unread: 0, reads: [], readAll: 0 };
+    const { socket } = await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+
+    state.unread = 2;
+    await act(async () => socket.fire('appointment.cancelled', { id: 'e1', type: 'appointment.cancelled', data: {} }));
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 non lues' })).toBeOnTheScreen();
+  });
+
+  it('aucune notification : message clair', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi()
+      .on('POST /auth/native/refresh', { body: nativeSession(2) })
+      .on('GET /auth/me', { body: PATIENT_USER });
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('button', { name: 'Notifications' }));
+    expect(await screen.findByText('Aucune notification')).toBeOnTheScreen();
+    expect(screen.getByText('Tout est lu.')).toBeOnTheScreen();
+  });
+});
