@@ -76,6 +76,10 @@ export function sessionHandlers(user: UserDto | null) {
     http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
     // Fiche patient : sans lien famille sauf si le test en déclare.
     http.get(api('/patients/:id/family'), () => HttpResponse.json({ managedBy: [], manages: [] })),
+    // Profil santé (médecin) : vide sauf si le test en déclare.
+    http.get(api('/patients/:id/health'), ({ params }) =>
+      HttpResponse.json({ patientId: params.id, entries: [], lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null }, measurements: [] }),
+    ),
     // Centre de notifications (cloche de l'en-tête) : vide sauf si le test en déclare.
     http.get(api('/notifications/unread-count'), () => HttpResponse.json({ count: 0 })),
     http.get(api('/notifications'), () => HttpResponse.json(page([]))),

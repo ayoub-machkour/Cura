@@ -145,20 +145,29 @@ describe('stagiaire sur un dossier patient', () => {
           HttpResponse.json({
             patientId: patient.id,
             bloodType: 'A+',
-            allergies: ['Pénicilline'],
-            chronicConditions: [],
-            currentMedications: [],
-            pastSurgeries: [],
             emergencyContactName: null,
             emergencyContactPhone: null,
             notes: null,
             updatedAt: '2030-01-10T09:00:00Z',
           }),
         ),
+        http.get(api(`/patients/${patient.id}/health`), () =>
+          HttpResponse.json({
+            patientId: patient.id,
+            entries: [
+              { id: 'cccccccc-0000-4000-8000-000000000001', kind: 'allergy', label: 'Pénicilline', year: null, month: null, status: null, relative: null, detail: null, updatedAt: '2030-01-10T09:00:00Z' },
+            ],
+            lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null },
+            measurements: [],
+          }),
+        ),
       ],
     });
     expect(await screen.findByText('Pénicilline')).toBeInTheDocument();
+    expect(screen.getByText('A+')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mettre à jour' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajouter une allergie' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retirer Pénicilline' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rattacher' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Signaler un doublon' })).not.toBeInTheDocument();

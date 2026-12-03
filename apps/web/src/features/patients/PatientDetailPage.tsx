@@ -21,6 +21,7 @@ import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useU
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
 import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
+import { HealthProfileCard } from './HealthProfileCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
 
@@ -82,7 +83,10 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
 
       {/* Données de santé : le médecin seulement (l'API refuse le secrétariat et l'admin). */}
       {(user.role === 'doctor' || user.role === 'intern') && (
-        <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
+        <>
+          <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
+          <HealthProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
+        </>
       )}
 
       <Visits patient={patient} canPlan={canDo(user.role, 'book')} />

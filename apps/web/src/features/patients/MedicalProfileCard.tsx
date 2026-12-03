@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HeartPulse, Lock, Pencil } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Form, PhoneField, SelectField, TextareaField, TextField, useZodForm } from '@/components/form/form';
-import { ListField } from '@/components/form/list-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -14,13 +13,6 @@ import { formatPhone } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 
 const BLOOD_OPTIONS = BLOOD_TYPES.map((t) => ({ value: t, label: t }));
-
-const LISTS = [
-  { name: 'allergies', label: 'Allergies', placeholder: 'ex. Pénicilline' },
-  { name: 'chronicConditions', label: 'Maladies chroniques', placeholder: 'ex. Diabète de type 2' },
-  { name: 'currentMedications', label: 'Traitements en cours', placeholder: 'ex. Metformine 500 mg' },
-  { name: 'pastSurgeries', label: 'Antécédents chirurgicaux', placeholder: 'ex. Appendicectomie (2015)' },
-] as const;
 
 /**
  * Profil médical, réservé au médecin (et au patient dans son application).
@@ -86,22 +78,6 @@ function ProfileView({ profile: p, timezone }: { profile: MedicalProfileDto; tim
       <Entry label="Contact d’urgence">
         {p.emergencyContactName && `${p.emergencyContactName} · ${formatPhone(p.emergencyContactPhone ?? '')}`}
       </Entry>
-      {LISTS.map((l) => (
-        <Entry key={l.name} label={l.label}>
-          {p[l.name].length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
-              {p[l.name].map((item) => (
-                <li
-                  key={item}
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${l.name === 'allergies' ? 'bg-danger-soft text-danger' : 'bg-surface-muted'}`}
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Entry>
-      ))}
       <Entry label="Notes" className="sm:col-span-2">
         {p.notes && <p className="whitespace-pre-line">{p.notes}</p>}
       </Entry>
@@ -122,7 +98,7 @@ function Entry({ label, children, className }: { label: string; children: ReactN
   );
 }
 
-/** Remplacement complet du profil, validé par le schéma partagé (listes dédoublonnées, contact d'urgence complet). */
+/** Remplacement complet du profil, validé par le schéma partagé (contact d'urgence complet). */
 function ProfileForm({ profile, onDone }: { profile: MedicalProfileDto; onDone: () => void }) {
   const api = useApi();
   const qc = useQueryClient();
@@ -133,10 +109,6 @@ function ProfileForm({ profile, onDone }: { profile: MedicalProfileDto; onDone: 
   const form = useZodForm(UpdateMedicalProfileRequest, {
     defaultValues: {
       bloodType: profile.bloodType ?? undefined,
-      allergies: profile.allergies,
-      chronicConditions: profile.chronicConditions,
-      currentMedications: profile.currentMedications,
-      pastSurgeries: profile.pastSurgeries,
       emergencyContactName: profile.emergencyContactName ?? '',
       emergencyContactPhone: profile.emergencyContactPhone ?? '',
       notes: profile.notes ?? '',
@@ -151,9 +123,6 @@ function ProfileForm({ profile, onDone }: { profile: MedicalProfileDto; onDone: 
       }}
     >
       <SelectField name="bloodType" label="Groupe sanguin" options={BLOOD_OPTIONS} placeholder="Non renseigné" className="max-w-48" />
-      {LISTS.map((l) => (
-        <ListField key={l.name} name={l.name} label={l.label} placeholder={l.placeholder} hint="Entrée pour ajouter" />
-      ))}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField name="emergencyContactName" label="Contact d’urgence" autoComplete="off" />
         <PhoneField name="emergencyContactPhone" label="Téléphone du contact" hint={undefined} />

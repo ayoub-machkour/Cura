@@ -10,6 +10,7 @@ export const keys = {
   patient: (id: string) => ['patients', 'detail', id] as const,
   patientAppointments: (id: string, scope: string) => ['patients', 'detail', id, 'appointments', scope] as const,
   medicalProfile: (id: string) => ['patients', 'detail', id, 'medical'] as const,
+  healthProfile: (id: string) => ['patients', 'detail', id, 'health'] as const,
   /** Liens famille d'un dossier (un rattachement change aussi la fiche du titulaire : invalider tous les « family »). */
   patientFamily: (id: string) => ['patients', 'detail', id, 'family'] as const,
   /** Centre de notifications (historique + compteur) : invalidé à chaque événement temps réel. */
