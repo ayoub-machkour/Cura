@@ -28,13 +28,73 @@ export const LIMITS = {
   slotGenerationMaxDays: 92,
   pagination: { defaultLimit: 20, maxLimit: 100 },
   searchQuery: { min: 2, max: 100 },
-  /** Profil médical : listes de libellés courts (miroir de is_clean_text_list en SQL). */
-  medicalListItem: { min: 1, max: 120 },
-  medicalListMaxItems: 30,
   medicalNotes: { max: 2000 },
   /** Personnes à charge gérables par un même compte. */
   maxDependents: 10,
+  /** Profil santé : libellé (« Diabète de type 2 »), précision libre, année d'un événement. */
+  healthLabel: { min: 1, max: 120 },
+  healthDetail: { max: 500 },
+  healthYear: { min: 1900, max: 2100 },
+  healthEntriesPerKind: 50,
+  /** Mesures : bornes physiologiques larges (nourrisson à adulte). Décimales : 1 chiffre. */
+  heightCm: { min: 20, max: 260 },
+  weightKg: { min: 0.5, max: 400 },
 } as const;
+
+/**
+ * Profil santé (façon carnet de santé) : chaque sorte d'élément du patient.
+ * Miroir de la contrainte ck_health_entries_kind en SQL.
+ */
+export const HEALTH_ENTRY_KINDS = ['condition', 'medication', 'allergy', 'family_history', 'surgery', 'vaccine'] as const;
+export type HealthEntryKindValue = (typeof HEALTH_ENTRY_KINDS)[number];
+export const HEALTH_ENTRY_LABELS: Record<HealthEntryKindValue, { title: string; question: string; add: string }> = {
+  condition: { title: 'Antécédents médicaux', question: 'Avez-vous des problèmes de santé de longue durée ?', add: 'Ajouter un antécédent' },
+  medication: { title: 'Traitements réguliers', question: 'Prenez-vous un traitement régulièrement ?', add: 'Ajouter un traitement' },
+  allergy: { title: 'Allergies', question: 'Avez-vous des allergies ?', add: 'Ajouter une allergie' },
+  family_history: { title: 'Antécédents familiaux', question: 'Avez-vous des antécédents dans votre famille ?', add: 'Ajouter un antécédent familial' },
+  surgery: { title: 'Opérations chirurgicales', question: 'Avez-vous eu des opérations ?', add: 'Ajouter une opération' },
+  vaccine: { title: 'Vaccins', question: 'Avez-vous reçu des vaccins ?', add: 'Ajouter un vaccin' },
+};
+
+/** État actuel d'un antécédent médical. */
+export const CONDITION_STATUSES = ['active', 'remission', 'resolved'] as const;
+export const CONDITION_STATUS_LABELS: Record<(typeof CONDITION_STATUSES)[number], string> = {
+  active: 'En cours',
+  remission: 'En rémission',
+  resolved: 'Terminé',
+};
+
+/** Membre de la famille concerné par un antécédent familial. */
+export const FAMILY_RELATIVES = ['mother', 'father', 'sibling', 'grandparent', 'child', 'other'] as const;
+export const FAMILY_RELATIVE_LABELS: Record<(typeof FAMILY_RELATIVES)[number], string> = {
+  mother: 'Mère',
+  father: 'Père',
+  sibling: 'Frère ou sœur',
+  grandparent: 'Grand-parent',
+  child: 'Enfant',
+  other: 'Autre membre de la famille',
+};
+
+/** Habitudes de vie. */
+export const TOBACCO_HABITS = ['never', 'former', 'current'] as const;
+export const TOBACCO_LABELS: Record<(typeof TOBACCO_HABITS)[number], string> = {
+  never: 'Jamais',
+  former: 'Ancien fumeur',
+  current: 'Fumeur (tabac ou nicotine)',
+};
+export const ALCOHOL_HABITS = ['never', 'occasional', 'regular'] as const;
+export const ALCOHOL_LABELS: Record<(typeof ALCOHOL_HABITS)[number], string> = {
+  never: 'Jamais',
+  occasional: 'Occasionnellement',
+  regular: 'Régulièrement',
+};
+export const ACTIVITY_LEVELS = ['never', 'weekly_1_2', 'weekly_3_4', 'weekly_5_plus'] as const;
+export const ACTIVITY_LABELS: Record<(typeof ACTIVITY_LEVELS)[number], string> = {
+  never: 'Jamais',
+  weekly_1_2: '1 à 2 fois par semaine',
+  weekly_3_4: '3 à 4 fois par semaine',
+  weekly_5_plus: '5 fois par semaine ou plus',
+};
 
 export const FAMILY_RELATIONSHIPS = ['child', 'parent', 'spouse', 'sibling', 'other'] as const;
 /** « X est ___ du titulaire » : libellés partagés par le cabinet et l'application. */

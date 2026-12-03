@@ -32,6 +32,8 @@ import { PatientsService } from './modules/patients/patients.service';
 import { FamilyRepository } from './modules/family/family.repository';
 import { FamilyService } from './modules/family/family.service';
 import { PatientAccess } from './modules/family/patient-access';
+import { HealthProfileRepository } from './modules/health-profile/health-profile.repository';
+import { HealthProfileService } from './modules/health-profile/health-profile.service';
 import { MedicalRepository } from './modules/medical/medical.repository';
 import { MedicalService } from './modules/medical/medical.service';
 import { OnboardingRepository } from './modules/onboarding/onboarding.repository';
@@ -87,6 +89,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const onboardingRepo = new OnboardingRepository(pool);
   const familyRepo = new FamilyRepository(pool);
   const medicalRepo = new MedicalRepository(pool);
+  const healthProfileRepo = new HealthProfileRepository(pool);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
   const remindersRepo = new RemindersRepository(pool);
@@ -190,12 +193,14 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       tx,
       records: recordsRepo,
       medical: medicalRepo,
+      healthProfile: healthProfileRepo,
       patients: patientsRepo,
       revocations,
       clock,
       logger: logger.child({ module: 'records' }),
     }),
     medical: new MedicalService({ tx, repo: medicalRepo, access, logger: logger.child({ module: 'medical' }) }),
+    healthProfile: new HealthProfileService({ tx, repo: healthProfileRepo, medical: medicalRepo, access, logger: logger.child({ module: 'health-profile' }) }),
     users: new UsersService({ tx, users: usersRepo, revocations, clock, logger: logger.child({ module: 'users' }) }),
     team: new TeamService({
       tx,

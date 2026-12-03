@@ -5,10 +5,6 @@ import type { Db } from '../../infra/db/transaction';
 export interface MedicalProfileRecord {
   patientId: string;
   bloodType: UpdateMedicalProfileRequest['bloodType'];
-  allergies: string[];
-  chronicConditions: string[];
-  currentMedications: string[];
-  pastSurgeries: string[];
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   notes: string | null;
@@ -16,9 +12,7 @@ export interface MedicalProfileRecord {
 }
 
 const COLUMNS = `
-  patient_id AS "patientId", blood_type AS "bloodType", allergies, chronic_conditions AS "chronicConditions",
-  current_medications AS "currentMedications", past_surgeries AS "pastSurgeries",
-  emergency_contact_name AS "emergencyContactName", emergency_contact_phone AS "emergencyContactPhone",
+  patient_id AS "patientId", blood_type AS "bloodType", emergency_contact_name AS "emergencyContactName", emergency_contact_phone AS "emergencyContactPhone",
   notes, updated_at AS "updatedAt"`;
 
 export class MedicalRepository {
@@ -40,23 +34,16 @@ export class MedicalRepository {
   async upsert(patientId: string, p: UpdateMedicalProfileRequest, actorUserId: string, db: Db): Promise<MedicalProfileRecord> {
     const { rows } = await db.query<MedicalProfileRecord>(
       `INSERT INTO patient_medical_profiles
-         (patient_id, blood_type, allergies, chronic_conditions, current_medications, past_surgeries,
-          emergency_contact_name, emergency_contact_phone, notes, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+         (patient_id, blood_type, emergency_contact_name, emergency_contact_phone, notes, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now())
        ON CONFLICT (patient_id) DO UPDATE SET
-         blood_type = EXCLUDED.blood_type, allergies = EXCLUDED.allergies,
-         chronic_conditions = EXCLUDED.chronic_conditions, current_medications = EXCLUDED.current_medications,
-         past_surgeries = EXCLUDED.past_surgeries, emergency_contact_name = EXCLUDED.emergency_contact_name,
+         blood_type = EXCLUDED.blood_type, emergency_contact_name = EXCLUDED.emergency_contact_name,
          emergency_contact_phone = EXCLUDED.emergency_contact_phone, notes = EXCLUDED.notes,
          updated_by = EXCLUDED.updated_by, updated_at = now()
        RETURNING ${COLUMNS}`,
       [
         patientId,
         p.bloodType,
-        p.allergies,
-        p.chronicConditions,
-        p.currentMedications,
-        p.pastSurgeries,
         p.emergencyContactName,
         p.emergencyContactPhone,
         p.notes,

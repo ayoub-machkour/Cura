@@ -16,6 +16,7 @@ import type { SessionRevocationStore } from '../../common/security/session-revoc
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { HealthProfileRepository } from '../health-profile/health-profile.repository';
 import type { MedicalProfileRecord, MedicalRepository } from '../medical/medical.repository';
 import { type MedicalFields, mergeMedicalProfiles } from '../medical/merge-profiles';
 import type { PatientsRepository } from '../patients/patients.repository';
@@ -26,10 +27,6 @@ import type { RecordsRepository } from './records.repository';
 
 const MEDICAL_FIELDS = [
   'bloodType',
-  'allergies',
-  'chronicConditions',
-  'currentMedications',
-  'pastSurgeries',
   'emergencyContactName',
   'emergencyContactPhone',
   'notes',
@@ -37,10 +34,6 @@ const MEDICAL_FIELDS = [
 
 const fieldsOf = (r: MedicalProfileRecord): MedicalFields => ({
   bloodType: r.bloodType,
-  allergies: r.allergies,
-  chronicConditions: r.chronicConditions,
-  currentMedications: r.currentMedications,
-  pastSurgeries: r.pastSurgeries,
   emergencyContactName: r.emergencyContactName,
   emergencyContactPhone: r.emergencyContactPhone,
   notes: r.notes,
@@ -50,6 +43,7 @@ interface Deps {
   tx: TransactionManager;
   records: RecordsRepository;
   medical: MedicalRepository;
+  healthProfile: HealthProfileRepository;
   patients: PatientsRepository;
   revocations: SessionRevocationStore;
   clock: Clock;
@@ -120,6 +114,10 @@ export class RecordsService {
 
       const movedAppointments = await records.moveAppointments(source, target, db);
       await this.mergeMedical(source, target, actor, db);
+      // Profil santé : éléments et mesures rattachés au dossier conservé, habitudes de vie complétées.
+      if (await this.deps.healthProfile.mergeInto(source, target, actor.sub, db)) {
+        await this.deps.medical.recordChange({ patientId: target, fields: ['health.merged'], actorUserId: actor.sub, actorRole: actor.role }, db);
+      }
       await records.moveGuardianships(source, target, db);
       const movedAccounts = await records.moveAccounts(source, target, db);
       await records.removeSelfGuardianships(target, db);

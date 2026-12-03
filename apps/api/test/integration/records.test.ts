@@ -55,7 +55,9 @@ async function historicalRecord(nationalId = 'BK123456'): Promise<string> {
              'completed', now() - interval '60 days', now() - interval '60 days', now() - interval '60 days' + interval '20 minutes')`,
     [doctorId, id, typeId],
   );
-  await ctx.c.pool.query(`INSERT INTO patient_medical_profiles (patient_id, allergies, blood_type) VALUES ($1, ARRAY['Pénicilline'], 'O+')`, [id]);
+  await ctx.c.pool.query(`INSERT INTO patient_medical_profiles (patient_id, blood_type) VALUES ($1, 'O+')`, [id]);
+  await ctx.c.pool.query(`INSERT INTO health_entries (patient_id, kind, label) VALUES ($1, 'allergy', 'Pénicilline')`, [id]);
+  await ctx.c.pool.query(`INSERT INTO patient_lifestyle (patient_id, tobacco) VALUES ($1, 'never')`, [id]);
   return id;
 }
 
@@ -99,7 +101,11 @@ describe('validation par le secrétariat : fusion complète', () => {
     // Réservation faite dans l'app AVANT la validation.
     const [slot] = await seedSlots(ctx.c.pool, doctorId, tomorrowAt10(), 1);
     await ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(patient), payload: { slotId: slot, appointmentTypeId: typeId, idempotencyKey: randomUUID() } });
-    await ctx.app.inject({ method: 'PUT', url: `/api/v1/patients/${patient.user.patientId}/medical-profile`, headers: as(patient), payload: { allergies: ['Arachides'], bloodType: 'A-' } });
+    const own = `/api/v1/patients/${patient.user.patientId}`;
+    await ctx.app.inject({ method: 'PUT', url: `${own}/medical-profile`, headers: as(patient), payload: { bloodType: 'A-' } });
+    await ctx.app.inject({ method: 'POST', url: `${own}/health/entries`, headers: as(patient), payload: { kind: 'allergy', label: 'Arachides' } });
+    await ctx.app.inject({ method: 'PUT', url: `${own}/health/lifestyle`, headers: as(patient), payload: { tobacco: 'current', activity: 'weekly_1_2' } });
+    await ctx.app.inject({ method: 'POST', url: `${own}/health/measurements`, headers: as(patient), payload: { measuredOn: '2024-05-01', weightKg: 64 } });
 
     const requestId = (await pending()).json().data[0].id;
     const res = await approve(requestId);
@@ -119,7 +125,12 @@ describe('validation par le secrétariat : fusion complète', () => {
     expect(upcoming).toHaveLength(1);
 
     const profile = (await ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${historical}/medical-profile`, headers: as(session) })).json();
-    expect(profile).toMatchObject({ allergies: ['Pénicilline', 'Arachides'], bloodType: 'O+' }); // union, historique prioritaire
+    expect(profile).toMatchObject({ bloodType: 'O+' }); // historique prioritaire
+    // Profil santé : rien n'est perdu ; habitudes du dossier historique prioritaires, complétées par l'app.
+    const health = (await ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${historical}/health`, headers: as(session) })).json();
+    expect(health.entries.map((e: { label: string }) => e.label).sort()).toEqual(['Arachides', 'Pénicilline']);
+    expect(health.lifestyle).toMatchObject({ tobacco: 'never', activity: 'weekly_1_2', alcohol: null });
+    expect(health.measurements).toMatchObject([{ measuredOn: '2024-05-01', weightKg: 64 }]);
 
     const archived = await ctx.c.pool.query(`SELECT deleted_at, merged_into FROM patients WHERE id = $1`, [patient.user.patientId]);
     expect(archived.rows[0].merged_into).toBe(historical);

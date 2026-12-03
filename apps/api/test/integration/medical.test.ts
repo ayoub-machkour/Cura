@@ -1,5 +1,6 @@
 /**
- * Profil médical déclaratif : accès, validation, traçabilité, invariants en base.
+ * Profil médical (groupe sanguin, contact d'urgence, notes) : accès, validation, traçabilité.
+ * Les éléments structurés (antécédents, allergies…) sont testés dans health-profile.test.ts.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { as, createTestContext, registerPatient, resetState, type Session, staffSession, type TestContext } from './helpers';
@@ -18,10 +19,6 @@ beforeEach(async () => {
 
 const profile = {
   bloodType: 'O+',
-  allergies: ['Pénicilline', 'Arachides'],
-  chronicConditions: ['Diabète de type 2'],
-  currentMedications: ['Metformine 850 mg, 2×/jour'],
-  pastSurgeries: [],
   emergencyContactName: 'Youssef Amrani',
   emergencyContactPhone: '+212611223344',
   notes: 'Glycémie < 1,26 g/L à jeun selon dernier bilan',
@@ -31,13 +28,14 @@ const put = (s: Session, patientId: string, body: object) => ctx.app.inject({ me
 const get = (s: Session, patientId: string) => ctx.app.inject({ method: 'GET', url: url(patientId), headers: as(s) });
 
 describe('le patient renseigne son profil médical', () => {
-  it('profil vide par défaut, puis enregistrement (doublons retirés, texte « < » accepté)', async () => {
+  it('profil vide par défaut, puis enregistrement (texte « < » accepté)', async () => {
     const empty = (await get(patient, patient.user.patientId!)).json();
-    expect(empty).toMatchObject({ allergies: [], bloodType: null, updatedAt: null });
+    expect(empty).toMatchObject({ bloodType: null, notes: null, updatedAt: null });
+    expect(empty).not.toHaveProperty('allergies');
 
-    const res = await put(patient, patient.user.patientId!, { ...profile, allergies: ['Pénicilline', 'pénicilline', 'Arachides'] });
+    const res = await put(patient, patient.user.patientId!, profile);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ bloodType: 'O+', allergies: ['Pénicilline', 'Arachides'], notes: profile.notes });
+    expect(res.json()).toMatchObject({ bloodType: 'O+', emergencyContactName: 'Youssef Amrani', notes: profile.notes });
     expect(res.json().updatedAt).toBeTruthy();
   });
 
@@ -45,10 +43,10 @@ describe('le patient renseigne son profil médical', () => {
     const pid = patient.user.patientId!;
     await put(patient, pid, profile);
     await put(patient, pid, profile);
-    await put(patient, pid, { ...profile, currentMedications: [] });
+    await put(patient, pid, { ...profile, notes: null });
     const { rows } = await ctx.c.pool.query(`SELECT fields, actor_user_id, actor_role FROM patient_medical_profile_changes ORDER BY id`);
     expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatchObject({ fields: ['currentMedications'], actor_user_id: patient.user.id, actor_role: 'patient' });
+    expect(rows[1]).toMatchObject({ fields: ['notes'], actor_user_id: patient.user.id, actor_role: 'patient' });
     await expect(ctx.c.pool.query(`DELETE FROM patient_medical_profile_changes`)).rejects.toMatchObject({ code: '23514' });
   });
 });
@@ -58,7 +56,7 @@ describe('accès', () => {
     const child = (
       await ctx.app.inject({ method: 'POST', url: '/api/v1/me/family', headers: as(patient), payload: { firstName: 'Adam', lastName: 'Amrani', birthDate: '2019-09-02', relationship: 'child' } })
     ).json().patient.id;
-    expect((await put(patient, child, { ...profile, allergies: ['Lait'] })).statusCode).toBe(200);
+    expect((await put(patient, child, { ...profile, bloodType: 'A+' })).statusCode).toBe(200);
     const stranger = await registerPatient(ctx.app);
     expect((await get(stranger, child)).statusCode).toBe(404);
     expect((await put(stranger, child, profile)).statusCode).toBe(404);
@@ -75,8 +73,8 @@ describe('accès', () => {
     const pid = patient.user.patientId!;
     await put(patient, pid, profile);
     const doctor = await doctorSession();
-    expect((await get(doctor, pid)).json().allergies).toEqual(['Pénicilline', 'Arachides']);
-    expect((await put(doctor, pid, { ...profile, pastSurgeries: ['Appendicectomie (2015)'] })).statusCode).toBe(200);
+    expect((await get(doctor, pid)).json().bloodType).toBe('O+');
+    expect((await put(doctor, pid, { ...profile, notes: 'Contrôle HbA1c dans 3 mois' })).statusCode).toBe(200);
     const { rows } = await ctx.c.pool.query(`SELECT actor_role FROM patient_medical_profile_changes ORDER BY id DESC LIMIT 1`);
     expect(rows[0].actor_role).toBe('doctor');
   });
@@ -89,7 +87,7 @@ describe('accès', () => {
       const read = await get(staff, pid);
       expect(read.statusCode).toBe(403);
       expect(read.json().message).toBe('Le profil médical est réservé au médecin et au patient.');
-      expect(read.body).not.toContain('Pénicilline');
+      expect(read.body).not.toContain('Glycémie');
       expect((await put(staff, pid, profile)).statusCode).toBe(403);
     }
   });
@@ -103,23 +101,13 @@ describe('accès', () => {
 
 describe('validation (Zod) et invariants (PostgreSQL)', () => {
   it.each([
-    ['allergie contenant du HTML', { allergies: ['<script>alert(1)</script>'] }],
-    ['31 allergies', { allergies: Array.from({ length: 31 }, (_, i) => `Allergie ${i}`) }],
-    ['libellé de 121 caractères', { chronicConditions: ['a'.repeat(121)] }],
+    ['notes contenant du HTML', { notes: '<script>alert(1)</script>' }],
+    ['notes de 2001 caractères', { notes: 'a'.repeat(2001) }],
     ['contact d’urgence sans téléphone', { emergencyContactPhone: null }],
     ['groupe sanguin inconnu', { bloodType: 'Z+' }],
     ['téléphone invalide', { emergencyContactPhone: '0611223344' }],
   ])('400 : %s', async (_label, override) => {
     expect((await put(patient, patient.user.patientId!, { ...profile, ...override })).statusCode).toBe(400);
-  });
-
-  it('la base refuse aussi une liste non conforme écrite en contournant l’API', async () => {
-    await expect(
-      ctx.c.pool.query(`INSERT INTO patient_medical_profiles (patient_id, allergies) VALUES ($1, ARRAY['<b>x</b>'])`, [patient.user.patientId]),
-    ).rejects.toMatchObject({ code: '23514', constraint: 'ck_profile_allergies' });
-    await expect(
-      ctx.c.pool.query(`INSERT INTO patient_medical_profiles (patient_id, allergies) VALUES ($1, ARRAY[' espaces '])`, [patient.user.patientId]),
-    ).rejects.toMatchObject({ code: '23514' });
   });
 
   it('les valeurs médicales ne sont jamais écrites dans les logs', async () => {
@@ -137,6 +125,6 @@ describe('validation (Zod) et invariants (PostgreSQL)', () => {
     }
     const joined = lines.join('\n');
     expect(joined).toContain('medical_profile.updated');
-    for (const secret of ['Pénicilline', 'Diabète', 'Metformine', '+212611223344']) expect(joined).not.toContain(secret);
+    for (const secret of ['Glycémie', 'Youssef', '+212611223344']) expect(joined).not.toContain(secret);
   });
 });

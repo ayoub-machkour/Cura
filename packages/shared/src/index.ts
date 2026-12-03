@@ -11,6 +11,7 @@ export * from './schemas/realtime';
 export * from './schemas/invitations';
 export * from './schemas/family';
 export * from './schemas/medical';
+export * from './schemas/health';
 export * from './schemas/public';
 export * from './schemas/records';
 export * from './schemas/reminders';

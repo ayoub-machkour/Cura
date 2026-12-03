@@ -34,6 +34,40 @@ describe('migrations', () => {
     expect(await migrator.up()).toEqual([undone]);
   });
 
+  it('0013 profil santé : les anciennes listes deviennent des éléments structurés, et reviennent au retour arrière', async () => {
+    const migrator = new Migrator(pool, MIGRATIONS);
+    expect(await migrator.down(1)).toEqual(['0013']);
+    const { rows } = await pool.query(
+      `INSERT INTO patients (first_name, last_name, birth_date, phone) VALUES ('Migration', 'Test', '1980-01-01', '+212600000777') RETURNING id`,
+    );
+    const id: string = rows[0].id;
+    try {
+      await pool.query(
+        `INSERT INTO patient_medical_profiles (patient_id, allergies, chronic_conditions, current_medications, past_surgeries)
+         VALUES ($1, ARRAY['Pénicilline', 'Lait'], ARRAY['Asthme'], ARRAY['Ventoline'], ARRAY['Appendicectomie'])`,
+        [id],
+      );
+      expect(await migrator.up()).toEqual(['0013']);
+      const entries = await pool.query(`SELECT kind, label, status FROM health_entries WHERE patient_id = $1 ORDER BY kind, created_at`, [id]);
+      expect(entries.rows).toEqual([
+        { kind: 'allergy', label: 'Pénicilline', status: null },
+        { kind: 'allergy', label: 'Lait', status: null },
+        { kind: 'condition', label: 'Asthme', status: 'active' },
+        { kind: 'medication', label: 'Ventoline', status: null },
+        { kind: 'surgery', label: 'Appendicectomie', status: null },
+      ]);
+
+      await migrator.down(1);
+      const back = await pool.query(`SELECT allergies, chronic_conditions, current_medications, past_surgeries FROM patient_medical_profiles WHERE patient_id = $1`, [id]);
+      expect(back.rows[0]).toEqual({ allergies: ['Pénicilline', 'Lait'], chronic_conditions: ['Asthme'], current_medications: ['Ventoline'], past_surgeries: ['Appendicectomie'] });
+    } finally {
+      await migrator.up();
+      await pool.query(`DELETE FROM health_entries WHERE patient_id = $1`, [id]);
+      await pool.query(`DELETE FROM patient_medical_profiles WHERE patient_id = $1`, [id]);
+      await pool.query(`DELETE FROM patients WHERE id = $1`, [id]);
+    }
+  });
+
   it('corriger un COMMENTAIRE d’une migration appliquée est accepté (le SQL exécuté est identique)', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cura-migrations-'));
     try {
