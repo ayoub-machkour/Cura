@@ -6,6 +6,7 @@ import {
   type LinkGuardianRequest,
   type Page,
   type PatientDto,
+  type RecordFamilyDto,
   type UpdatePatientRequest,
 } from '@cura/shared';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,8 +101,30 @@ export function useCreateInvitation(id: string) {
   return useMutation({ mutationFn: () => api.post<InvitationResponse>(`/patients/${id}/invitations`) });
 }
 
+/** Liens famille du dossier : comptes qui le gèrent, proches que ce patient gère. */
+export function usePatientFamily(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.patientFamily(id),
+    queryFn: ({ signal }) => api.get<RecordFamilyDto>(`/patients/${id}/family`, undefined, signal),
+  });
+}
+
+/** Un rattachement apparaît sur deux fiches (le proche et le titulaire) : toutes les listes famille sont rafraîchies. */
+function useRefreshFamilies() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'patients' && q.queryKey[3] === 'family' });
+}
+
 /** Rattacher ce dossier au compte famille d'un proche (identité vérifiée au guichet). */
 export function useLinkGuardian(id: string) {
   const api = useApi();
-  return useMutation({ mutationFn: (body: LinkGuardianRequest) => api.post<void>(`/patients/${id}/guardians`, body) });
+  const refresh = useRefreshFamilies();
+  return useMutation({ mutationFn: (body: LinkGuardianRequest) => api.post<void>(`/patients/${id}/guardians`, body), onSuccess: refresh });
+}
+
+export function useUnlinkGuardian(id: string) {
+  const api = useApi();
+  const refresh = useRefreshFamilies();
+  return useMutation({ mutationFn: (userId: string) => api.delete<void>(`/patients/${id}/guardians/${userId}`), onSuccess: refresh });
 }

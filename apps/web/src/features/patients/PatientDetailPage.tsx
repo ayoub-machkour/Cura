@@ -1,8 +1,8 @@
-import { CreatePatientRequest, FAMILY_RELATIONSHIPS, LinkGuardianRequest, type PatientDto } from '@cura/shared';
-import { ArrowLeft, CalendarX, KeyRound, Pencil, UsersRound } from 'lucide-react';
+import { CreatePatientRequest, type PatientDto } from '@cura/shared';
+import { ArrowLeft, CalendarX, KeyRound, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Form, SelectField, TextField, useZodForm } from '@/components/form/form';
+import { Form, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,18 +17,11 @@ import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context'
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@cura/shared';
 import { formatPhone, SEX_LABELS } from '@cura/shared';
-import { fullName, useCreateInvitation, useLinkGuardian, usePatient, usePatientAppointments, useUpdatePatient } from './api';
+import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
+import { FamilyCard } from './FamilyCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
-
-export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
-  child: 'Enfant',
-  parent: 'Parent',
-  spouse: 'Conjoint(e)',
-  sibling: 'Frère / sœur',
-  other: 'Autre',
-};
 
 export function PatientDetailPage() {
   const { id = '' } = useParams();
@@ -82,9 +75,11 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
       <Visits patientId={patient.id} />
 
       {/* Stagiaire : consultation seulement (l'API refuse aussi ces actions). */}
-      {!readOnly && (
+      {readOnly ? (
+        <FamilyCard patient={patient} readOnly />
+      ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <FamilyCard patient={patient} />
+          <FamilyCard patient={patient} readOnly={false} />
           <AppAccessCard patient={patient} />
           <DuplicateCard patient={patient} />
         </div>
@@ -205,56 +200,6 @@ function Visits({ patientId }: { patientId: string }) {
           <LoadMore hasMore={visits.hasNextPage} loading={visits.isFetchingNextPage} onLoad={() => void visits.fetchNextPage()} />
         </>
       )}
-    </Card>
-  );
-}
-
-const RELATIONSHIP_OPTIONS = FAMILY_RELATIONSHIPS.map((value) => ({ value, label: RELATIONSHIP_LABELS[value] }));
-
-/** Rattachement au compte famille d'un proche (ex. papa qui réserve pour ses enfants), identité vérifiée au guichet. */
-function FamilyCard({ patient }: { patient: PatientDto }) {
-  const link = useLinkGuardian(patient.id);
-  const [done, setDone] = useState<string | null>(null);
-  const form = useZodForm(LinkGuardianRequest, { defaultValues: { email: '', relationship: 'child' } });
-  return (
-    <Card>
-      <CardHeader
-        title={
-          <span className="flex items-center gap-2">
-            <UsersRound className="size-4" aria-hidden />
-            Compte famille
-          </span>
-        }
-        description="Un proche gère ce dossier depuis son application : il réserve et reçoit les rappels."
-      />
-      <CardBody>
-        {done && (
-          <Alert tone="success" className="mb-4">
-            Dossier rattaché au compte {done}.
-          </Alert>
-        )}
-        <Form
-          form={form}
-          onSubmit={async (values) => {
-            await link.mutateAsync(values);
-            setDone(values.email);
-            form.reset({ email: '', relationship: 'child' });
-          }}
-        >
-          <TextField name="email" label="Email du compte du proche" type="email" autoComplete="off" required />
-          <SelectField
-            name="relationship"
-            label={`${patient.firstName} est, pour ce proche, son…`}
-            options={RELATIONSHIP_OPTIONS}
-            required
-          />
-          <div className="flex justify-end">
-            <Button type="submit" variant="secondary" loading={form.formState.isSubmitting}>
-              Rattacher
-            </Button>
-          </div>
-        </Form>
-      </CardBody>
     </Card>
   );
 }

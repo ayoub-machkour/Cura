@@ -136,7 +136,7 @@ describe('stagiaire sur un dossier patient', () => {
       createdAt: '2030-01-01T00:00:00Z',
     };
     renderApp(`/patients/${patient.id}`, {
-      user: { ...USERS.secretary, role: 'intern', access: { kind: 'intern', endsOn: '2030-09-30' } },
+      user: USERS.intern,
       handlers: [
         http.get(api(`/patients/${patient.id}`), () => HttpResponse.json(patient)),
         http.get(api(`/patients/${patient.id}/appointments`), () => HttpResponse.json(page([]))),

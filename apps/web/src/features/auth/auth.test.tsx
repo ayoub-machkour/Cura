@@ -119,7 +119,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   });
 
   it('stagiaire : file, agenda et dossiers seulement', async () => {
-    renderApp('/file', { user: { ...USERS.secretary, role: 'intern', access: { kind: 'intern', endsOn: '2030-09-30' } } });
+    renderApp('/file', { user: USERS.intern });
     expect(await screen.findByText('Accès stagiaire jusqu’au 30/09/2030')).toBeInTheDocument();
     expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients']);
   });

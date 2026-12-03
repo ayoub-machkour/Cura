@@ -157,32 +157,136 @@ describe('dossier patient', () => {
     expect(body).toMatchObject({ firstName: 'Amina', email: null, nationalId: 'AB123456', sex: 'F', phone: AMINA.phone });
   });
 
-  it('compte famille : rattachement au guichet ; compte inconnu → message de l’API', async () => {
-    const bodies: unknown[] = [];
+  it('famille : qui gère ce dossier et qui ce patient gère, liens écrits en clair, liens vers les fiches', async () => {
+    const PAPA = patient(7, { firstName: 'Youssef', lastName: 'Amrani' });
+    const { user, router } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.intern,
+      handlers: [
+        http.get(api(`/patients/${AMINA.id}/family`), () =>
+          HttpResponse.json({
+            managedBy: [
+              {
+                userId: 'dddddddd-0000-4000-8000-000000000007',
+                email: 'youssef@mail.ma',
+                holder: { id: PAPA.id, firstName: 'Youssef', lastName: 'Amrani', birthDate: '1980-01-01' },
+                relationship: 'child',
+                since: '2030-01-01T00:00:00Z',
+              },
+            ],
+            manages: [
+              {
+                patient: { id: 'bbbbbbbb-0000-4000-8000-000000000009', firstName: 'Lina', lastName: 'Amrani', birthDate: '2020-01-01' },
+                relationship: 'child',
+                since: '2030-01-01T00:00:00Z',
+              },
+            ],
+          }),
+        ),
+        http.get(api('/patients/:id/medical-profile'), () =>
+          HttpResponse.json({ code: 'NOT_FOUND', message: 'Aucun profil' }, { status: 404 }),
+        ),
+        ...recordHandlers(),
+        ...recordHandlers(PAPA),
+      ],
+    });
+    const managedBy = await screen.findByRole('region', { name: 'Comptes qui gèrent ce dossier' });
+    expect(within(managedBy).getByText('Amina est son enfant.')).toBeInTheDocument();
+    expect(within(managedBy).getByText('Compte : youssef@mail.ma')).toBeInTheDocument();
+    const manages = screen.getByRole('region', { name: 'Proches gérés par ce patient' });
+    expect(within(manages).getByText('Lina est son enfant.')).toBeInTheDocument();
+    // Stagiaire : consultation seulement.
+    expect(screen.queryByRole('button', { name: /Retirer/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rattacher' })).not.toBeInTheDocument();
+
+    await user.click(within(managedBy).getByRole('link', { name: 'Youssef Amrani' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PAPA.id}`));
+  });
+
+  it('famille : retirer un rattachement demande une confirmation', async () => {
+    let linked = true;
+    const deleted: string[] = [];
     const { user } = renderApp(`/patients/${AMINA.id}`, {
       user: USERS.secretary,
       handlers: [
+        http.get(api(`/patients/${AMINA.id}/family`), () =>
+          HttpResponse.json({
+            managedBy: linked
+              ? [
+                  {
+                    userId: 'dddddddd-0000-4000-8000-000000000007',
+                    email: 'youssef@mail.ma',
+                    holder: null,
+                    relationship: 'spouse',
+                    since: '2030-01-01T00:00:00Z',
+                  },
+                ]
+              : [],
+            manages: [],
+          }),
+        ),
+        http.delete(api(`/patients/${AMINA.id}/guardians/:userId`), ({ params }) => {
+          deleted.push(String(params.userId));
+          linked = false;
+          return new HttpResponse(null, { status: 204 });
+        }),
+        ...recordHandlers(),
+      ],
+    });
+    expect(await screen.findByText('Amina est son conjoint ou sa conjointe.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retirer le rattachement à youssef@mail.ma' }));
+    expect(deleted).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Confirmer le retrait' }));
+    expect(await screen.findByText('Aucun lien famille pour Amina.')).toBeInTheDocument();
+    expect(deleted).toEqual(['dddddddd-0000-4000-8000-000000000007']);
+  });
+
+  it('compte famille : rattachement au guichet ; compte inconnu → message de l’API ; la liste se met à jour', async () => {
+    const bodies: unknown[] = [];
+    let linked = false;
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api(`/patients/${AMINA.id}/family`), () =>
+          HttpResponse.json({
+            managedBy: linked
+              ? [
+                  {
+                    userId: 'dddddddd-0000-4000-8000-000000000008',
+                    email: 'papa@mail.ma',
+                    holder: null,
+                    relationship: 'child',
+                    since: '2030-01-01T00:00:00Z',
+                  },
+                ]
+              : [],
+            manages: [],
+          }),
+        ),
         http.post(api(`/patients/${AMINA.id}/guardians`), async ({ request }) => {
           const b = (await request.json()) as { email: string };
           bodies.push(b);
           return b.email === 'inconnu@mail.ma'
             ? HttpResponse.json({ code: 'ACCOUNT_NOT_FOUND', message: 'Aucun compte patient avec cet email' }, { status: 404 })
-            : new HttpResponse(null, { status: 204 });
+            : ((linked = true), new HttpResponse(null, { status: 204 }));
         }),
         ...recordHandlers(),
       ],
     });
-    const email = await screen.findByLabelText(/^Email du compte du proche/);
+    const email = await screen.findByLabelText(/^Email du titulaire du compte/);
     await user.type(email, 'inconnu@mail.ma');
     await user.click(screen.getByRole('button', { name: 'Rattacher' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Aucun compte patient avec cet email');
 
     await user.clear(email);
     await user.type(email, 'papa@mail.ma');
-    await user.selectOptions(screen.getByRole('combobox', { name: /Amina est, pour ce proche/ }), 'child');
+    const relationship = screen.getByRole('combobox', { name: /^Amina est…/ });
+    expect(within(relationship).getByRole('option', { name: 'Enfant du titulaire du compte' })).toBeInTheDocument();
+    await user.selectOptions(relationship, 'child');
     await user.click(screen.getByRole('button', { name: 'Rattacher' }));
     expect(await screen.findByText('Dossier rattaché au compte papa@mail.ma.')).toBeInTheDocument();
     expect(bodies.at(-1)).toEqual({ email: 'papa@mail.ma', relationship: 'child' });
+    // Visible tout de suite dans la carte, sans recharger.
+    expect(await screen.findByText('Compte : papa@mail.ma')).toBeInTheDocument();
   });
 
   it('code d’activation : affiché une seule fois, avec sa date de validité', async () => {
@@ -205,6 +309,7 @@ describe('dossier patient', () => {
       user: USERS.secretary,
       handlers: [
         http.get(api('/patients/:id'), () => HttpResponse.json({ code: 'NOT_FOUND', message: 'Patient introuvable' }, { status: 404 })),
+        http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
       ],
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('Patient introuvable');

@@ -39,6 +39,14 @@ export const USERS = {
     doctorId: DOCTOR.id,
   },
   admin: { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'admin@cabinet.ma', role: 'admin', patientId: null, doctorId: null },
+  intern: {
+    id: 'aaaaaaaa-0000-4000-8000-000000000005',
+    email: 'stagiaire@cabinet.ma',
+    role: 'intern',
+    patientId: null,
+    doctorId: null,
+    access: { kind: 'intern', endsOn: '2030-09-30' },
+  },
   patient: {
     id: 'aaaaaaaa-0000-4000-8000-000000000004',
     email: 'amina@mail.ma',
@@ -64,5 +72,9 @@ export function sessionHandlers(user: UserDto | null) {
     ),
     http.post(api('/auth/logout'), () => new HttpResponse(null, { status: 204 })),
     http.get(api('/doctors'), () => HttpResponse.json(page([DOCTOR, DOCTOR_2]))),
+    // Données lues par toutes les pages (alertes de réservation) : aucun soin, sauf si le test en déclare.
+    http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
+    // Fiche patient : sans lien famille sauf si le test en déclare.
+    http.get(api('/patients/:id/family'), () => HttpResponse.json({ managedBy: [], manages: [] })),
   ];
 }
