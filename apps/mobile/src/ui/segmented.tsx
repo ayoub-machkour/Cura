@@ -50,7 +50,8 @@ export function Chips<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+    // flexGrow 0 : sans cela, un ScrollView s'étire sur toute la hauteur libre (pastilles géantes quand la liste est courte).
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
       <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>
         {options.map((o) => {
           const selected = o.value === value;
@@ -77,9 +78,11 @@ const styles = StyleSheet.create({
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   segmentSelected: { backgroundColor: colors.surface },
   segmentText: { fontWeight: '600', color: colors.inkMuted },
-  chips: { flexDirection: 'row', gap: space.sm },
+  chipsScroll: { flexGrow: 0, flexShrink: 0 },
+  chips: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   chip: {
     minHeight: 36,
+    alignSelf: 'center',
     paddingHorizontal: space.lg,
     justifyContent: 'center',
     borderRadius: radius.pill,
