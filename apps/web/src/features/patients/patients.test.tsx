@@ -136,6 +136,59 @@ describe('dossier patient', () => {
     expect(within(dialog).getByText('Pour Amina Amrani')).toBeInTheDocument();
   });
 
+  it('patient au téléphone : « Prendre rendez-vous » depuis son dossier, au plus tôt, créneau puis soin', async () => {
+    const booked: Record<string, unknown>[] = [];
+    const SLOT = {
+      id: 'a0000000-0000-4000-8000-000000000001',
+      doctorId: DOCTOR.id,
+      startsAt: '2030-02-19T09:00:00.000Z',
+      endsAt: '2030-02-19T09:30:00.000Z',
+    };
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api(`/doctors/${DOCTOR.id}/slots`), () => HttpResponse.json(page([SLOT]))),
+        http.post(api('/appointments'), async ({ request }) => {
+          booked.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json({}, { status: 201 });
+        }),
+        ...recordHandlers(),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Prendre rendez-vous' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau rendez-vous' });
+    expect(within(dialog).getByText('Pour Amina Amrani')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Au plus tôt' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(await within(dialog).findByRole('button', { name: /mardi 19 février 2030 à/ }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: /Soin/ }), '33333333-3333-4333-8333-333333333333');
+    await user.click(within(dialog).getByRole('button', { name: 'Réserver' }));
+
+    expect(await within(dialog).findByText('Rendez-vous réservé')).toBeInTheDocument();
+    expect(booked).toEqual([
+      {
+        slotId: SLOT.id,
+        patientId: AMINA.id,
+        appointmentTypeId: '33333333-3333-4333-8333-333333333333',
+        idempotencyKey: expect.any(String),
+      },
+    ]);
+  });
+
+  it('stagiaire : pas de prise de rendez-vous', async () => {
+    renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.intern,
+      handlers: [
+        http.get(api('/patients/:id/medical-profile'), () =>
+          HttpResponse.json({ code: 'NOT_FOUND', message: 'Aucun profil' }, { status: 404 }),
+        ),
+        ...recordHandlers(),
+      ],
+    });
+    await screen.findByText('Amina Amrani');
+    expect(screen.queryByRole('button', { name: 'Prendre rendez-vous' })).not.toBeInTheDocument();
+  });
+
   it('stagiaire : historique consultable, sans planification de contrôle', async () => {
     const { user } = renderApp(`/patients/${AMINA.id}`, {
       user: USERS.intern,

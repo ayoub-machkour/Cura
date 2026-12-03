@@ -11,7 +11,7 @@ import { useCurrentUser } from '@/features/auth/session';
 import { canDo, useAppointmentTypeMap, useCancelAppointment, useVisitTransition, type VisitAction } from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
-import { FollowUpDialog, type FollowUpOrigin } from '@/features/followups/FollowUpDialog';
+import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
 import { ApiError } from '@/lib/api/client';
 import { useApi } from '@/lib/api/provider';
 import { durationSince, formatDayLong, formatTime } from '@cura/shared';
@@ -46,7 +46,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   useDoctorLive(doctor.id);
   const types = useAppointmentTypeMap(doctor.id);
   const [walkIn, setWalkIn] = useState(false);
-  const [followUp, setFollowUp] = useState<FollowUpOrigin | null>(null);
+  const [followUp, setFollowUp] = useState<ScheduleTarget | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const queue = useQuery({
@@ -134,10 +134,9 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                     variant="secondary"
                     onClick={() =>
                       setFollowUp({
-                        appointmentId: inConsultation.appointmentId,
-                        appointmentTypeId: inConsultation.appointmentTypeId,
                         patientId: inConsultation.patientId,
                         patientName: `${inConsultation.patientFirstName} ${inConsultation.patientLastName}`,
+                        followUpOf: { appointmentId: inConsultation.appointmentId, appointmentTypeId: inConsultation.appointmentTypeId },
                       })
                     }
                   >
@@ -230,7 +229,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
       </div>
 
       <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
-      <FollowUpDialog doctor={doctor} origin={followUp} onClose={() => setFollowUp(null)} />
+      <ScheduleDialog doctor={doctor} target={followUp} onClose={() => setFollowUp(null)} />
     </div>
   );
 }

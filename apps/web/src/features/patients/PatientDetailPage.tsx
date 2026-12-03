@@ -1,5 +1,5 @@
 import { CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
-import { ArrowLeft, CalendarX, KeyRound, Pencil } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, CalendarX, KeyRound, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Form, useZodForm } from '@/components/form/form';
@@ -20,7 +20,7 @@ import { formatPhone, SEX_LABELS } from '@cura/shared';
 import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
-import { FollowUpDialog, type FollowUpOrigin } from '@/features/followups/FollowUpDialog';
+import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
 
@@ -34,9 +34,12 @@ export function PatientDetailPage() {
 
 function PatientRecord({ patient }: { patient: PatientDto }) {
   const [editing, setEditing] = useState(false);
+  const [booking, setBooking] = useState(false);
   const user = useCurrentUser();
   const readOnly = user.role === 'intern';
-  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
+  const { doctor } = useDoctorContext();
+  const tz = doctor?.timezone ?? 'UTC';
+  const canBook = canDo(user.role, 'book') && doctor !== null;
   const sex = patient.sex ? SEX_LABELS[patient.sex] : undefined;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -51,10 +54,19 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
           description={`${ageFrom(patient.birthDate)} ans${sex ? ` · ${sex}` : ''}`}
           actions={
             !readOnly && (
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" aria-hidden />
-                Modifier
-              </Button>
+              <div className="flex gap-2">
+                {canBook && (
+                  // Patient au téléphone ou au guichet : rendez-vous en deux clics depuis son dossier.
+                  <Button size="sm" onClick={() => setBooking(true)}>
+                    <CalendarPlus className="size-3.5" aria-hidden />
+                    Prendre rendez-vous
+                  </Button>
+                )}
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                  <Pencil className="size-3.5" aria-hidden />
+                  Modifier
+                </Button>
+              </div>
             )
           }
         />
@@ -84,6 +96,14 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
           <AppAccessCard patient={patient} />
           <DuplicateCard patient={patient} />
         </div>
+      )}
+
+      {doctor && (
+        <ScheduleDialog
+          doctor={doctor}
+          target={booking ? { patientId: patient.id, patientName: fullName(patient) } : null}
+          onClose={() => setBooking(false)}
+        />
       )}
 
       <Dialog open={editing} onOpenChange={setEditing} title="Modifier le dossier" size="lg">
@@ -143,7 +163,7 @@ function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () 
 /** Rendez-vous du patient ; après une visite, le cabinet peut fixer le contrôle suivant. */
 function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean }) {
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
-  const [followUp, setFollowUp] = useState<{ origin: FollowUpOrigin; doctor: DoctorDto } | null>(null);
+  const [followUp, setFollowUp] = useState<{ target: ScheduleTarget; doctor: DoctorDto } | null>(null);
   const visits = usePatientAppointments(patient.id, scope);
   const types = useAppointmentTypeMap(null);
   const { doctors } = useDoctorContext();
@@ -205,11 +225,10 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
                       onClick={() =>
                         setFollowUp({
                           doctor,
-                          origin: {
-                            appointmentId: a.id,
-                            appointmentTypeId: a.appointmentTypeId,
+                          target: {
                             patientId: patient.id,
                             patientName: fullName(patient),
+                            followUpOf: { appointmentId: a.id, appointmentTypeId: a.appointmentTypeId },
                           },
                         })
                       }
@@ -225,7 +244,7 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
           <LoadMore hasMore={visits.hasNextPage} loading={visits.isFetchingNextPage} onLoad={() => void visits.fetchNextPage()} />
         </>
       )}
-      {followUp && <FollowUpDialog doctor={followUp.doctor} origin={followUp.origin} onClose={() => setFollowUp(null)} />}
+      {followUp && <ScheduleDialog doctor={followUp.doctor} target={followUp.target} onClose={() => setFollowUp(null)} />}
     </Card>
   );
 }
