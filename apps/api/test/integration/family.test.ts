@@ -222,3 +222,41 @@ describe('rattachement au guichet (personnel)', () => {
     expect((await linkTo(child!, papa.user.email, papa)).statusCode).toBe(403);
   });
 });
+
+describe('liens famille visibles au cabinet', () => {
+  const familyOf = (patientId: string, s: Session) =>
+    ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${patientId}/family`, headers: as(s) });
+
+  it('fiche de l’enfant : géré par le compte du papa ; fiche du papa : ses enfants', async () => {
+    const secretary = await staffSession(ctx, 'secretary');
+    const yasmine = (await addChild('Yasmine', '2016-05-10')).json().patient.id;
+    await addChild('Adam', '2019-02-01');
+
+    const child = await familyOf(yasmine, secretary);
+    expect(child.statusCode).toBe(200);
+    expect(child.json()).toEqual({
+      managedBy: [
+        {
+          userId: papa.user.id,
+          email: papa.user.email,
+          holder: { id: papa.user.patientId, firstName: 'Youssef', lastName: 'Amrani', birthDate: expect.any(String) },
+          relationship: 'child',
+          since: expect.any(String),
+        },
+      ],
+      manages: [],
+    });
+
+    const father = (await familyOf(papa.user.patientId!, secretary)).json();
+    expect(father.managedBy).toEqual([]);
+    expect(father.manages.map((m: { patient: { firstName: string }; relationship: string }) => [m.patient.firstName, m.relationship])).toEqual([
+      ['Yasmine', 'child'],
+      ['Adam', 'child'],
+    ]);
+  });
+
+  it('patient → 403 (lecture réservée au cabinet, stagiaire compris : voir team.test) ; dossier inconnu → 404', async () => {
+    expect((await familyOf(papa.user.patientId!, papa)).statusCode).toBe(403);
+    expect((await familyOf(randomUUID(), await staffSession(ctx, 'secretary'))).statusCode).toBe(404);
+  });
+});

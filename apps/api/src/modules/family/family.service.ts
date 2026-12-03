@@ -2,7 +2,7 @@
  * Comptes famille : un titulaire gère les dossiers de ses proches (enfants, parent âgé…).
  * Chaque proche garde SON dossier médical et son historique.
  */
-import { type AddDependentRequest, type FamilyMemberDto, LIMITS, type LinkGuardianRequest } from '@cura/shared';
+import { type AddDependentRequest, type FamilyMemberDto, LIMITS, type LinkGuardianRequest, type RecordFamilyDto } from '@cura/shared';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
@@ -81,6 +81,17 @@ export class FamilyService {
       await family.link({ userId: guardian.id, patientId, relationship: input.relationship, createdBy: actor.sub }, db);
       logger.info({ event: 'family.guardian_linked', patientId, guardianId: guardian.id, actorId: actor.sub }, 'guardian linked');
     });
+  }
+
+  /** Liens famille d'un dossier (cabinet) : qui le gère, et quels proches ce patient gère. */
+  async recordFamily(patientId: string): Promise<RecordFamilyDto> {
+    const { family, patients } = this.deps;
+    if (!(await patients.findById(patientId))) throw new NotFoundError('Patient');
+    const [guardians, managed] = await Promise.all([family.guardiansOf(patientId), family.managedBy(patientId)]);
+    return {
+      managedBy: guardians.map((g) => ({ ...g, since: g.since.toISOString() })),
+      manages: managed.map((m) => ({ ...m, since: m.since.toISOString() })),
+    };
   }
 
   async unlinkGuardian(patientId: string, userId: string, actor: AuthPrincipal): Promise<void> {

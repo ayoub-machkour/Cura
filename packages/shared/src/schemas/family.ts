@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { FAMILY_RELATIONSHIPS } from '../constraints';
-import { BirthDate, Email, PersonName, Uuid } from '../primitives';
+import { BirthDate, Email, IsoDate, IsoDateTime, PersonName, Uuid } from '../primitives';
 import { InvitationCode } from './invitations';
 import { PatientDto, Sex } from './patients';
 
@@ -43,6 +43,31 @@ export const FamilyMemberDto = z.object({
 export type FamilyMemberDto = z.infer<typeof FamilyMemberDto>;
 
 export const FamilyList = z.object({ data: z.array(FamilyMemberDto) });
+
+/** Identité minimale d'un proche affichée au cabinet. */
+export const FamilyPersonDto = z.object({ id: Uuid, firstName: z.string(), lastName: z.string(), birthDate: IsoDate });
+export type FamilyPersonDto = z.infer<typeof FamilyPersonDto>;
+
+/**
+ * Liens famille d'un dossier, vus par le cabinet.
+ * `relationship` se lit toujours « le proche géré est ___ du titulaire du compte ».
+ */
+export const RecordFamilyDto = z.object({
+  /** Comptes qui gèrent CE dossier (ex. le papa d'un enfant) : ce patient est leur `relationship`. */
+  managedBy: z.array(
+    z.object({
+      userId: Uuid,
+      email: z.string(),
+      /** Dossier du titulaire du compte, s'il en a un. */
+      holder: FamilyPersonDto.nullable(),
+      relationship: FamilyRelationship,
+      since: IsoDateTime,
+    }),
+  ),
+  /** Proches gérés par le compte de CE patient : chacun est son `relationship`. */
+  manages: z.array(z.object({ patient: FamilyPersonDto, relationship: FamilyRelationship, since: IsoDateTime })),
+});
+export type RecordFamilyDto = z.infer<typeof RecordFamilyDto>;
 
 export const DependentParams = z.object({ patientId: Uuid });
 export const GuardianParams = z.object({ id: Uuid, userId: Uuid });

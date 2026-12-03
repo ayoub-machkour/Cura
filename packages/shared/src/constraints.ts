@@ -37,6 +37,14 @@ export const LIMITS = {
 } as const;
 
 export const FAMILY_RELATIONSHIPS = ['child', 'parent', 'spouse', 'sibling', 'other'] as const;
+/** « X est ___ du titulaire » : libellés partagés par le cabinet et l'application. */
+export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
+  child: 'Enfant',
+  parent: 'Parent',
+  spouse: 'Conjoint(e)',
+  sibling: 'Frère ou sœur',
+  other: 'Autre proche',
+};
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 
 /**

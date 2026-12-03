@@ -10,6 +10,8 @@ import {
   IdParams,
   LinkDependentRequest,
   LinkGuardianRequest,
+  CABINET_ROLES,
+  RecordFamilyDto,
   STAFF_ROLES,
 } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
@@ -52,6 +54,16 @@ export const familyRoutes =
     });
 
     // --- Guichet ----------------------------------------------------------------------
+    app.get('/patients/:id/family', {
+      onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
+      schema: {
+        tags: ['family'],
+        summary: 'Liens famille du dossier : comptes qui le gèrent, proches gérés par ce patient',
+        params: IdParams,
+        response: { 200: RecordFamilyDto, ...errors },
+      },
+    }, async (req) => family.recordFamily(req.params.id));
+
     app.post('/patients/:id/guardians', {
       onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
       schema: {

@@ -167,6 +167,7 @@ describe('stagiaire', () => {
     expect((await get('/patients', stagiaire)).statusCode).toBe(200);
     expect((await get(`/patients/${patientId}`, stagiaire)).statusCode).toBe(200);
     expect((await get(`/patients/${patientId}/medical-profile`, stagiaire)).statusCode).toBe(200);
+    expect((await get(`/patients/${patientId}/family`, stagiaire)).statusCode).toBe(200);
     const from = new Date().toISOString();
     const to = new Date(Date.now() + 86_400_000).toISOString();
     expect((await get(`/appointments?doctorId=${titularDoctorId}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, stagiaire)).statusCode).toBe(200);
