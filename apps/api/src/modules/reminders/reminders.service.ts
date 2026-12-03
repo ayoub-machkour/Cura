@@ -77,7 +77,7 @@ export class RemindersService {
         // Auteur NULL : action faite via le lien de l'email (pas de session).
         await appointments.insertStatusChange({ appointmentId: appt.id, from: appt.status, to: 'confirmed', actorUserId: null }, db);
         await appointments.insertOutboxEvent(
-          { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.status_changed', payload: { ...toAppointmentDto(updated), previousStatus: appt.status } },
+          { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.status_changed', payload: { ...toAppointmentDto(updated), previousStatus: appt.status, actor: 'patient' } },
           db,
         );
         return { status: updated.status, alreadyDone: false };
@@ -86,7 +86,7 @@ export class RemindersService {
       const updated = await appointments.markCancelled(appt.id, CANCEL_REASON, db);
       await appointments.insertStatusChange({ appointmentId: appt.id, from: appt.status, to: 'cancelled', actorUserId: null }, db);
       await appointments.insertOutboxEvent(
-        { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.cancelled', payload: { ...toAppointmentDto(updated), previousStatus: appt.status, cancelledBy: 'patient' } },
+        { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.cancelled', payload: { ...toAppointmentDto(updated), previousStatus: appt.status, actor: 'patient' } },
         db,
       );
       await reminders.cancelPending(appt.id, db);

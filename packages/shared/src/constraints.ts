@@ -115,6 +115,16 @@ export const APPOINTMENT_STATUSES = [
 export type AppointmentStatusValue = (typeof APPOINTMENT_STATUSES)[number];
 
 export const BOOKING_SOURCES = ['mobile', 'desk', 'phone'] as const;
+export const EVENT_ACTORS = ['patient', 'cabinet'] as const;
+
+/**
+ * Notifications (miroir de ck_notifications_kind). Le cabinet est prévenu des actions des patients,
+ * le patient (et ses proches qui gèrent son dossier) des actions du cabinet.
+ */
+export const CABINET_NOTIFICATION_KINDS = ['booked_online', 'cancelled_by_patient', 'confirmed_by_patient'] as const;
+export const PATIENT_NOTIFICATION_KINDS = ['booked_by_cabinet', 'follow_up_scheduled', 'cancelled_by_cabinet', 'confirmed_by_cabinet'] as const;
+export const NOTIFICATION_KINDS = [...CABINET_NOTIFICATION_KINDS, ...PATIENT_NOTIFICATION_KINDS] as const;
+export type NotificationKindValue = (typeof NOTIFICATION_KINDS)[number];
 export const SEXES = ['F', 'M'] as const;
 export type SexValue = (typeof SEXES)[number];
 /** Libellés affichés partout (cabinet et application) : une seule source. */

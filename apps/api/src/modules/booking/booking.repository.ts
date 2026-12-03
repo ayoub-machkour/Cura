@@ -4,7 +4,9 @@
  * ne connaît pas les codes SQLSTATE ni les noms de contraintes.
  */
 import type { Pool } from 'pg';
-import type { AppointmentStatus } from '@cura/shared';
+import type { AppointmentEventData, AppointmentStatus } from '@cura/shared';
+import { deriveNotification } from '../notifications/derive';
+import type { NotificationsRepository } from '../notifications/notifications.repository';
 import { type Db, isPgError, PgErrorCode } from '../../infra/db/transaction';
 import { ConflictError, UnauthorizedError } from '../../common/errors';
 import { DuplicateIdempotencyKeyError, PatientTimeConflictError, SlotUnavailableError } from './booking.errors';
@@ -58,10 +60,11 @@ export interface AgendaRecord extends AppointmentRecord {
 }
 
 export interface OutboxEvent {
-  aggregateType: string;
+  aggregateType: 'appointment';
   aggregateId: string;
-  eventType: string;
-  payload: Record<string, unknown>;
+  eventType: 'appointment.booked' | 'appointment.cancelled' | 'appointment.status_changed';
+  /** `actor` obligatoire : il décide qui est prévenu. */
+  payload: AppointmentEventData & { actor: 'patient' | 'cabinet' };
 }
 
 const columns = (alias = '') => {
@@ -92,7 +95,10 @@ function translateQueueConflict(err: unknown): unknown {
 }
 
 export class BookingRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly notifications: NotificationsRepository,
+  ) {}
 
   async insert(input: NewAppointment, tx: Db): Promise<AppointmentRecord> {
     try {
@@ -330,10 +336,29 @@ export class BookingRepository {
     return rows;
   }
 
+  /**
+   * Événement (diffusion temps réel) ET notification qui en découle, dans la transaction de l'action :
+   * l'un n'existe jamais sans l'autre, et aucun appelant ne peut oublier de prévenir.
+   */
   async insertOutboxEvent(event: OutboxEvent, tx: Db): Promise<void> {
-    await tx.query(
-      `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload) VALUES ($1, $2, $3, $4)`,
+    const { rows } = await tx.query<{ id: string }>(
+      `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload) VALUES ($1, $2, $3, $4) RETURNING id::text AS id`,
       [event.aggregateType, event.aggregateId, event.eventType, JSON.stringify(event.payload)],
+    );
+    const derived = deriveNotification(event.eventType, event.payload);
+    if (!derived) return;
+    const a = event.payload;
+    await this.notifications.insert(
+      {
+        ...derived,
+        doctorId: a.doctorId,
+        patientId: a.patientId,
+        appointmentId: a.id,
+        appointmentTypeId: a.appointmentTypeId,
+        startsAt: a.startsAt,
+        sourceEventId: rows[0]!.id,
+      },
+      tx,
     );
   }
 }

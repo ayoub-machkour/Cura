@@ -1,0 +1,117 @@
+import type { Pool } from 'pg';
+import type { NotificationKindValue } from '@cura/shared';
+import type { Db } from '../../infra/db/transaction';
+
+export interface NewNotification {
+  audience: 'cabinet' | 'patient';
+  kind: NotificationKindValue;
+  doctorId: string;
+  patientId: string;
+  appointmentId: string | null;
+  appointmentTypeId: string | null;
+  startsAt: string | null;
+  sourceEventId: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  kind: NotificationKindValue;
+  createdAt: Date;
+  read: boolean;
+  patientId: string;
+  patientFirstName: string;
+  patientLastName: string;
+  doctorId: string;
+  appointmentId: string | null;
+  appointmentTypeId: string | null;
+  startsAt: Date | null;
+}
+
+/** Ce qu'un utilisateur voit : tout le cabinet, ou les dossiers qu'il gère (patient). */
+export type NotificationScope = { audience: 'cabinet' } | { audience: 'patient'; patientIds: readonly string[] };
+
+function where(scope: NotificationScope, values: unknown[]): string {
+  if (scope.audience === 'cabinet') return `n.audience = 'cabinet'`;
+  values.push(scope.patientIds);
+  return `n.audience = 'patient' AND n.patient_id = ANY($${values.length}::uuid[])`;
+}
+
+/** Lue : avant la borne « tout lu » de l'utilisateur, ou marquée une à une. */
+const READ = `(n.id <= u.notifications_read_through OR EXISTS (
+  SELECT 1 FROM notification_reads r WHERE r.user_id = u.id AND r.notification_id = n.id))`;
+
+export class NotificationsRepository {
+  constructor(private readonly pool: Pool) {}
+
+  /** Même transaction que l'action : idempotent si l'événement est rejoué. */
+  async insert(n: NewNotification, db: Db): Promise<void> {
+    await db.query(
+      `INSERT INTO notifications (audience, kind, doctor_id, patient_id, appointment_id, appointment_type_id, starts_at, source_event_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT ON CONSTRAINT uq_notifications_event DO NOTHING`,
+      [n.audience, n.kind, n.doctorId, n.patientId, n.appointmentId, n.appointmentTypeId, n.startsAt, n.sourceEventId],
+    );
+  }
+
+  /** Plus récentes d'abord (keyset sur id). */
+  async list(userId: string, scope: NotificationScope, params: { limit: number; before?: string; unreadOnly?: boolean }): Promise<NotificationRow[]> {
+    const values: unknown[] = [userId, params.limit + 1];
+    const conditions = [where(scope, values)];
+    if (params.before) {
+      values.push(params.before);
+      conditions.push(`n.id < $${values.length}::bigint`);
+    }
+    if (params.unreadOnly) conditions.push(`NOT ${READ}`);
+    const { rows } = await this.pool.query<NotificationRow>(
+      `SELECT n.id::text AS id, n.kind, n.created_at AS "createdAt", ${READ} AS read,
+              n.patient_id AS "patientId", p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
+              n.doctor_id AS "doctorId", n.appointment_id AS "appointmentId",
+              n.appointment_type_id AS "appointmentTypeId", n.starts_at AS "startsAt"
+         FROM notifications n
+         JOIN users u ON u.id = $1
+         JOIN patients p ON p.id = n.patient_id
+        WHERE ${conditions.join(' AND ')}
+        ORDER BY n.id DESC
+        LIMIT $2`,
+      values,
+    );
+    return rows;
+  }
+
+  /** Plafonné : au-delà, l'interface affiche « 99+ ». */
+  async unreadCount(userId: string, scope: NotificationScope, cap = 100): Promise<number> {
+    const values: unknown[] = [userId, cap];
+    const { rows } = await this.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM (
+         SELECT 1 FROM notifications n JOIN users u ON u.id = $1
+          WHERE ${where(scope, values)} AND NOT ${READ}
+          LIMIT $2) t`,
+      values,
+    );
+    return rows[0]!.n;
+  }
+
+  /** Marque lue si elle est dans le périmètre (idempotent) ; false si hors périmètre (→ 404). */
+  async markRead(userId: string, scope: NotificationScope, id: string): Promise<boolean> {
+    const values: unknown[] = [userId, id];
+    const { rows } = await this.pool.query<{ n: number }>(
+      `WITH target AS (SELECT n.id FROM notifications n WHERE n.id = $2::bigint AND ${where(scope, values)}),
+            marked AS (INSERT INTO notification_reads (user_id, notification_id) SELECT $1, id FROM target ON CONFLICT DO NOTHING)
+       SELECT count(*)::int AS n FROM target`,
+      values,
+    );
+    return rows[0]!.n > 0;
+  }
+
+  /** « Tout marquer comme lu » : avance la borne jusqu'à la dernière notification visible. */
+  async markAllRead(userId: string, scope: NotificationScope): Promise<void> {
+    const values: unknown[] = [userId];
+    await this.pool.query(
+      `UPDATE users u SET notifications_read_through = GREATEST(u.notifications_read_through, coalesce(
+         (SELECT max(n.id) FROM notifications n WHERE ${where(scope, values)}), 0))
+        WHERE u.id = $1`,
+      values,
+    );
+    await this.pool.query(`DELETE FROM notification_reads r USING users u WHERE r.user_id = $1 AND u.id = $1 AND r.notification_id <= u.notifications_read_through`, [userId]);
+  }
+}

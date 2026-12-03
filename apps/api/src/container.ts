@@ -54,6 +54,8 @@ import { SlotsService } from './modules/slots/slots.service';
 import { UsersRepository } from './modules/users/users.repository';
 import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
+import { NotificationsRepository } from './modules/notifications/notifications.repository';
+import { NotificationsService } from './modules/notifications/notifications.service';
 
 export interface ContainerOverrides {
   pool?: Pool;
@@ -78,7 +80,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const doctorsRepo = new DoctorsRepository(pool);
   const typesRepo = new AppointmentTypesRepository(pool);
   const slotsRepo = new SlotsRepository(pool);
-  const bookingRepo = new BookingRepository(pool);
+  const notificationsRepo = new NotificationsRepository(pool);
+  const bookingRepo = new BookingRepository(pool, notificationsRepo);
   const queueRepo = new QueueRepository(pool);
   const outboxRepo = new OutboxRepository(pool);
   const onboardingRepo = new OnboardingRepository(pool);
@@ -174,6 +177,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'family' }),
     }),
     push: new PushService({ tx, repo: pushRepo, logger: logger.child({ module: 'push' }) }),
+    notifications: new NotificationsService({ notifications: notificationsRepo, access }),
     reminders: new RemindersService({
       tx,
       tokens: actionTokens,

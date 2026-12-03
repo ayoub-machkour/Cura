@@ -15,6 +15,7 @@
  * recharger la file / l'agenda concernés.
  */
 import { z } from 'zod';
+import { EVENT_ACTORS } from '../constraints';
 import { IsoDateTime, Uuid } from '../primitives';
 import { AppointmentDto, AppointmentStatus } from './appointments';
 
@@ -28,12 +29,16 @@ export const REALTIME_EVENTS = ['appointment.booked', 'appointment.cancelled', '
 export const RealtimeEventType = z.enum(REALTIME_EVENTS);
 export type RealtimeEventType = z.infer<typeof RealtimeEventType>;
 
-/** Qui a annulé : le cabinet n'alerte que pour les annulations faites par les patients. */
-export const CancelledBy = z.enum(['patient', 'cabinet']);
+/**
+ * Qui a fait l'action : le patient (application, lien d'email) ou le cabinet. Chacun est prévenu
+ * des actions de l'autre, jamais des siennes.
+ */
+export const EventActor = z.enum(EVENT_ACTORS);
+export type EventActor = z.infer<typeof EventActor>;
 
 export const AppointmentEventData = AppointmentDto.extend({
   previousStatus: AppointmentStatus.nullable().optional(),
-  cancelledBy: CancelledBy.optional(),
+  actor: EventActor.optional(),
 });
 export type AppointmentEventData = z.infer<typeof AppointmentEventData>;
 

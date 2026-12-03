@@ -24,6 +24,7 @@ import { medicalRoutes } from './modules/medical/medical.routes';
 import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { publicRoutes } from './modules/public/public.routes';
 import { pushRoutes } from './modules/push/push.routes';
+import { notificationsRoutes } from './modules/notifications/notifications.routes';
 import { queueRoutes } from './modules/queue/queue.routes';
 import { recordsRoutes } from './modules/records/records.routes';
 import { remindersRoutes } from './modules/reminders/reminders.routes';
@@ -124,6 +125,7 @@ export async function buildApp(c: Container) {
       await v1.register(medicalRoutes(c.services.medical));
       await v1.register(usersRoutes(c.services.users));
       await v1.register(pushRoutes(c.services.push));
+      await v1.register(notificationsRoutes(c.services.notifications));
       await v1.register(publicRoutes(c.services.public, env.RATE_LIMIT_PUBLIC_MAX));
       await v1.register(recordsRoutes(c.services.records));
       await v1.register(teamRoutes(c.services.team));

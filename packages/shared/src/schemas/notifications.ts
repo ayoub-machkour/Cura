@@ -1,0 +1,37 @@
+/**
+ * Centre de notifications : historique paginé, lu / non lu par utilisateur.
+ * Une notification ne contient aucune donnée médicale : qui, quand, quel rendez-vous.
+ */
+import { z } from 'zod';
+import { NOTIFICATION_KINDS } from '../constraints';
+import { IsoDateTime, page, PaginationQuery, Uuid } from '../primitives';
+
+export const NotificationKind = z.enum(NOTIFICATION_KINDS);
+export type NotificationKind = z.infer<typeof NotificationKind>;
+
+export const NotificationDto = z.object({
+  /** Identifiant croissant (pagination et déduplication). */
+  id: z.string(),
+  kind: NotificationKind,
+  createdAt: IsoDateTime,
+  read: z.boolean(),
+  patient: z.object({ id: Uuid, firstName: z.string(), lastName: z.string() }),
+  doctorId: Uuid,
+  appointmentId: Uuid.nullable(),
+  appointmentTypeId: Uuid.nullable(),
+  /** Début du rendez-vous concerné. */
+  startsAt: IsoDateTime.nullable(),
+});
+export type NotificationDto = z.infer<typeof NotificationDto>;
+export const NotificationPage = page(NotificationDto);
+
+export const ListNotificationsQuery = PaginationQuery.extend({
+  /** Seulement les non lues. */
+  unread: z.stringbool().optional(),
+});
+export type ListNotificationsQuery = z.infer<typeof ListNotificationsQuery>;
+
+export const UnreadCountDto = z.object({ count: z.number().int().min(0) });
+export type UnreadCountDto = z.infer<typeof UnreadCountDto>;
+
+export const NotificationParams = z.object({ id: z.string().regex(/^[1-9][0-9]{0,18}$/, 'Identifiant invalide') });

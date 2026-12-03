@@ -359,6 +359,9 @@ describe('« Confirmer » et « Annuler » depuis l’email', () => {
     expect(history.rows.at(-1)).toEqual({ to_status: 'confirmed', actor_user_id: null });
     const events = await ctx.c.pool.query(`SELECT event_type FROM outbox_events ORDER BY id DESC LIMIT 1`);
     expect(events.rows[0].event_type).toBe('appointment.status_changed');
+    // Clic dans l'email = action du patient : le cabinet est prévenu.
+    const notif = await ctx.c.pool.query(`SELECT audience, kind FROM notifications ORDER BY id DESC LIMIT 1`);
+    expect(notif.rows[0]).toEqual({ audience: 'cabinet', kind: 'confirmed_by_patient' });
 
     // Le rappel H-2 suivant n'affiche plus de bouton « Confirmer ».
     at(TWO_HOURS_BEFORE);

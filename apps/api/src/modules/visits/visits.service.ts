@@ -54,7 +54,7 @@ export class VisitsService {
           aggregateType: 'appointment',
           aggregateId: appt.id,
           eventType: 'appointment.status_changed',
-          payload: { ...toAppointmentDto(updated), previousStatus: appt.status },
+          payload: { ...toAppointmentDto(updated), previousStatus: appt.status, actor: principal.role === 'patient' ? 'patient' : 'cabinet' },
         },
         db,
       );
@@ -101,7 +101,7 @@ export class VisitsService {
       );
       await appointments.insertStatusChange({ appointmentId: visit.id, from: null, to: 'checked_in', actorUserId: principal.sub }, db);
       await appointments.insertOutboxEvent(
-        { aggregateType: 'appointment', aggregateId: visit.id, eventType: 'appointment.booked', payload: { ...toAppointmentDto(visit) } },
+        { aggregateType: 'appointment', aggregateId: visit.id, eventType: 'appointment.booked', payload: { ...toAppointmentDto(visit), actor: 'cabinet' } },
         db,
       );
       return visit;

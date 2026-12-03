@@ -223,7 +223,7 @@ export class BookingService {
               aggregateType: 'appointment',
               aggregateId: appointment.id,
               eventType: 'appointment.booked',
-              payload: { ...toAppointmentDto(appointment) },
+              payload: { ...toAppointmentDto(appointment), actor: cmd.source === 'mobile' ? 'patient' : 'cabinet' },
             },
             db,
           );
@@ -283,7 +283,7 @@ export class BookingService {
           payload: {
             ...toAppointmentDto(updated),
             previousStatus: appt.status,
-            cancelledBy: principal.role === 'patient' ? 'patient' : 'cabinet',
+            actor: principal.role === 'patient' ? 'patient' : 'cabinet',
           } satisfies AppointmentEventData,
         },
         db,
