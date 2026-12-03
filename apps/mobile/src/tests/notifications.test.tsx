@@ -112,6 +112,29 @@ describe('notifications', () => {
     expect(await screen.findByRole('button', { name: 'Notifications, 2 non lues' })).toBeOnTheScreen();
   });
 
+  it('application ouverte : alerte en direct quand le cabinet agit ; rien pour ses propres actions ; toucher ouvre les notifications', async () => {
+    const state = { unread: 0, reads: [], readAll: 0 };
+    const user = userEvent.setup();
+    const { socket } = await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+    await screen.findByText('Bonjour Amina');
+    const event = (id: string, actor: 'patient' | 'cabinet') => ({
+      id,
+      type: 'appointment.cancelled',
+      occurredAt: '2030-06-19T10:00:00Z',
+      data: { ...notif(0), patientId: PATIENT_USER.patientId, slotId: 'a0000000-0000-4000-8000-000000000001', status: 'cancelled', actor },
+    });
+
+    await act(async () => socket.fire('appointment.cancelled', event('e-self', 'patient')));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await act(async () => socket.fire('appointment.cancelled', event('e-cab', 'cabinet')));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Rendez-vous annulé par le cabinet/);
+    expect(alert).toHaveTextContent(/Pour vous · .*20 juin 2030 à 09:00 · Dr Benali/);
+    await user.press(alert);
+    expect(await screen.findByText('Tout est lu.')).toBeOnTheScreen();
+  });
+
   it('aucune notification : message clair', async () => {
     const user = userEvent.setup();
     const api = fakeApi()

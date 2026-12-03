@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 import { useUnreadCount } from '@/features/notifications/api';
+import { LiveNotice } from '@/features/notifications/LiveNotice';
 import { RealtimeProvider } from '@/lib/realtime';
 import { colors } from '@/ui/theme';
 
@@ -20,6 +21,7 @@ export default function AppLayout() {
   return (
     <RealtimeProvider>
       <AppTabs />
+      <LiveNotice />
     </RealtimeProvider>
   );
 }
