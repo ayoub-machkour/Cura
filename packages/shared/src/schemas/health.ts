@@ -23,8 +23,16 @@ export type ConditionStatus = z.infer<typeof ConditionStatus>;
 export const FamilyRelative = z.enum(FAMILY_RELATIVES);
 export type FamilyRelative = z.infer<typeof FamilyRelative>;
 
-const HealthLabel = safeText(LIMITS.healthLabel.max).pipe(z.string().min(LIMITS.healthLabel.min, 'Obligatoire'));
-const Year = z.number().int().min(LIMITS.healthYear.min).max(LIMITS.healthYear.max);
+const HealthLabel = z
+  .string({ error: 'Obligatoire' })
+  .pipe(safeText(LIMITS.healthLabel.max))
+  .pipe(z.string().min(LIMITS.healthLabel.min, 'Obligatoire'));
+const NUMBER = { error: 'Saisissez un nombre' };
+const Year = z
+  .number(NUMBER)
+  .int('Année invalide')
+  .min(LIMITS.healthYear.min, 'Année invalide')
+  .max(LIMITS.healthYear.max, 'Année invalide');
 const Month = z.number().int().min(1).max(12);
 
 /** Année (et mois) d'un événement de santé, jamais dans le futur. */
@@ -87,18 +95,18 @@ export const LifestyleDto = Lifestyle.extend({ updatedAt: IsoDateTime.nullable()
 export type LifestyleDto = z.infer<typeof LifestyleDto>;
 
 /** Une décimale au plus (175,5 cm ; 72,3 kg), comme la colonne numeric(4,1). */
-const oneDecimal = (min: number, max: number) =>
+const oneDecimal = (min: number, max: number, unit: string) =>
   z
-    .number()
-    .min(min)
-    .max(max)
+    .number(NUMBER)
+    .min(min, `Entre ${String(min).replace('.', ',')} et ${max} ${unit}`)
+    .max(max, `Entre ${String(min).replace('.', ',')} et ${max} ${unit}`)
     .refine((v) => Math.abs(Math.round(v * 10) - v * 10) < 1e-9, 'Une décimale au plus');
 
 export const CreateMeasurementRequest = z
   .object({
     measuredOn: IsoDate,
-    heightCm: oneDecimal(LIMITS.heightCm.min, LIMITS.heightCm.max).nullable().default(null),
-    weightKg: oneDecimal(LIMITS.weightKg.min, LIMITS.weightKg.max).nullable().default(null),
+    heightCm: oneDecimal(LIMITS.heightCm.min, LIMITS.heightCm.max, 'cm').nullable().default(null),
+    weightKg: oneDecimal(LIMITS.weightKg.min, LIMITS.weightKg.max, 'kg').nullable().default(null),
   })
   .refine((v) => v.heightCm !== null || v.weightKg !== null, { path: ['weightKg'], message: 'Indiquez la taille, le poids ou les deux' })
   .refine((v) => v.measuredOn <= new Date().toISOString().slice(0, 10), { path: ['measuredOn'], message: 'La date ne peut pas être dans le futur' });
