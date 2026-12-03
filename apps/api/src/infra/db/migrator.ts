@@ -33,8 +33,28 @@ export interface MigrationLogger {
   info(msg: string): void;
 }
 
-/** Les fins de ligne sont normalisées : un checkout Windows (CRLF) ne change pas la somme. */
-export const checksumOf = (sql: string) => createHash('sha256').update(sql.replace(/\r\n/g, '\n')).digest('hex');
+/**
+ * SQL réellement exécuté : sans les lignes de commentaire (« -- … ») ni les espaces de fin de ligne,
+ * fins de ligne normalisées (un checkout Windows en CRLF ne change rien).
+ *
+ * Seules les lignes ENTIÈREMENT commentées sont retirées : un « -- » en fin de ligne pourrait
+ * appartenir à une chaîne, il est donc conservé.
+ */
+export function executableSql(sql: string): string {
+  return sql
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .filter((line) => !/^\s*--/.test(line))
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .trim();
+}
+
+/**
+ * Empreinte d'une migration appliquée. Elle porte sur le SQL exécuté, pas sur sa documentation :
+ * corriger un commentaire reste possible, modifier une instruction est refusé.
+ */
+export const checksumOf = (sql: string) => createHash('sha256').update(executableSql(sql)).digest('hex');
 
 export class Migrator {
   constructor(

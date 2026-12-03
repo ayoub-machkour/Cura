@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Pool } from 'pg';
@@ -32,6 +32,20 @@ describe('migrations', () => {
     expect(undone).toBeDefined();
     expect((await migrator.status()).find((m) => m.version === undone)?.applied).toBe(false);
     expect(await migrator.up()).toEqual([undone]);
+  });
+
+  it('corriger un COMMENTAIRE d’une migration appliquée est accepté (le SQL exécuté est identique)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cura-migrations-'));
+    try {
+      await cp(MIGRATIONS, dir, { recursive: true });
+      const first = (await readdir(dir)).find((f) => f.endsWith('.up.sql'))!;
+      const sql = await readFile(join(dir, first), 'utf8');
+      // Commentaires ajoutés, espaces de fin de ligne et CRLF : rien qui soit exécuté.
+      await writeFile(join(dir, first), `-- Commentaire réécrit.\n${sql.replace(/\n/g, '  \r\n')}\n   -- Autre note.\n`);
+      await expect(new Migrator(pool, dir).up()).resolves.toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('refuse d’exécuter si une migration appliquée a été modifiée', async () => {
