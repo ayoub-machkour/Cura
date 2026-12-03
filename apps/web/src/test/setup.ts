@@ -34,6 +34,18 @@ if (!globalThis.localStorage) {
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 }
 
+/* jsdom ne fournit pas Blob.arrayBuffer() (présent dans tous les navigateurs) : lu via FileReader. */
+if (typeof Blob.prototype.arrayBuffer !== 'function') {
+  Blob.prototype.arrayBuffer = function arrayBuffer(this: Blob) {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error ?? new Error('lecture impossible'));
+      reader.readAsArrayBuffer(this);
+    });
+  };
+}
+
 // Pages chargées à la demande : la première transformation par Vite peut prendre quelques secondes.
 configure({ asyncUtilTimeout: 8_000 });
 

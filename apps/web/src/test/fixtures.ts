@@ -80,6 +80,11 @@ export function sessionHandlers(user: UserDto | null) {
     http.get(api('/patients/:id/health'), ({ params }) =>
       HttpResponse.json({ patientId: params.id, entries: [], lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null }, measurements: [] }),
     ),
+    // Documents (médecin) : aucun sauf si le test en déclare.
+    http.get(api('/patients/:id/documents'), () => HttpResponse.json(page([]))),
+    http.get(api('/patients/:id/documents/usage'), () =>
+      HttpResponse.json({ usedBytes: 0, quotaBytes: 3 * 1024 ** 3, maxFileBytes: 30 * 1024 ** 2 }),
+    ),
     // Centre de notifications (cloche de l'en-tête) : vide sauf si le test en déclare.
     http.get(api('/notifications/unread-count'), () => HttpResponse.json({ count: 0 })),
     http.get(api('/notifications'), () => HttpResponse.json(page([]))),

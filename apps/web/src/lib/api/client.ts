@@ -45,6 +45,8 @@ export type Query = Record<string, string | number | boolean | null | undefined>
 export interface RequestOptions {
   query?: Query;
   body?: unknown;
+  /** Fichier envoyé brut (Content-Type = son format), à la place d'un corps JSON. */
+  file?: Blob;
   signal?: AbortSignal;
 }
 
@@ -91,14 +93,29 @@ export class ApiClient {
   delete<T>(path: string): Promise<T> {
     return this.request<T>('DELETE', path, {});
   }
+  /** Dépôt d'un fichier brut, ses informations dans la query string. */
+  upload<T>(path: string, query: Query, file: Blob): Promise<T> {
+    return this.request<T>('POST', path, { query, file });
+  }
+
+  /** Téléchargement d'un fichier (session et rafraîchissement comme les autres requêtes). */
+  async download(path: string, signal?: AbortSignal): Promise<Blob> {
+    const res = await this.authorized('GET', path, { signal });
+    if (!res.ok) return this.parse<never>(res);
+    return res.blob();
+  }
 
   async request<T>(method: string, path: string, opts: RequestOptions): Promise<T> {
+    return this.parse<T>(await this.authorized(method, path, opts));
+  }
+
+  private async authorized(method: string, path: string, opts: RequestOptions): Promise<Response> {
     const res = await this.send(method, path, opts);
     if (res.status === 401 && !NO_REFRESH.includes(path)) {
-      if (await this.refresh()) return this.parse<T>(await this.send(method, path, opts));
+      if (await this.refresh()) return this.send(method, path, opts);
       this.onSessionExpired();
     }
-    return this.parse<T>(res);
+    return res;
   }
 
   /** Rafraîchissement unique, partagé par les requêtes concurrentes. */
@@ -114,7 +131,8 @@ export class ApiClient {
 
   private async send(method: string, path: string, opts: RequestOptions): Promise<Response> {
     const headers: Record<string, string> = { accept: 'application/json' };
-    if (opts.body !== undefined) headers['content-type'] = 'application/json';
+    if (opts.file) headers['content-type'] = opts.file.type;
+    else if (opts.body !== undefined) headers['content-type'] = 'application/json';
     if (method !== 'GET') {
       const csrf = readCookie(CSRF_COOKIE);
       if (csrf) headers[CSRF_HEADER] = csrf;
@@ -124,7 +142,8 @@ export class ApiClient {
         method,
         headers,
         credentials: 'same-origin',
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        // Fichier : envoyé en octets (30 Mo au plus), identique dans tous les navigateurs.
+        body: opts.file ? await opts.file.arrayBuffer() : opts.body === undefined ? undefined : JSON.stringify(opts.body),
         signal: opts.signal,
       });
     } catch (err) {
