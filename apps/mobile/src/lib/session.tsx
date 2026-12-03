@@ -3,11 +3,21 @@
  * terminée automatiquement si l'API la refuse (jeton révoqué, compte désactivé).
  */
 import type { UserDto } from '@cura/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { ApiClient, ApiError } from './api';
 import { UserFacingError } from './errors';
 import { secureTokenStore } from './token-store';
+
+/**
+ * Retour au premier plan = « focus » pour React Query : les données périmées (rendez-vous,
+ * notifications) sont rechargées dès que le patient rouvre l'application, même si un événement
+ * temps réel a été manqué pendant qu'elle était en arrière-plan.
+ */
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+}
 
 /** Fabrique du client API : le coffre sécurisé en production, remplaçable en test. */
 let clientFactory = () => new ApiClient(secureTokenStore);

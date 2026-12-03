@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { describeNotification, formatTimeAgo, type NotificationDto, type NotificationKindValue, unreadBadge } from '@cura/shared';
-import { router } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { type ComponentProps, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDoctors } from '@/features/booking/api';
 import { useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from '@/features/notifications/api';
@@ -28,6 +28,13 @@ export default function Notifications() {
   const unread = useUnreadCount().data?.count ?? 0;
   const markAll = useMarkAllRead();
   const items = history.data?.pages.flatMap((p) => p.data) ?? [];
+  // Chaque ouverture de l'onglet montre l'état à jour (en plus du temps réel).
+  const { refetch } = history;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
 
   return (
     <Screen>
