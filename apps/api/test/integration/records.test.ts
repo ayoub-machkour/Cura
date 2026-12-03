@@ -106,6 +106,13 @@ describe('validation par le secrétariat : fusion complète', () => {
     await ctx.app.inject({ method: 'POST', url: `${own}/health/entries`, headers: as(patient), payload: { kind: 'allergy', label: 'Arachides' } });
     await ctx.app.inject({ method: 'PUT', url: `${own}/health/lifestyle`, headers: as(patient), payload: { tobacco: 'current', activity: 'weekly_1_2' } });
     await ctx.app.inject({ method: 'POST', url: `${own}/health/measurements`, headers: as(patient), payload: { measuredOn: '2024-05-01', weightKg: 64 } });
+    const uploaded = await ctx.app.inject({
+      method: 'POST',
+      url: `${own}/documents?category=lab_result&title=Bilan&fileName=bilan.pdf`,
+      headers: { ...as(patient), 'content-type': 'application/pdf' },
+      payload: Buffer.from('%PDF-1.7 %%EOF'),
+    });
+    expect(uploaded.statusCode).toBe(201);
 
     const requestId = (await pending()).json().data[0].id;
     const res = await approve(requestId);
@@ -131,6 +138,11 @@ describe('validation par le secrétariat : fusion complète', () => {
     expect(health.entries.map((e: { label: string }) => e.label).sort()).toEqual(['Arachides', 'Pénicilline']);
     expect(health.lifestyle).toMatchObject({ tobacco: 'never', activity: 'weekly_1_2', alcohol: null });
     expect(health.measurements).toMatchObject([{ measuredOn: '2024-05-01', weightKg: 64 }]);
+    // Documents : rattachés au dossier conservé, fichier toujours lisible.
+    const docs = (await ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${historical}/documents`, headers: as(session) })).json().data;
+    expect(docs).toMatchObject([{ id: uploaded.json().id, title: 'Bilan', patientId: historical }]);
+    const file = await ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${historical}/documents/${docs[0].id}/file`, headers: as(session) });
+    expect(file.body).toBe('%PDF-1.7 %%EOF');
 
     const archived = await ctx.c.pool.query(`SELECT deleted_at, merged_into FROM patients WHERE id = $1`, [patient.user.patientId]);
     expect(archived.rows[0].merged_into).toBe(historical);

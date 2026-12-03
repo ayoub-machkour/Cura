@@ -39,6 +39,11 @@ export const LIMITS = {
   /** Mesures : bornes physiologiques larges (nourrisson à adulte). Décimales : 1 chiffre. */
   heightCm: { min: 20, max: 260 },
   weightKg: { min: 0.5, max: 400 },
+  /** Documents : titre, nom du fichier d'origine, taille d'un fichier (30 Mo) et quota par patient (3 Go). */
+  documentTitle: { min: 1, max: 120 },
+  documentFileName: { min: 1, max: 255 },
+  documentMaxBytes: 30 * 1024 * 1024,
+  documentQuotaBytes: 3 * 1024 * 1024 * 1024,
 } as const;
 
 /**
@@ -190,3 +195,18 @@ export type SexValue = (typeof SEXES)[number];
 /** Libellés affichés partout (cabinet et application) : une seule source. */
 export const SEX_LABELS: Record<SexValue, string> = { F: 'Femme', M: 'Homme' };
 export const SEX_OPTIONS = SEXES.map((value) => ({ value, label: SEX_LABELS[value] }));
+
+/**
+ * Documents du dossier (ordonnances, analyses, imagerie…). Miroir de ck_patient_documents_* en SQL.
+ * Formats : PDF, JPEG, PNG uniquement, vérifiés sur le CONTENU du fichier (pas seulement l'extension).
+ */
+export const DOCUMENT_CATEGORIES = ['prescription', 'lab_result', 'imaging', 'report', 'certificate', 'other'] as const;
+export const DOCUMENT_CATEGORY_LABELS: Record<(typeof DOCUMENT_CATEGORIES)[number], string> = {
+  prescription: 'Ordonnance',
+  lab_result: 'Analyses',
+  imaging: 'Imagerie',
+  report: 'Compte rendu',
+  certificate: 'Certificat',
+  other: 'Autre',
+};
+export const DOCUMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;

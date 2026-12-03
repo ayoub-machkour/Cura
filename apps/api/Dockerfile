@@ -41,6 +41,8 @@ COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
 COPY --chown=node:node packages/db/migrations ./migrations
+# Dossier des documents (monté sur un volume) : appartient à l'utilisateur de l'API, illisible des autres.
+RUN mkdir -p /app/data/documents && chown -R node:node /app/data && chmod 700 /app/data/documents
 
 USER node
 EXPOSE 3000

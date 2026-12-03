@@ -9,6 +9,9 @@ import { loadEnv } from '../../src/config/env';
 import { type Container, type ContainerOverrides, createContainer } from '../../src/container';
 import type { EmailMessage, EmailSender } from '../../src/infra/email';
 import type { PushMessage, PushReceipt, PushSender, PushTicket } from '../../src/infra/push';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { assertTestEnvironment } from './guard';
 
 /** Paramètres scrypt allégés : les tests restent rapides, le format reste identique. */
@@ -67,6 +70,8 @@ export interface TestContext {
   c: Container;
   email: CapturingEmailSender;
   push: CapturingPushSender;
+  /** Dossier (temporaire) des fichiers déposés. */
+  documentsDir: string;
   close(): Promise<void>;
 }
 
@@ -74,7 +79,9 @@ export async function createTestContext(
   envOverrides: Record<string, string> = {},
   overrides: ContainerOverrides = {},
 ): Promise<TestContext> {
-  const raw = { ...process.env, ...envOverrides };
+  // Documents : un dossier temporaire par contexte de test, supprimé à la fermeture.
+  const documentsDir = mkdtempSync(join(tmpdir(), 'cura-documents-'));
+  const raw = { DOCUMENTS_DIR: documentsDir, ...process.env, ...envOverrides };
   assertTestEnvironment(raw);
   const env = loadEnv(raw);
   const email = new CapturingEmailSender();
@@ -87,9 +94,11 @@ export async function createTestContext(
     c,
     email,
     push,
+    documentsDir,
     async close() {
       await app.close();
       await c.close();
+      rmSync(documentsDir, { recursive: true, force: true });
     },
   };
 }
@@ -100,6 +109,9 @@ export async function resetState(ctx: TestContext): Promise<void> {
               appointments, slots, appointment_types, patients, doctors RESTART IDENTITY CASCADE`,
   );
   await ctx.c.redis.flushdb(); // conteneur redis-test dédié
+  // Fichiers déposés : le dossier temporaire repart vide, comme la base.
+  rmSync(ctx.documentsDir, { recursive: true, force: true });
+  mkdirSync(ctx.documentsDir, { recursive: true });
 }
 
 // --- Sessions -------------------------------------------------------------------

@@ -1,0 +1,133 @@
+/**
+ * Documents : SQL uniquement. Toutes les requêtes portent sur UN dossier (patient_id) :
+ * l'identifiant d'un document d'un autre dossier ne trouve rien.
+ */
+import type { Pool } from 'pg';
+import type { DocumentCategory, DocumentMimeType, Role, UpdateDocumentRequest } from '@cura/shared';
+import type { Db } from '../../infra/db/transaction';
+
+export interface DocumentRecord {
+  id: string;
+  patientId: string;
+  category: DocumentCategory;
+  title: string;
+  fileName: string;
+  mimeType: DocumentMimeType;
+  sizeBytes: number;
+  documentDate: string | null;
+  uploadedByRole: Role;
+  storageKey: string;
+  createdAt: Date;
+}
+
+export interface NewDocument {
+  id: string;
+  patientId: string;
+  category: DocumentCategory;
+  title: string;
+  fileName: string;
+  mimeType: DocumentMimeType;
+  sizeBytes: number;
+  sha256: string;
+  storageKey: string;
+  documentDate: string | null;
+  uploadedBy: string;
+  uploadedByRole: Role;
+}
+
+const COLUMNS = `id, patient_id AS "patientId", category, title, file_name AS "fileName", mime_type AS "mimeType",
+  size_bytes::int AS "sizeBytes", to_char(document_date, 'YYYY-MM-DD') AS "documentDate",
+  uploaded_by_role AS "uploadedByRole", storage_key AS "storageKey", created_at AS "createdAt"`;
+
+export class DocumentsRepository {
+  constructor(private readonly pool: Pool) {}
+
+  /** Sérialise les dépôts sur un même dossier : deux envois simultanés ne dépassent pas le quota. */
+  async lockPatient(patientId: string, db: Db): Promise<void> {
+    await db.query(`SELECT 1 FROM patients WHERE id = $1 FOR UPDATE`, [patientId]);
+  }
+
+  async usedBytes(patientId: string, db: Db = this.pool): Promise<number> {
+    const { rows } = await db.query<{ used: string }>(
+      `SELECT coalesce(sum(size_bytes), 0)::text AS used FROM patient_documents WHERE patient_id = $1`,
+      [patientId],
+    );
+    return Number(rows[0]!.used);
+  }
+
+  /** Plus récents d'abord ; keyset sur (created_at, id). */
+  async list(
+    patientId: string,
+    opts: { limit: number; category?: DocumentCategory; after?: { createdAt: string; id: string } },
+  ): Promise<DocumentRecord[]> {
+    const params: unknown[] = [patientId, opts.limit + 1];
+    let where = 'patient_id = $1';
+    if (opts.category) {
+      params.push(opts.category);
+      where += ` AND category = $${params.length}`;
+    }
+    if (opts.after) {
+      params.push(opts.after.createdAt, opts.after.id);
+      where += ` AND (created_at, id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`;
+    }
+    const { rows } = await this.pool.query<DocumentRecord>(
+      `SELECT ${COLUMNS} FROM patient_documents WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT $2`,
+      params,
+    );
+    return rows;
+  }
+
+  async find(patientId: string, documentId: string, db: Db = this.pool, forUpdate = false): Promise<DocumentRecord | null> {
+    const { rows } = await db.query<DocumentRecord>(
+      `SELECT ${COLUMNS} FROM patient_documents WHERE patient_id = $1 AND id = $2${forUpdate ? ' FOR UPDATE' : ''}`,
+      [patientId, documentId],
+    );
+    return rows[0] ?? null;
+  }
+
+  async insert(doc: NewDocument, db: Db): Promise<DocumentRecord> {
+    const { rows } = await db.query<DocumentRecord>(
+      `INSERT INTO patient_documents (id, patient_id, category, title, file_name, mime_type, size_bytes, sha256, storage_key,
+                                      document_date, uploaded_by, uploaded_by_role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING ${COLUMNS}`,
+      [
+        doc.id,
+        doc.patientId,
+        doc.category,
+        doc.title,
+        doc.fileName,
+        doc.mimeType,
+        doc.sizeBytes,
+        doc.sha256,
+        doc.storageKey,
+        doc.documentDate,
+        doc.uploadedBy,
+        doc.uploadedByRole,
+      ],
+    );
+    return rows[0]!;
+  }
+
+  async update(patientId: string, documentId: string, input: UpdateDocumentRequest, db: Db): Promise<DocumentRecord | null> {
+    const { rows } = await db.query<DocumentRecord>(
+      `UPDATE patient_documents SET category = $3, title = $4, document_date = $5, updated_at = now()
+       WHERE patient_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
+      [patientId, documentId, input.category, input.title, input.documentDate],
+    );
+    return rows[0] ?? null;
+  }
+
+  async delete(patientId: string, documentId: string, db: Db): Promise<void> {
+    await db.query(`DELETE FROM patient_documents WHERE patient_id = $1 AND id = $2`, [patientId, documentId]);
+  }
+
+  /**
+   * Fusion de dossiers : les documents suivent le dossier conservé. Le fichier ne bouge pas
+   * (sa clé de stockage reste valable) ; seul le rattachement change.
+   */
+  async mergeInto(source: string, target: string, db: Db): Promise<number> {
+    const { rowCount } = await db.query(`UPDATE patient_documents SET patient_id = $2 WHERE patient_id = $1`, [source, target]);
+    return rowCount ?? 0;
+  }
+}

@@ -20,6 +20,7 @@ import { doctorsRoutes } from './modules/doctors/doctors.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import { patientsRoutes } from './modules/patients/patients.routes';
 import { familyRoutes } from './modules/family/family.routes';
+import { documentsRoutes } from './modules/documents/documents.routes';
 import { healthProfileRoutes } from './modules/health-profile/health-profile.routes';
 import { medicalRoutes } from './modules/medical/medical.routes';
 import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
@@ -125,6 +126,7 @@ export async function buildApp(c: Container) {
       await v1.register(familyRoutes(c.services.family, c.services.onboarding));
       await v1.register(medicalRoutes(c.services.medical));
       await v1.register(healthProfileRoutes(c.services.healthProfile));
+      await v1.register(documentsRoutes(c.services.documents));
       await v1.register(usersRoutes(c.services.users));
       await v1.register(pushRoutes(c.services.push));
       await v1.register(notificationsRoutes(c.services.notifications));

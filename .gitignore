@@ -42,3 +42,6 @@ android/
 apps/web/e2e/.auth/
 apps/web/e2e/.results/
 apps/web/e2e/.report/
+
+# Documents des patients (développement local) : jamais versionnés
+apps/api/data/

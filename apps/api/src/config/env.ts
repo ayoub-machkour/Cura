@@ -3,6 +3,7 @@
  * Une variable manquante ou invalide arrête le processus avec un message clair,
  * plutôt qu'une erreur obscure au premier appel en production.
  */
+import { LIMITS } from '@cura/shared';
 import { z } from 'zod';
 
 const booleanString = z
@@ -76,6 +77,14 @@ export const EnvObject = z
     /** Optionnel : « Enhanced security » d'Expo (seul le serveur peut envoyer). */
     // Vide (« EXPO_ACCESS_TOKEN= » ou ${VAR:-} dans compose) = non configuré.
     EXPO_ACCESS_TOKEN: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(10).optional()),
+
+    /**
+     * Documents des patients : dossier sur le disque (volume Docker en production, à sauvegarder
+     * avec la base), taille maximale d'un fichier et quota par dossier patient.
+     */
+    DOCUMENTS_DIR: z.string().min(1).default('./data/documents'),
+    DOCUMENT_MAX_BYTES: z.coerce.number().int().min(1024).max(LIMITS.documentMaxBytes).default(LIMITS.documentMaxBytes),
+    DOCUMENT_QUOTA_BYTES: z.coerce.number().int().min(1024 * 1024).default(LIMITS.documentQuotaBytes),
 
     /** Relais outbox → temps réel. */
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(10_000).default(500),

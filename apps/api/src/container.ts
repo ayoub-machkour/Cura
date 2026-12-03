@@ -11,6 +11,7 @@ import { RedisSessionRevocationStore, type SessionRevocationStore } from './comm
 import { AccessTokenService } from './common/security/tokens';
 import type { Env } from './config/env';
 import { createPool } from './infra/db/pool';
+import { DiskDocumentStorage } from './infra/document-storage';
 import { TransactionManager } from './infra/db/transaction';
 import type { AppLogger } from './infra/logger';
 import { createRedis } from './infra/redis';
@@ -32,6 +33,8 @@ import { PatientsService } from './modules/patients/patients.service';
 import { FamilyRepository } from './modules/family/family.repository';
 import { FamilyService } from './modules/family/family.service';
 import { PatientAccess } from './modules/family/patient-access';
+import { DocumentsRepository } from './modules/documents/documents.repository';
+import { DocumentsService } from './modules/documents/documents.service';
 import { HealthProfileRepository } from './modules/health-profile/health-profile.repository';
 import { HealthProfileService } from './modules/health-profile/health-profile.service';
 import { MedicalRepository } from './modules/medical/medical.repository';
@@ -90,6 +93,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const familyRepo = new FamilyRepository(pool);
   const medicalRepo = new MedicalRepository(pool);
   const healthProfileRepo = new HealthProfileRepository(pool);
+  const documentsRepo = new DocumentsRepository(pool);
+  const documentStorage = new DiskDocumentStorage(env.DOCUMENTS_DIR);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
   const remindersRepo = new RemindersRepository(pool);
@@ -194,6 +199,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       records: recordsRepo,
       medical: medicalRepo,
       healthProfile: healthProfileRepo,
+      documents: documentsRepo,
       patients: patientsRepo,
       revocations,
       clock,
@@ -201,6 +207,15 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     }),
     medical: new MedicalService({ tx, repo: medicalRepo, access, logger: logger.child({ module: 'medical' }) }),
     healthProfile: new HealthProfileService({ tx, repo: healthProfileRepo, medical: medicalRepo, access, logger: logger.child({ module: 'health-profile' }) }),
+    documents: new DocumentsService({
+      tx,
+      repo: documentsRepo,
+      medical: medicalRepo,
+      access,
+      storage: documentStorage,
+      logger: logger.child({ module: 'documents' }),
+      limits: { maxFileBytes: env.DOCUMENT_MAX_BYTES, quotaBytes: env.DOCUMENT_QUOTA_BYTES },
+    }),
     users: new UsersService({ tx, users: usersRepo, revocations, clock, logger: logger.child({ module: 'users' }) }),
     team: new TeamService({
       tx,
