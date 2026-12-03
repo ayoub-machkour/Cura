@@ -177,17 +177,16 @@ describe('accueil', () => {
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
   });
 
-  it('à venir : les annulés sont repliés en bas ; le prochain rendez-vous est toujours un rendez-vous actif', async () => {
+  it('les rendez-vous annulés n’apparaissent plus dans l’application ; le prochain est le premier rendez-vous actif', async () => {
     const api = signedIn().on('GET /appointments/me', ({ query }) =>
       query.get('scope') === 'upcoming'
         ? {
             body: page([
               appt({ id: 'c0000000-0000-4000-8000-000000000021', startsAt: '2030-06-18T09:00:00.000Z', status: 'cancelled' }),
-              appt({ id: 'c0000000-0000-4000-8000-000000000022', startsAt: '2030-06-19T08:00:00.000Z', status: 'cancelled' }),
               appt({ id: 'c0000000-0000-4000-8000-000000000023', startsAt: '2030-06-25T14:00:00.000Z', status: 'confirmed' }),
             ]),
           }
-        : { body: page([]) },
+        : { body: page([appt({ id: 'c0000000-0000-4000-8000-000000000024', startsAt: '2029-01-10T10:00:00.000Z', status: 'cancelled' })]) },
     );
     const user = userEvent.setup();
     await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
@@ -195,10 +194,19 @@ describe('accueil', () => {
     expect(await screen.findByText('Prochain rendez-vous')).toBeOnTheScreen();
     expect(screen.getByText('14:00')).toBeOnTheScreen();
     expect(screen.queryByText('Annulé')).toBeNull();
-    await user.press(screen.getByRole('button', { name: 'Afficher les rendez-vous annulés (2)' }));
-    expect(await screen.findAllByText('Annulé')).toHaveLength(2);
-    await user.press(screen.getByRole('button', { name: 'Masquer les rendez-vous annulés' }));
-    expect(screen.queryByText('Annulé')).toBeNull();
+    expect(screen.getAllByLabelText(/^Rendez-vous Consultation/)).toHaveLength(1);
+    await user.press(screen.getByRole('tab', { name: 'Historique' }));
+    expect(await screen.findByText('Aucune visite pour le moment')).toBeOnTheScreen();
+  });
+
+  it('la cloche en haut de l’accueil indique les non lues et ouvre les notifications', async () => {
+    const user = userEvent.setup();
+    await renderApp({
+      api: signedIn().on('GET /notifications/unread-count', { body: { count: 3 } }),
+      refreshToken: 'saved-refresh-token-0001',
+    });
+    await user.press(await screen.findByRole('button', { name: 'Ouvrir les notifications (3 non lues)' }));
+    expect(await screen.findByText('Aucune notification')).toBeOnTheScreen();
   });
 
   it('le jour J, en salle d’attente : nombre de patients avant soi, mis à jour en direct', async () => {
