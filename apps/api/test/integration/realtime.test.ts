@@ -133,6 +133,14 @@ describe('authentification de la connexion', () => {
     await expect(connect({ session: patient, origin: 'https://evil.example' })).rejects.toThrow();
   });
 
+  it('application mobile sous Android : Origin = le serveur lui-même (quelle que soit son adresse) → acceptée', async () => {
+    const patient = await registerPatient(ctx.app);
+    // Le client WebSocket natif d'Android envoie l'adresse du serveur comme Origin (ici, IP:port du test).
+    await expect(connect({ token: patient.cookies[COOKIE.access], origin: baseUrl })).resolves.toBeTruthy();
+    // Même hôte mais autre port : un autre site, refusé.
+    await expect(connect({ token: patient.cookies[COOKIE.access], origin: 'http://127.0.0.1:1' })).rejects.toThrow();
+  });
+
   it('déconnecte à l’expiration du jeton en prévenant le client', async () => {
     const patient = await registerPatient(ctx.app);
     const shortLived = new AccessTokenService({

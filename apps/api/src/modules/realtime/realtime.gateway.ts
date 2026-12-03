@@ -81,6 +81,28 @@ export interface RealtimeOptions {
   revocations: SessionRevocationStore;
 }
 
+const firstHeader = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v?.split(',')[0]?.trim());
+
+/**
+ * Origine acceptée pour ouvrir le temps réel (protection contre le détournement de WebSocket par
+ * un site tiers, qui viendrait forcément d'une AUTRE origine que le serveur) :
+ *  - pas d'Origin : client natif ;
+ *  - Origin = le serveur lui-même (même hôte ET même port) : c'est ce qu'envoie l'application
+ *    mobile sous Android, quelle que soit l'adresse du serveur (IP du PC qui change, domaine) ;
+ *  - sinon : liste blanche stricte (site du cabinet).
+ * Un navigateur ne peut pas falsifier Origin ni X-Forwarded-Host sur une connexion WebSocket.
+ */
+export function originAllowed(origin: string | undefined, requestHost: string | undefined, allowed: ReadonlySet<string>): boolean {
+  if (!origin) return true;
+  if (allowed.has(origin)) return true;
+  if (!requestHost) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === requestHost.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export const realtimeGateway = fp<RealtimeOptions>(
   async (app, { tokens, allowedOrigins, redis, keyPrefix, managedPatientIds, revocations }) => {
     const allowed = new Set(allowedOrigins);
@@ -90,10 +112,9 @@ export const realtimeGateway = fp<RealtimeOptions>(
       path: REALTIME_PATH,
       serveClient: false,
       cors: { origin: [...allowed], credentials: true },
-      // Clients natifs (app mobile) : pas d'Origin. Navigateurs : liste blanche stricte.
       allowRequest: (req, cb) => {
         const origin = req.headers.origin;
-        const ok = !origin || allowed.has(origin);
+        const ok = originAllowed(origin, firstHeader(req.headers['x-forwarded-host']) ?? req.headers.host, allowed);
         if (!ok) log.warn({ event: 'realtime.origin_rejected', origin }, 'websocket origin rejected');
         cb(null, ok);
       },
