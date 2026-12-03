@@ -109,7 +109,11 @@ test.describe('secrétariat', () => {
     await page.goto('/patients');
     await page.getByRole('textbox', { name: 'Rechercher un patient' }).fill('06 12 00 01 01');
     await expect(page.getByRole('link', { name: 'Amina El Amrani' })).toBeVisible();
-    await page.getByRole('link', { name: 'Amina El Amrani' }).click();
+    // Toute la ligne ouvre le dossier, pas seulement le nom : clic au milieu de la cellule du téléphone.
+    const phoneCell = page.getByRole('row', { name: /Amina El Amrani/ }).getByRole('cell', { name: '+212 6 12 00 01 01' });
+    const box = (await phoneCell.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
     await expect(page.getByText('+212 6 12 00 01 01')).toBeVisible();
     // Données de santé : jamais affichées au secrétariat.
     await expect(page.getByText('Profil médical')).toHaveCount(0);

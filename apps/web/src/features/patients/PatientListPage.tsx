@@ -80,9 +80,10 @@ export function PatientListPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {patients.map((p) => (
-                  <tr key={p.id} className="hover:bg-surface-muted">
+                  <tr key={p.id} className="relative cursor-pointer hover:bg-surface-muted focus-within:bg-surface-muted">
                     <td className="px-5 py-3">
-                      <Link to={p.id} className="font-medium text-primary hover:underline">
+                      {/* Lien « étiré » : toute la ligne ouvre le dossier, le nom reste un vrai lien (clavier, nouvel onglet). */}
+                      <Link to={p.id} className="font-medium text-primary after:absolute after:inset-0 hover:underline">
                         {fullName(p)}
                       </Link>
                     </td>
