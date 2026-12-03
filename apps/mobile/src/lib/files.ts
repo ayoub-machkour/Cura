@@ -72,7 +72,11 @@ function knownMime(type: string | undefined | null): DocumentMimeType | null {
 }
 
 /** Envoi brut du fichier (Content-Type = son format). Renvoie le statut et le corps de la réponse. */
-export async function uploadFile(url: string, file: PickedFile, headers: Record<string, string>): Promise<{ status: number; body: string }> {
+export async function uploadFile(
+  url: string,
+  file: PickedFile,
+  headers: Record<string, string>,
+): Promise<{ status: number; body: string }> {
   const res = await uploadAsync(url, file.uri, {
     httpMethod: 'POST',
     uploadType: FileSystemUploadType.BINARY_CONTENT,
@@ -82,7 +86,12 @@ export async function uploadFile(url: string, file: PickedFile, headers: Record<
 }
 
 /** Télécharge dans le cache puis ouvre avec la visionneuse du téléphone. Le fichier est retiré du cache ensuite. */
-export async function downloadAndOpen(url: string, fileName: string, mimeType: string, headers: Record<string, string>): Promise<{ status: number }> {
+export async function downloadAndOpen(
+  url: string,
+  fileName: string,
+  mimeType: string,
+  headers: Record<string, string>,
+): Promise<{ status: number }> {
   // Nom local : seulement des caractères sûrs (le nom d'origine reste celui proposé au partage).
   const local = `${cacheDirectory}${Date.now()}-${fileName.replace(/[^\w.\-]+/g, '_')}`;
   const res = await downloadAsync(url, local, { headers });
@@ -91,7 +100,11 @@ export async function downloadAndOpen(url: string, fileName: string, mimeType: s
     return { status: res.status };
   }
   try {
-    await Sharing.shareAsync(local, { mimeType, dialogTitle: fileName, UTI: mimeType === 'application/pdf' ? 'com.adobe.pdf' : 'public.image' });
+    await Sharing.shareAsync(local, {
+      mimeType,
+      dialogTitle: fileName,
+      UTI: mimeType === 'application/pdf' ? 'com.adobe.pdf' : 'public.image',
+    });
   } finally {
     // Données de santé : pas de copie qui traîne dans le cache.
     await deleteAsync(local, { idempotent: true });

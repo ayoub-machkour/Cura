@@ -97,13 +97,16 @@ describe('profil médical', () => {
     const removed = vi.fn(() => new HttpResponse(null, { status: 204 }));
     const { user } = renderApp(`/patients/${AMINA.id}`, {
       user: USERS.doctor,
-      handlers: handlers(vi.fn(() => HttpResponse.json(PROFILE)), [
-        http.post(api(`/patients/${AMINA.id}/health/entries`), async ({ request }) => {
-          added = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json(entry({ ...added, id: 'cccccccc-0000-4000-8000-000000000009' }), { status: 201 });
-        }),
-        http.delete(api(`/patients/${AMINA.id}/health/entries/:entryId`), removed),
-      ]),
+      handlers: handlers(
+        vi.fn(() => HttpResponse.json(PROFILE)),
+        [
+          http.post(api(`/patients/${AMINA.id}/health/entries`), async ({ request }) => {
+            added = (await request.json()) as Record<string, unknown>;
+            return HttpResponse.json(entry({ ...added, id: 'cccccccc-0000-4000-8000-000000000009' }), { status: 201 });
+          }),
+          http.delete(api(`/patients/${AMINA.id}/health/entries/:entryId`), removed),
+        ],
+      ),
     });
     await user.click(await screen.findByRole('button', { name: 'Ajouter un antécédent' }));
     const dialog = await screen.findByRole('dialog');
@@ -118,7 +121,15 @@ describe('profil médical', () => {
     await user.type(within(dialog).getByLabelText('Année'), '2020');
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(added).toEqual({ kind: 'condition', label: 'Hypertension', year: 2020, month: null, status: 'remission', relative: null, detail: null });
+    expect(added).toEqual({
+      kind: 'condition',
+      label: 'Hypertension',
+      year: 2020,
+      month: null,
+      status: 'remission',
+      relative: null,
+      detail: null,
+    });
 
     await user.click(screen.getByRole('button', { name: 'Retirer Pénicilline' }));
     expect(removed).not.toHaveBeenCalled();

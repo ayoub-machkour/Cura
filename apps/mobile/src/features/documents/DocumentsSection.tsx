@@ -140,7 +140,9 @@ function DocumentRow({
   onRemove?: () => void;
 }) {
   const date = formatBirthDate(doc.documentDate ?? doc.createdAt.slice(0, 10));
-  const meta = [date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? null : 'Ajouté par votre médecin'].filter(Boolean).join(' · ');
+  const meta = [date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? null : 'Ajouté par votre médecin']
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View style={[s.row, !first && s.rowBorder]}>
       <Pressable
@@ -151,7 +153,11 @@ function DocumentRow({
         style={({ pressed }) => [s.open, pressed && { opacity: 0.7 }]}
       >
         <View style={s.icon}>
-          <Ionicons name={doc.mimeType === 'application/pdf' ? 'document-text-outline' : 'image-outline'} size={22} color={colors.primary} />
+          <Ionicons
+            name={doc.mimeType === 'application/pdf' ? 'document-text-outline' : 'image-outline'}
+            size={22}
+            color={colors.primary}
+          />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={text.label} numberOfLines={2}>
@@ -175,6 +181,13 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH_MIN },
-  icon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   trash: { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
 });

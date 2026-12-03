@@ -13,7 +13,9 @@ export default function MeasurementScreen() {
   });
   return (
     <Screen>
-      <AppText variant="muted">{who === 'Moi' ? 'Renseignez la taille, le poids ou les deux.' : `La taille et le poids de ${who}.`}</AppText>
+      <AppText variant="muted">
+        {who === 'Moi' ? 'Renseignez la taille, le poids ou les deux.' : `La taille et le poids de ${who}.`}
+      </AppText>
       <Card>
         <Form form={form}>
           <NumberField name="heightCm" label="Taille (cm)" placeholder="ex. 172" decimal maxLength={5} />

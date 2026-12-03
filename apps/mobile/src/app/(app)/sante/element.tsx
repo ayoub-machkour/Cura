@@ -19,9 +19,17 @@ type Params = { patientId: string; who: string; kind: string; entryId?: string }
 /** Aide à la saisie propre à chaque rubrique (exemples, sens de l'année, précisions utiles). */
 const COPY: Record<HealthEntryKind, { placeholder: string; year: string; detail: string }> = {
   condition: { placeholder: 'ex. Diabète de type 2', year: 'Depuis quelle année ?', detail: 'Suivi, traitement, médecin qui vous suit…' },
-  medication: { placeholder: 'ex. Metformine 850 mg', year: 'Depuis quelle année ?', detail: 'Dose et fréquence (ex. 1 comprimé matin et soir)' },
+  medication: {
+    placeholder: 'ex. Metformine 850 mg',
+    year: 'Depuis quelle année ?',
+    detail: 'Dose et fréquence (ex. 1 comprimé matin et soir)',
+  },
   allergy: { placeholder: 'ex. Pénicilline, arachide', year: 'Année de découverte', detail: 'Réaction observée (ex. urticaire, œdème)' },
-  family_history: { placeholder: 'ex. Diabète, cancer du sein', year: 'Année du diagnostic', detail: 'Âge au diagnostic, autres précisions' },
+  family_history: {
+    placeholder: 'ex. Diabète, cancer du sein',
+    year: 'Année du diagnostic',
+    detail: 'Âge au diagnostic, autres précisions',
+  },
   surgery: { placeholder: 'ex. Appendicectomie', year: 'Année de l’opération', detail: 'Hôpital, complications…' },
   vaccine: { placeholder: 'ex. Tétanos, hépatite B', year: 'Année de la dose', detail: 'Rappel, lot…' },
 };
@@ -36,7 +44,8 @@ export default function HealthEntryScreen() {
   if (!kind.success) return <Banner tone="danger" message="Rubrique inconnue." />;
   if (params.entryId && profile.isPending) return <Loading />;
   const entry = params.entryId ? profile.data?.entries.find((e) => e.id === params.entryId) : undefined;
-  if (params.entryId && !entry) return <Banner tone="danger" message={profile.isError ? errorText(profile.error) : 'Élément introuvable.'} />;
+  if (params.entryId && !entry)
+    return <Banner tone="danger" message={profile.isError ? errorText(profile.error) : 'Élément introuvable.'} />;
   return <EntryForm patientId={params.patientId} who={params.who} kind={kind.data} entry={entry} />;
 }
 
@@ -49,7 +58,15 @@ function EntryForm({
   patientId: string;
   who: string;
   kind: HealthEntryKind;
-  entry?: { id: string; label: string; year: number | null; month: number | null; status: HealthEntryRequest['status']; relative: HealthEntryRequest['relative']; detail: string | null };
+  entry?: {
+    id: string;
+    label: string;
+    year: number | null;
+    month: number | null;
+    status: HealthEntryRequest['status'];
+    relative: HealthEntryRequest['relative'];
+    detail: string | null;
+  };
 }) {
   const save = useSaveEntry(patientId, entry?.id);
   const remove = useRemoveEntry(patientId);

@@ -91,7 +91,11 @@ export function HealthProfileCard({ patientId, timezone, readOnly = false }: { p
           <Summary profile={health.data} timezone={timezone} />
         </CardBody>
       )}
-      <Dialog open={adding !== null} onOpenChange={(open) => !open && setAdding(null)} title={adding ? HEALTH_ENTRY_LABELS[adding].add : ''}>
+      <Dialog
+        open={adding !== null}
+        onOpenChange={(open) => !open && setAdding(null)}
+        title={adding ? HEALTH_ENTRY_LABELS[adding].add : ''}
+      >
         {adding && <EntryForm patientId={patientId} kind={adding} onDone={() => setAdding(null)} />}
       </Dialog>
     </Card>

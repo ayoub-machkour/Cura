@@ -29,13 +29,29 @@ const doc = (over: Partial<DocumentDto>): DocumentDto => ({
   createdAt: '2030-01-06T09:00:00Z',
   ...over,
 });
-const DOCS = [doc({}), doc({ id: 'dddddddd-0000-4000-8000-000000000002', category: 'prescription', title: 'Ordonnance', uploadedByRole: 'doctor', documentDate: null })];
+const DOCS = [
+  doc({}),
+  doc({
+    id: 'dddddddd-0000-4000-8000-000000000002',
+    category: 'prescription',
+    title: 'Ordonnance',
+    uploadedByRole: 'doctor',
+    documentDate: null,
+  }),
+];
 
 const base = [
   http.get(api(`/patients/${AMINA.id}`), () => HttpResponse.json(AMINA)),
   http.get(api(`/patients/${AMINA.id}/appointments`), () => HttpResponse.json(page([]))),
   http.get(api(`/patients/${AMINA.id}/medical-profile`), () =>
-    HttpResponse.json({ patientId: AMINA.id, bloodType: null, emergencyContactName: null, emergencyContactPhone: null, notes: null, updatedAt: null }),
+    HttpResponse.json({
+      patientId: AMINA.id,
+      bloodType: null,
+      emergencyContactName: null,
+      emergencyContactPhone: null,
+      notes: null,
+      updatedAt: null,
+    }),
   ),
 ];
 const list = vi.fn(({ request }: { request: Request }) => {
@@ -107,7 +123,10 @@ describe('documents du dossier', () => {
     const { user } = renderApp(`/patients/${AMINA.id}`, {
       user: USERS.doctor,
       handlers: withDocs(
-        http.get(api(`/patients/${AMINA.id}/documents/:docId/file`), () => new HttpResponse(new Blob(['%PDF-1.7']), { headers: { 'content-type': 'application/pdf' } })),
+        http.get(
+          api(`/patients/${AMINA.id}/documents/:docId/file`),
+          () => new HttpResponse(new Blob(['%PDF-1.7']), { headers: { 'content-type': 'application/pdf' } }),
+        ),
         http.delete(api(`/patients/${AMINA.id}/documents/:docId`), removed),
       ),
     });

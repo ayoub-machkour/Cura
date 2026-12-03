@@ -34,8 +34,12 @@ function api(documents: DocumentDto[]) {
   return fakeApi()
     .on('POST /auth/native/refresh', { body: nativeSession(2) })
     .on('GET /auth/me', { body: PATIENT_USER })
-    .on('GET /patients/:id/health', { body: { patientId: ME, entries: [], lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null }, measurements: [] } })
-    .on('GET /patients/:id/documents/usage', { body: { usedBytes: 2 * 1024 * 1024, quotaBytes: 3 * 1024 ** 3, maxFileBytes: 30 * 1024 ** 2 } })
+    .on('GET /patients/:id/health', {
+      body: { patientId: ME, entries: [], lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null }, measurements: [] },
+    })
+    .on('GET /patients/:id/documents/usage', {
+      body: { usedBytes: 2 * 1024 * 1024, quotaBytes: 3 * 1024 ** 3, maxFileBytes: 30 * 1024 ** 2 },
+    })
     .on('GET /patients/:id/documents', ({ query }) => ({
       body: page(query.get('category') ? documents.filter((d) => d.category === query.get('category')) : documents),
     }))
@@ -57,7 +61,16 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('documents', () => {
   it('liste : titre, catégorie, date, taille ; « ajouté par votre médecin » ; espace utilisé ; filtre', async () => {
-    const { user } = await openDocuments([doc({}), doc({ id: 'd0000000-0000-4000-8000-000000000002', category: 'prescription', title: 'Ordonnance', uploadedByRole: 'doctor', documentDate: null })]);
+    const { user } = await openDocuments([
+      doc({}),
+      doc({
+        id: 'd0000000-0000-4000-8000-000000000002',
+        category: 'prescription',
+        title: 'Ordonnance',
+        uploadedByRole: 'doctor',
+        documentDate: null,
+      }),
+    ]);
     expect(await screen.findByText('Bilan sanguin')).toBeOnTheScreen();
     expect(screen.getByText('05/01/2030 · 2 Mo')).toBeOnTheScreen();
     expect(screen.getByText('06/01/2030 · 2 Mo · Ajouté par votre médecin')).toBeOnTheScreen();
@@ -72,7 +85,10 @@ describe('documents', () => {
 
   it('photographier une ordonnance → titre et catégorie → envoyée au dossier (fichier brut, jeton de session)', async () => {
     mocked.pickPhoto.mockResolvedValue({ uri: 'file:///cache/photo.jpg', name: 'photo.jpg', mimeType: 'image/jpeg', size: 800_000 });
-    mocked.uploadFile.mockResolvedValue({ status: 201, body: JSON.stringify(doc({ title: 'Ordonnance Dr Benali', category: 'prescription' })) });
+    mocked.uploadFile.mockResolvedValue({
+      status: 201,
+      body: JSON.stringify(doc({ title: 'Ordonnance Dr Benali', category: 'prescription' })),
+    });
     const documents: DocumentDto[] = [];
     const { user } = await openDocuments(documents);
     await user.press(await screen.findByRole('button', { name: 'Photographier un document' }));
@@ -86,20 +102,35 @@ describe('documents', () => {
 
     expect(await screen.findByText('Ordonnance Dr Benali')).toBeOnTheScreen();
     const [url, file, headers] = mocked.uploadFile.mock.calls[0]!;
-    expect(url).toMatch(new RegExp(`/api/v1/patients/${ME}/documents\\?category=prescription&title=Ordonnance%20Dr%20Benali&fileName=photo.jpg$`));
+    expect(url).toMatch(
+      new RegExp(`/api/v1/patients/${ME}/documents\\?category=prescription&title=Ordonnance%20Dr%20Benali&fileName=photo.jpg$`),
+    );
     expect(file).toMatchObject({ uri: 'file:///cache/photo.jpg', mimeType: 'image/jpeg' });
     expect(headers).toEqual({ authorization: 'Bearer access-2' });
   });
 
   it('PDF : titre proposé d’après le nom ; trop gros → refusé avant l’envoi ; erreur de l’API affichée', async () => {
-    mocked.pickDocument.mockResolvedValueOnce({ uri: 'file:///big.pdf', name: 'scanner.pdf', mimeType: 'application/pdf', size: 40 * 1024 * 1024 });
+    mocked.pickDocument.mockResolvedValueOnce({
+      uri: 'file:///big.pdf',
+      name: 'scanner.pdf',
+      mimeType: 'application/pdf',
+      size: 40 * 1024 * 1024,
+    });
     const { user } = await openDocuments([]);
     await user.press(await screen.findByRole('button', { name: 'Fichier (PDF…)' }));
     expect(await screen.findByText('Fichier trop volumineux : 30 Mo au plus.')).toBeOnTheScreen();
     expect(mocked.uploadFile).not.toHaveBeenCalled();
 
-    mocked.pickDocument.mockResolvedValueOnce({ uri: 'file:///bilan.pdf', name: 'bilan_sanguin_mars.pdf', mimeType: 'application/pdf', size: 1000 });
-    mocked.uploadFile.mockResolvedValue({ status: 422, body: JSON.stringify({ code: 'DOCUMENT_QUOTA', message: 'Espace plein : 3 Go au plus par dossier.' }) });
+    mocked.pickDocument.mockResolvedValueOnce({
+      uri: 'file:///bilan.pdf',
+      name: 'bilan_sanguin_mars.pdf',
+      mimeType: 'application/pdf',
+      size: 1000,
+    });
+    mocked.uploadFile.mockResolvedValue({
+      status: 422,
+      body: JSON.stringify({ code: 'DOCUMENT_QUOTA', message: 'Espace plein : 3 Go au plus par dossier.' }),
+    });
     await user.press(screen.getByRole('button', { name: 'Fichier (PDF…)' }));
     expect(await screen.findByDisplayValue('bilan sanguin mars')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Envoyer' }));

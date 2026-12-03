@@ -41,7 +41,17 @@ function healthApi(profiles: Record<string, HealthProfileDto>): FakeApi {
         data: [
           {
             relationship: 'child',
-            patient: { id: CHILD, firstName: 'Adam', lastName: 'El Amrani', birthDate: '2019-09-02', sex: 'M', phone: null, email: null, nationalId: null, createdAt: '2030-01-01T00:00:00Z' },
+            patient: {
+              id: CHILD,
+              firstName: 'Adam',
+              lastName: 'El Amrani',
+              birthDate: '2019-09-02',
+              sex: 'M',
+              phone: null,
+              email: null,
+              nationalId: null,
+              createdAt: '2030-01-01T00:00:00Z',
+            },
           },
         ],
       },

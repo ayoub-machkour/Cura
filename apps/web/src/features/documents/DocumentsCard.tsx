@@ -73,7 +73,9 @@ export function DocumentsCard({ patientId, timezone, readOnly = false }: { patie
               onClick={() => setCategory(o.value)}
               className={cn(
                 'rounded-full border px-3 py-1 text-xs font-medium',
-                category === o.value ? 'border-primary bg-primary-soft text-primary' : 'border-border text-ink-muted hover:bg-surface-muted',
+                category === o.value
+                  ? 'border-primary bg-primary-soft text-primary'
+                  : 'border-border text-ink-muted hover:bg-surface-muted',
               )}
             >
               {o.label}
@@ -125,7 +127,9 @@ function DocumentRow({ doc, timezone, readOnly }: { doc: DocumentDto; timezone: 
           <Badge tone="info">{DOCUMENT_CATEGORY_LABELS[doc.category]}</Badge>
         </p>
         <p className="text-xs text-ink-muted">
-          {[date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? 'Ajouté par le patient' : 'Ajouté par le cabinet'].join(' · ')}
+          {[date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? 'Ajouté par le patient' : 'Ajouté par le cabinet'].join(
+            ' · ',
+          )}
         </p>
         {error && (
           <p role="alert" className="text-xs text-danger">
@@ -144,7 +148,12 @@ function DocumentRow({ doc, timezone, readOnly }: { doc: DocumentDto; timezone: 
         {!readOnly &&
           (confirming ? (
             <>
-              <Button variant="danger" size="sm" loading={remove.isPending} onClick={() => remove.mutate(doc.id, { onError: (e) => setError(errorMessage(e)) })}>
+              <Button
+                variant="danger"
+                size="sm"
+                loading={remove.isPending}
+                onClick={() => remove.mutate(doc.id, { onError: (e) => setError(errorMessage(e)) })}
+              >
                 Supprimer
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
@@ -194,7 +203,10 @@ function UploadForm({ patientId, maxFileBytes, onDone }: { patientId: string; ma
     >
       <div className="space-y-1.5">
         <label htmlFor="document-file" className="block font-medium">
-          Fichier <span className="text-danger" aria-hidden>*</span>
+          Fichier{' '}
+          <span className="text-danger" aria-hidden>
+            *
+          </span>
         </label>
         <input
           id="document-file"
@@ -206,7 +218,8 @@ function UploadForm({ patientId, maxFileBytes, onDone }: { patientId: string; ma
           className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5"
         />
         <p id="document-file-hint" className={cn('text-xs', fileError ? 'text-danger' : 'text-ink-muted')}>
-          {fileError ?? `PDF, JPG ou PNG${maxFileBytes ? `, ${formatFileSize(maxFileBytes)} au plus` : ''}${file ? ` · ${formatFileSize(file.size)}` : ''}`}
+          {fileError ??
+            `PDF, JPG ou PNG${maxFileBytes ? `, ${formatFileSize(maxFileBytes)} au plus` : ''}${file ? ` · ${formatFileSize(file.size)}` : ''}`}
         </p>
       </div>
       <TextField name="title" label="Titre" required autoComplete="off" />

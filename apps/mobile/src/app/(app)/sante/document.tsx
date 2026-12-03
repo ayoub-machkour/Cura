@@ -21,7 +21,9 @@ export default function NewDocumentScreen() {
 
   return (
     <Screen>
-      <AppText variant="muted">{p.who === 'Moi' ? 'Ajouté à votre dossier, visible par votre médecin.' : `Ajouté au dossier de ${p.who}, visible par son médecin.`}</AppText>
+      <AppText variant="muted">
+        {p.who === 'Moi' ? 'Ajouté à votre dossier, visible par votre médecin.' : `Ajouté au dossier de ${p.who}, visible par son médecin.`}
+      </AppText>
       <View style={s.preview}>
         {isImage ? (
           <Image source={{ uri: p.uri }} style={s.image} resizeMode="contain" accessibilityLabel="Aperçu du document" />

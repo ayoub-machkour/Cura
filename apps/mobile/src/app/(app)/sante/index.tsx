@@ -107,7 +107,15 @@ function HealthSections({ profile, person }: { profile: HealthProfileDto; person
   );
 }
 
-function SectionCard({ title, children, action }: { title: string; children: React.ReactNode; action: { label: string; onPress: () => void } }) {
+function SectionCard({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: React.ReactNode;
+  action: { label: string; onPress: () => void };
+}) {
   return (
     <Card accessibilityLabel={title} style={{ gap: space.md }}>
       <AppText variant="heading">{title}</AppText>
@@ -187,7 +195,10 @@ function LifestyleSection({ profile: { lifestyle: l }, onEdit }: { profile: Heal
     { label: 'Activité physique', value: l.activity && ACTIVITY_LABELS[l.activity] },
   ];
   return (
-    <SectionCard title="Habitudes de vie" action={{ label: l.updatedAt ? 'Modifier mes habitudes' : 'Renseigner mes habitudes', onPress: onEdit }}>
+    <SectionCard
+      title="Habitudes de vie"
+      action={{ label: l.updatedAt ? 'Modifier mes habitudes' : 'Renseigner mes habitudes', onPress: onEdit }}
+    >
       {rows.map((r) => (
         <View key={r.label} style={s.pair}>
           <AppText variant="muted">{r.label}</AppText>
@@ -198,7 +209,15 @@ function LifestyleSection({ profile: { lifestyle: l }, onEdit }: { profile: Heal
   );
 }
 
-function MeasurementsSection({ profile: { measurements }, patientId, onAdd }: { profile: HealthProfileDto; patientId: string; onAdd: () => void }) {
+function MeasurementsSection({
+  profile: { measurements },
+  patientId,
+  onAdd,
+}: {
+  profile: HealthProfileDto;
+  patientId: string;
+  onAdd: () => void;
+}) {
   const remove = useRemoveMeasurement(patientId);
   const height = measurements.find((m) => m.heightCm !== null)?.heightCm ?? null;
   const weight = measurements.find((m) => m.weightKg !== null)?.weightKg ?? null;
@@ -217,7 +236,9 @@ function MeasurementsSection({ profile: { measurements }, patientId, onAdd }: { 
       </View>
       {measurements.slice(0, 5).map((m) => {
         const date = formatBirthDate(m.measuredOn);
-        const values = [m.heightCm !== null && `${number(m.heightCm)} cm`, m.weightKg !== null && `${number(m.weightKg)} kg`].filter(Boolean).join(' · ');
+        const values = [m.heightCm !== null && `${number(m.heightCm)} cm`, m.weightKg !== null && `${number(m.weightKg)} kg`]
+          .filter(Boolean)
+          .join(' · ');
         return (
           <View key={m.id} style={[s.row, s.rowBorder]}>
             <View style={{ flex: 1 }}>
@@ -255,7 +276,14 @@ const s = StyleSheet.create({
   privacy: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH_MIN, paddingVertical: space.sm },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  add: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: TOUCH_MIN, paddingHorizontal: space.sm, borderRadius: radius.md },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: TOUCH_MIN,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+  },
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: space.md, gap: 2 },

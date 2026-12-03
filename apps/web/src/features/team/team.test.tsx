@@ -155,7 +155,17 @@ describe('stagiaire sur un dossier patient', () => {
           HttpResponse.json({
             patientId: patient.id,
             entries: [
-              { id: 'cccccccc-0000-4000-8000-000000000001', kind: 'allergy', label: 'Pénicilline', year: null, month: null, status: null, relative: null, detail: null, updatedAt: '2030-01-10T09:00:00Z' },
+              {
+                id: 'cccccccc-0000-4000-8000-000000000001',
+                kind: 'allergy',
+                label: 'Pénicilline',
+                year: null,
+                month: null,
+                status: null,
+                relative: null,
+                detail: null,
+                updatedAt: '2030-01-10T09:00:00Z',
+              },
             ],
             lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null },
             measurements: [],
