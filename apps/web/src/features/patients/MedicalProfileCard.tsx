@@ -23,7 +23,7 @@ const LISTS = [
 ] as const;
 
 /**
- * Profil médical — réservé au médecin (et au patient dans son application).
+ * Profil médical, réservé au médecin (et au patient dans son application).
  * Données de santé : jamais chargées pour un autre rôle, chaque modification est tracée côté API.
  */
 /** `readOnly` : stagiaire (lecture pour sa formation, jamais de modification). */
@@ -84,7 +84,7 @@ function ProfileView({ profile: p, timezone }: { profile: MedicalProfileDto; tim
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
       <Entry label="Groupe sanguin">{p.bloodType}</Entry>
       <Entry label="Contact d’urgence">
-        {p.emergencyContactName && `${p.emergencyContactName} — ${formatPhone(p.emergencyContactPhone ?? '')}`}
+        {p.emergencyContactName && `${p.emergencyContactName} · ${formatPhone(p.emergencyContactPhone ?? '')}`}
       </Entry>
       {LISTS.map((l) => (
         <Entry key={l.name} label={l.label}>

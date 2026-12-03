@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0004 — Patients sans rendez-vous (walk-in) et activation de compte par invitation
+-- 0004, Patients sans rendez-vous (walk-in) et activation de compte par invitation
 -- =============================================================================
 
 -- --- Walk-in -------------------------------------------------------------------

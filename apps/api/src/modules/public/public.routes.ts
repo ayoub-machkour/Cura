@@ -40,7 +40,7 @@ export const publicRoutes =
       config,
       schema: {
         tags: ['public'],
-        summary: 'Créneaux libres (sans compte) — un compte est demandé seulement pour réserver',
+        summary: 'Créneaux libres (sans compte) · un compte est demandé seulement pour réserver',
         security: [],
         params: DoctorParams,
         querystring: ListAvailableSlotsQuery,

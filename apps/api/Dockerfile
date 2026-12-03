@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # =============================================================================
-# Image de l'API Cura — build multi-étapes (contexte : racine du monorepo)
+# Image de l'API Cura, build multi-étapes (contexte : racine du monorepo)
 #   docker build -f apps/api/Dockerfile -t cura-api .
 # Image finale : Node + dépendances de production + JS compilé, utilisateur non-root.
 # =============================================================================

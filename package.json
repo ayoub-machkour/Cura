@@ -2,7 +2,9 @@
   "name": "cura",
   "private": true,
   "packageManager": "pnpm@9.12.0",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
@@ -10,7 +12,8 @@
     "test": "turbo run test",
     "db:up": "docker compose up -d postgres postgres-test redis redis-test",
     "db:migrate": "pnpm --filter @cura/api migrate up",
-    "db:migrate:test": "pnpm --filter @cura/api migrate:test up"
+    "db:migrate:test": "pnpm --filter @cura/api migrate:test up",
+    "lint:typography": "node scripts/check-typography.mjs"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

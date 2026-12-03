@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # =============================================================================
-# Image Nginx + application cabinet — build multi-étapes (contexte : racine du monorepo)
+# Image Nginx + application cabinet, build multi-étapes (contexte : racine du monorepo)
 #   docker build -f apps/web/Dockerfile -t cura-web .
 # Nginx sert l'application (fichiers statiques) et relaie /api et /socket.io vers l'API :
 # une seule origine, donc cookies SameSite=Strict et aucune règle CORS à ouvrir.

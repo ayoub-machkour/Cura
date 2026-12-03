@@ -1,5 +1,5 @@
 /**
- * Calendrier de réservation — fonctions PURES (testées sans écran).
+ * Calendrier de réservation, fonctions PURES (testées sans écran).
  * Tout est calculé dans le FUSEAU DU CABINET : un patient en voyage voit les heures du cabinet.
  */
 import { addDays, localDate, type SlotDto } from '@cura/shared';

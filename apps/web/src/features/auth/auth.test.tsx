@@ -24,7 +24,7 @@ describe('connexion du personnel', () => {
         }),
       ],
     });
-    expect(await screen.findByRole('heading', { name: 'Cura — Cabinet' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Cura Cabinet' })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Email/), '  Accueil@Cabinet.ma ');
     await user.type(screen.getByLabelText(/^Mot de passe/), 'mot-de-passe-solide');
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));

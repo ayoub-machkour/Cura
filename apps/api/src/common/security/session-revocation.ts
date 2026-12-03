@@ -7,7 +7,7 @@
  * si le compte est encore autorisé) est émis après T et reste valide.
  *
  * Les instances de l'API sont prévenues par pub/sub Redis pour couper aussi les WebSockets.
- * Redis indisponible : vérification ignorée (journalisée) — la fenêtre d'exposition est alors
+ * Redis indisponible : vérification ignorée (journalisée), la fenêtre d'exposition est alors
  * bornée par la durée de vie du jeton, et les refresh tokens sont révoqués en base.
  */
 import type { Redis } from 'ioredis';

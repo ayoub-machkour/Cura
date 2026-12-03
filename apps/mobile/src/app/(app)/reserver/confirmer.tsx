@@ -127,7 +127,7 @@ export default function Confirm() {
         <AppText variant="small">Votre rendez-vous</AppText>
         <AppText variant="heading">{when}</AppText>
         <AppText>{`${service.label} · ${service.durationMinutes} min`}</AppText>
-        <AppText variant="muted">{`Dr ${doctor.firstName} ${doctor.lastName} — ${doctor.specialty}`}</AppText>
+        <AppText variant="muted">{`Dr ${doctor.firstName} ${doctor.lastName} · ${doctor.specialty}`}</AppText>
         {service.priceCents > 0 && <AppText variant="muted">{`Tarif indicatif : ${formatPrice(service.priceCents)}`}</AppText>}
       </Card>
 

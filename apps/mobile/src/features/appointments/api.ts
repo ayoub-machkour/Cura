@@ -13,7 +13,7 @@ export const appointmentKeys = {
   me: ['me', 'patient'] as const,
 };
 
-/** Mes rendez-vous et ceux de mes proches — mis à jour en direct quand le cabinet agit. */
+/** Mes rendez-vous et ceux de mes proches, mis à jour en direct quand le cabinet agit. */
 export function useMyAppointments(scope: Scope) {
   const api = useApi();
   const qc = useQueryClient();

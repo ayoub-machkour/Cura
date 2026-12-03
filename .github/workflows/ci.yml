@@ -39,30 +39,33 @@ jobs:
       - name: Démarrage de PostgreSQL et Redis de test
         run: docker compose --env-file .env.example up -d --wait postgres-test redis-test
 
+      - name: Rédaction (aucun tiret cadratin)
+        run: pnpm lint:typography
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Tests unitaires et d'intégration (API)
         run: pnpm --filter @cura/api test
 
-      - name: Règles et utilitaires partagés — tests
+      - name: Règles et utilitaires partagés · tests
         run: pnpm --filter @cura/shared test
 
-      - name: Application mobile — lint, format et tests
+      - name: Application mobile · lint, format et tests
         run: |
           pnpm --filter @cura/mobile lint
           pnpm --filter @cura/mobile format:check
           pnpm --filter @cura/mobile test
 
-      - name: Application cabinet — lint et format
+      - name: Application cabinet · lint et format
         run: |
           pnpm --filter @cura/web lint
           pnpm --filter @cura/web format:check
 
-      - name: Application cabinet — tests
+      - name: Application cabinet · tests
         run: pnpm --filter @cura/web test
 
-      - name: Application cabinet — build de production
+      - name: Application cabinet · build de production
         run: pnpm --filter @cura/web build
 
       - name: Journaux des conteneurs (en cas d'échec)

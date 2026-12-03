@@ -132,7 +132,7 @@ export class TeamService {
     await this.assertManager(actor);
   }
 
-  /** L'équipe est gérée par le titulaire ou l'administrateur — jamais par un remplaçant. */
+  /** L'équipe est gérée par le titulaire ou l'administrateur, jamais par un remplaçant. */
   private async assertManager(actor: AuthPrincipal) {
     const titular = await this.deps.doctors.findTitular();
     if (!titular) throw new BusinessRuleError('NO_TITULAR', 'Ajoutez d’abord le médecin titulaire du cabinet.');

@@ -70,9 +70,9 @@ export class OutboxRelay {
         try {
           delivered = publisher.publish(event);
         } catch (err) {
-          logger.error({ err, eventId: event.id, eventType: event.eventType }, 'outbox event publish threw — dropped');
+          logger.error({ err, eventId: event.id, eventType: event.eventType }, 'outbox event publish threw · dropped');
         }
-        if (!delivered) logger.error({ eventId: event.id, eventType: event.eventType }, 'outbox event not delivered — dropped');
+        if (!delivered) logger.error({ eventId: event.id, eventType: event.eventType }, 'outbox event not delivered · dropped');
       }
       await outbox.markPublished(events.map((e) => e.id), db);
       logger.debug({ count: events.length, lastId: events.at(-1)!.id }, 'outbox batch relayed');
@@ -95,7 +95,7 @@ export class OutboxRelay {
       // Lot plein : il reste probablement des événements → on enchaîne sans attendre.
       this.schedule(processed === config.batchSize ? 0 : config.intervalMs);
     } catch (err) {
-      logger.error({ err }, 'outbox relay tick failed — retrying');
+      logger.error({ err }, 'outbox relay tick failed · retrying');
       this.schedule(ERROR_BACKOFF_MS);
     }
   }

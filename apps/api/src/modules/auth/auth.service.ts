@@ -154,7 +154,7 @@ export class AuthService {
     });
 
     if (outcome.kind === 'reused') {
-      logger.warn({ event: 'auth.refresh_reuse_detected', userId: outcome.userId, ip: ctx.ip }, 'refresh token reuse detected — family revoked');
+      logger.warn({ event: 'auth.refresh_reuse_detected', userId: outcome.userId, ip: ctx.ip }, 'refresh token reuse detected · family revoked');
       throw invalidRefresh();
     }
     if (outcome.kind === 'invalid') throw invalidRefresh();

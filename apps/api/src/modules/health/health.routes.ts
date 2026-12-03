@@ -1,7 +1,7 @@
 /**
  * Sondes de santé (hors versioning, hors authentification, hors rate limit).
- * - /health/live  : le processus répond (liveness — redémarrer si KO).
- * - /health/ready : les dépendances répondent (readiness — retirer du load balancer si KO).
+ * - /health/live  : le processus répond (liveness, redémarrer si KO).
+ * - /health/ready : les dépendances répondent (readiness, retirer du load balancer si KO).
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Redis } from 'ioredis';

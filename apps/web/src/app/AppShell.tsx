@@ -31,7 +31,7 @@ function DoctorPicker() {
       <Select value={doctor.id} onChange={(e) => select(e.target.value)} className="w-56">
         {doctors.map((d) => (
           <option key={d.id} value={d.id}>
-            {doctorName(d)} — {d.specialty}
+            {doctorName(d)} · {d.specialty}
           </option>
         ))}
       </Select>

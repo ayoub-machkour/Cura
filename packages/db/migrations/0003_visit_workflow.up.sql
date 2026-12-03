@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0003 — Parcours de visite (file d'attente) et historique des statuts
+-- 0003, Parcours de visite (file d'attente) et historique des statuts
 --
 -- scheduled → confirmed → checked_in → in_consultation → completed
 --         ↘ cancelled          ↘ no_show

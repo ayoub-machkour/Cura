@@ -23,7 +23,7 @@ export function CancelDialog({
       size="sm"
       description={
         appointment
-          ? `${appointment.patientFirstName} ${appointment.patientLastName} — ${formatDayLong(appointment.startsAt, doctor.timezone)} à ${formatTime(appointment.startsAt, doctor.timezone)}`
+          ? `${appointment.patientFirstName} ${appointment.patientLastName} · ${formatDayLong(appointment.startsAt, doctor.timezone)} à ${formatTime(appointment.startsAt, doctor.timezone)}`
           : undefined
       }
     >

@@ -9,7 +9,7 @@ import { errorText } from '@/ui/errors';
 
 /**
  * Étape 3 : la date et l'heure. Bande de jours (places libres par jour), filtre matin / après-midi,
- * grille d'heures — mise à jour EN DIRECT quand un créneau est pris ou libéré.
+ * grille d'heures, mise à jour EN DIRECT quand un créneau est pris ou libéré.
  */
 export default function ChooseSlot() {
   const { doctorId, serviceId } = useLocalSearchParams<{ doctorId: string; serviceId: string }>();
@@ -34,7 +34,7 @@ export default function ChooseSlot() {
       footer={
         stillFree && (
           <Button
-            title={`Continuer — ${formatDayLong(stillFree.startsAt, tz).replace(/ \d{4}$/, '')} à ${formatTime(stillFree.startsAt, tz)}`}
+            title={`Continuer · ${formatDayLong(stillFree.startsAt, tz).replace(/ \d{4}$/, '')} à ${formatTime(stillFree.startsAt, tz)}`}
             onPress={() =>
               router.push({
                 pathname: '/reserver/confirmer',

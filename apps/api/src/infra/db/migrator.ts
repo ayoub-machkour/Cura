@@ -136,7 +136,7 @@ export class Migrator {
     const next = String(Number(files.at(-1)?.version ?? '0') + 1).padStart(4, '0');
     const up = join(this.dir, `${next}_${name}.up.sql`);
     const down = join(this.dir, `${next}_${name}.down.sql`);
-    await writeFile(up, `-- ${next} — ${name}\n-- Pensez à refléter toute nouvelle règle dans packages/shared/src/constraints.ts\n\n`, { flag: 'wx' });
+    await writeFile(up, `-- ${next} · ${name}\n-- Pensez à refléter toute nouvelle règle dans packages/shared/src/constraints.ts\n\n`, { flag: 'wx' });
     await writeFile(down, `-- Annule ${next}_${name}\n\n`, { flag: 'wx' });
     return [up, down];
   }

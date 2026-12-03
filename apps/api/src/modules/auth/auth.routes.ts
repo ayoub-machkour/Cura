@@ -31,7 +31,7 @@ export const authRoutes =
 
     app.post('/auth/login', {
       config: strict,
-      schema: { tags: ['auth'], summary: 'Connexion — pose les cookies de session', security: [], body: LoginRequest, response: { 200: AuthSessionResponse, ...errors } },
+      schema: { tags: ['auth'], summary: 'Connexion · pose les cookies de session', security: [], body: LoginRequest, response: { 200: AuthSessionResponse, ...errors } },
     }, async (req, reply) => {
       const session = await service.login(req.body.email, req.body.password, clientContext(req));
       setSessionCookies(reply, session, cookies);

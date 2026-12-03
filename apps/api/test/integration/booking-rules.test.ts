@@ -60,7 +60,7 @@ async function slotAt(minutesFromNow: number, online = true): Promise<string> {
   return rows[0].id;
 }
 
-describe('POST /appointments — règles métier', () => {
+describe('POST /appointments · règles métier', () => {
   it('404 : créneau inconnu, motif inconnu, motif désactivé', async () => {
     expect((await book(patient, { slotId: UNKNOWN })).statusCode).toBe(404);
     expect((await book(patient, { slotId: slots[0], appointmentTypeId: UNKNOWN })).statusCode).toBe(404);

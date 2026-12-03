@@ -102,7 +102,7 @@ export class RecordsService {
     this.deps.logger.info({ event: 'records.link_rejected', requestId, actorId: actor.sub }, 'link request rejected');
   }
 
-  /** Fusionne le dossier créé par l'app dans le dossier historique — tout ou rien. */
+  /** Fusionne le dossier créé par l'app dans le dossier historique, tout ou rien. */
   async approve(requestId: string, actor: AuthPrincipal): Promise<MergeResultDto> {
     const { tx, records, patients, revocations, clock, logger } = this.deps;
 
@@ -136,7 +136,7 @@ export class RecordsService {
     // Le jeton du patient désigne encore l'ancien dossier : on force un renouvellement (transparent via refresh).
     for (const userId of result.movedAccounts) {
       await revocations.revokeIssuedBefore(userId, clock.now()).catch((err: unknown) =>
-        logger.error({ err, userId }, 'session refresh after merge not forced (redis) — effective at token expiry'),
+        logger.error({ err, userId }, 'session refresh after merge not forced (redis) · effective at token expiry'),
       );
     }
     logger.info(

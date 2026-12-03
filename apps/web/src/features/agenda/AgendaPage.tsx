@@ -166,7 +166,7 @@ function AppointmentRow({
       aria-label={`${a.patientFirstName} ${a.patientLastName}`}
       className={cn('flex items-center gap-4 px-5 py-3', inactive && 'opacity-60')}
     >
-      <span className="w-14 font-semibold tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : '—'}</span>
+      <span className="w-14 font-semibold tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : ''}</span>
       <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: color ?? 'var(--color-border-strong)' }} aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

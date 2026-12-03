@@ -6,7 +6,7 @@ import { type RealtimeServer, rooms } from './realtime.gateway';
 
 /**
  * Diffuse un événement de l'outbox vers les salles concernées :
- * l'agenda du médecin et le patient lui-même — personne d'autre.
+ * l'agenda du médecin et le patient lui-même, personne d'autre.
  * Le contenu est revalidé par le contrat partagé avant émission.
  */
 export class SocketIoPublisher implements EventPublisher {

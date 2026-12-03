@@ -246,7 +246,7 @@ function LiveIndicator({ status }: { status: ReturnType<typeof useLiveStatus> })
   const { label, dot } = {
     live: { label: 'En direct', dot: 'bg-success' },
     connecting: { label: 'Reconnexion…', dot: 'bg-warning' },
-    offline: { label: 'Hors ligne — actualisation périodique', dot: 'bg-danger' },
+    offline: { label: 'Hors ligne : actualisation périodique', dot: 'bg-danger' },
   }[status];
   return (
     <span className="flex items-center gap-2 text-xs text-ink-muted" role="status">

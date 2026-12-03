@@ -1,5 +1,5 @@
 /**
- * Jetons de design de l'application patient — même palette que l'application cabinet.
+ * Jetons de design de l'application patient, même palette que l'application cabinet.
  * Les composants utilisent ces noms sémantiques, jamais des couleurs brutes.
  */
 export const colors = {

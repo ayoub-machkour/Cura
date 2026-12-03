@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0005 — Comptes famille, RDV de contrôle, soins par médecin, profil médical
+-- 0005, Comptes famille, RDV de contrôle, soins par médecin, profil médical
 -- =============================================================================
 
 -- --- Comptes famille -----------------------------------------------------------

@@ -56,7 +56,7 @@ const MAX_PUSH_TOKENS = 20;
 export class RemindersRepository {
   constructor(private readonly pool: Pool) {}
 
-  /** Planifie J-1 et H-2 — uniquement ceux encore dans le futur (réservation tardive). */
+  /** Planifie J-1 et H-2, uniquement ceux encore dans le futur (réservation tardive). */
   async schedule(appointmentId: string, startsAt: Date, now: Date, db: Db): Promise<number> {
     const due = (Object.entries(REMINDER_OFFSETS_MS) as [ReminderKind, number][])
       .map(([kind, offset]) => ({ kind, dueAt: new Date(startsAt.getTime() - offset) }))

@@ -17,7 +17,7 @@ export function WalkInDialog({ doctor, open, onOpenChange }: { doctor: DoctorDto
       open={open}
       onOpenChange={onOpenChange}
       title="Patient sans rendez-vous"
-      description={`Entrée directe en salle d’attente — ${doctorName(doctor)}`}
+      description={`Entrée directe en salle d’attente · ${doctorName(doctor)}`}
     >
       <WalkInFlow doctor={doctor} onDone={() => onOpenChange(false)} />
     </Dialog>

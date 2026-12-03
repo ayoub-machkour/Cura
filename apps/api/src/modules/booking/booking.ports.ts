@@ -1,6 +1,6 @@
 /**
  * Port de pré-réservation : le service en dépend sans connaître Redis (Dependency Inversion).
- * Couche UX uniquement — la garantie d'unicité reste dans PostgreSQL.
+ * Couche UX uniquement, la garantie d'unicité reste dans PostgreSQL.
  */
 export interface SlotHold {
   ownerId: string;

@@ -3,7 +3,7 @@
  * Le métier dépend du port `PushSender` : changer de fournisseur ne touche pas aux rappels.
  *
  * Expo : 100 messages max par requête ; un « ticket » par message (accepté ou refusé) ;
- * l'accusé de réception final se consulte ~15 min plus tard (getReceipts) — c'est souvent
+ * l'accusé de réception final se consulte ~15 min plus tard (getReceipts), c'est souvent
  * là qu'un appareil désinstallé est signalé (DeviceNotRegistered).
  */
 import { z } from 'zod';

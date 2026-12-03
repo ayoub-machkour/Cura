@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0001 — Schéma métier de base
+-- 0001, Schéma métier de base
 --
 -- Exécutée dans UNE transaction par le migrateur (ne pas écrire BEGIN/COMMIT).
 -- Les CHECK reprennent exactement packages/shared/src/constraints.ts.
@@ -117,7 +117,7 @@ CREATE TRIGGER trg_patients_updated_at BEFORE UPDATE ON patients
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- -----------------------------------------------------------------------------
--- appointment_types (motifs) — couleur d'agenda et durée
+-- appointment_types (motifs), couleur d'agenda et durée
 -- -----------------------------------------------------------------------------
 CREATE TABLE appointment_types (
   id                  uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -140,7 +140,7 @@ CREATE TRIGGER trg_appointment_types_updated_at BEFORE UPDATE ON appointment_typ
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- -----------------------------------------------------------------------------
--- slots — créneaux générés depuis le planning du médecin
+-- slots, créneaux générés depuis le planning du médecin
 -- "Réservé" n'est pas stocké ici : c'est l'existence d'un RDV actif.
 -- -----------------------------------------------------------------------------
 CREATE TABLE slots (
@@ -230,7 +230,7 @@ CREATE TRIGGER trg_appointments_updated_at BEFORE UPDATE ON appointments
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- -----------------------------------------------------------------------------
--- Facturation — montants en centimes (jamais de float pour de l'argent)
+-- Facturation, montants en centimes (jamais de float pour de l'argent)
 -- -----------------------------------------------------------------------------
 -- Numérotation SANS TROU (obligation légale) : une SEQUENCE peut créer des trous.
 CREATE TABLE invoice_counters (
@@ -315,7 +315,7 @@ CREATE TRIGGER trg_invoice_items_immutable BEFORE INSERT OR UPDATE OR DELETE ON 
   FOR EACH ROW EXECUTE FUNCTION guard_issued_invoice_items();
 
 -- -----------------------------------------------------------------------------
--- outbox_events — Transactional Outbox (temps réel, rappels J-1 / H-2)
+-- outbox_events, Transactional Outbox (temps réel, rappels J-1 / H-2)
 -- -----------------------------------------------------------------------------
 CREATE TABLE outbox_events (
   id             bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

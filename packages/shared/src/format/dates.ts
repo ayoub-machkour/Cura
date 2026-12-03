@@ -1,6 +1,6 @@
 /**
  * Dates et heures : toujours affichées dans le FUSEAU DU CABINET (celui du médecin),
- * jamais celui du poste — un poste mal réglé ne doit pas décaler l'agenda.
+ * jamais celui du poste, un poste mal réglé ne doit pas décaler l'agenda.
  */
 const cache = new Map<string, Intl.DateTimeFormat>();
 function formatter(timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {

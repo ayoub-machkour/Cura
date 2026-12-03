@@ -76,7 +76,7 @@ export class UsersService {
       await revocations.revokeIssuedBefore(userId, at);
     } catch (err) {
       // Les refresh tokens sont déjà révoqués en base : l'accès s'éteint au plus tard à l'expiration du jeton (15 min).
-      this.deps.logger.error({ err, userId }, 'immediate session revocation failed (redis) — access ends at token expiry');
+      this.deps.logger.error({ err, userId }, 'immediate session revocation failed (redis) · access ends at token expiry');
     }
   }
 }

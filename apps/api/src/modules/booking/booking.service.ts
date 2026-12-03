@@ -1,5 +1,5 @@
 /**
- * BookingService — réservation sûre en cas d'accès concurrents.
+ * BookingService, réservation sûre en cas d'accès concurrents.
  *
  * ┌──────────────────────────── Stratégie à 3 niveaux ────────────────────────────┐
  * │ 1. Redis (UX)        Pré-réservation TTL posée à la SÉLECTION du créneau.     │
@@ -144,7 +144,7 @@ export class BookingService {
     // 1. Pré-contrôle Redis (rapide, sans toucher la base).
     await this.assertNotHeldByAnotherPatient(cmd);
 
-    // 2. Transaction critique — la plus courte possible.
+    // 2. Transaction critique, la plus courte possible.
     try {
       const created = await tx.run(
         async (db) => {

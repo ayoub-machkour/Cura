@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0008 — Notifications push (Expo) en complément de l'email
+-- 0008, Notifications push (Expo) en complément de l'email
 -- =============================================================================
 
 -- Appareils d'un compte. Un même appareil (jeton) n'appartient qu'à un compte à la fois :

@@ -1,5 +1,5 @@
 /**
- * Temps réel (Socket.io) — contrat dans @cura/shared/schemas/realtime.
+ * Temps réel (Socket.io), contrat dans @cura/shared/schemas/realtime.
  *
  * Sert à AFFICHER en direct ce qui change (un créneau vient d'être pris ou libéré) ; les conflits
  * de réservation, eux, sont empêchés par la base de données côté serveur, même sans temps réel.

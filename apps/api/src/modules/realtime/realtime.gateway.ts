@@ -1,15 +1,15 @@
 /**
- * Passerelle temps réel (Socket.io) — voir le contrat dans packages/shared/src/schemas/realtime.ts.
+ * Passerelle temps réel (Socket.io), voir le contrat dans packages/shared/src/schemas/realtime.ts.
  *
  * Sécurité :
  * - Origin vérifiée AVANT la mise à niveau WebSocket (les WebSockets ne sont pas soumis
  *   à CORS : sans ce contrôle, un site tiers pourrait ouvrir une connexion avec le
- *   cookie de la victime — « Cross-Site WebSocket Hijacking »).
+ *   cookie de la victime, « Cross-Site WebSocket Hijacking »).
  * - Authentification par le même access token que l'API (cookie httpOnly ou auth.token).
  * - Déconnexion automatique à l'expiration du jeton : le client se reconnecte après refresh.
  * - Abonnements validés par Zod et limités par rôle et en nombre.
  *
- * Multi-instance : adaptateur Redis — un événement émis par une instance atteint les
+ * Multi-instance : adaptateur Redis, un événement émis par une instance atteint les
  * clients connectés à toutes les autres.
  */
 import { createAdapter } from '@socket.io/redis-adapter';

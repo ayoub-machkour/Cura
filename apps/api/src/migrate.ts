@@ -1,7 +1,7 @@
 /**
  * CLI de migration.
  *   migrate up              applique les migrations en attente
- *   migrate down [n]        annule les n dernières (défaut 1) — refusé en production
+ *   migrate down [n]        annule les n dernières (défaut 1), refusé en production
  *   migrate status          état de chaque migration
  *   migrate create <nom>    crée NNNN_nom.up.sql / .down.sql
  */

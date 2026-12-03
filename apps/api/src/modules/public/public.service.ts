@@ -1,6 +1,6 @@
 /**
  * Consultation publique (sans compte) : médecins actifs, soins réservables en ligne avec
- * leur prix, créneaux libres — exactement ce qu'un patient connecté verrait, rien de plus.
+ * leur prix, créneaux libres, exactement ce qu'un patient connecté verrait, rien de plus.
  */
 import type { ListAvailableSlotsQuery, Page, PaginationQuery, PublicDoctorDto, PublicServiceDto, SlotDto } from '@cura/shared';
 import { NotFoundError } from '../../common/errors';

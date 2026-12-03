@@ -227,7 +227,7 @@ export class ReminderDispatcher {
       const processed = await this.tick();
       this.schedule(processed === this.deps.config.batchSize ? 0 : this.deps.config.intervalMs);
     } catch (err) {
-      this.deps.logger.error({ err }, 'reminder dispatcher tick failed — retrying');
+      this.deps.logger.error({ err }, 'reminder dispatcher tick failed · retrying');
       this.schedule(ERROR_BACKOFF_MS);
     }
   }

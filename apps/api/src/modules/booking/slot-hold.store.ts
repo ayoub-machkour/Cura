@@ -1,7 +1,7 @@
 /**
  * Pré-réservation de créneau via Redis (verrou à durée de vie limitée).
  *
- * Valeur stockée : "<ownerId>|<token>"  —  clé : "slot-hold:<slotId>"
+ * Valeur stockée : "<ownerId>|<token>", clé : "slot-hold:<slotId>"
  * Les opérations "lire puis écrire" passent par des scripts Lua, exécutés
  * atomiquement par Redis : pas de fenêtre de course entre GET et SET/DEL.
  */

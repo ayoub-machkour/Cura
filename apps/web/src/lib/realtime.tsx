@@ -1,5 +1,5 @@
 /**
- * Temps réel (Socket.io) — contrat dans @cura/shared/schemas/realtime.
+ * Temps réel (Socket.io), contrat dans @cura/shared/schemas/realtime.
  *
  * Les événements servent de SIGNAL D'INVALIDATION : on recharge la file / l'agenda du médecin
  * concerné plutôt que d'appliquer l'événement (livraison « au moins une fois », ordre non garanti).

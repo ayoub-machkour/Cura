@@ -1,5 +1,5 @@
 /**
- * Fusion de deux profils médicaux lors d'un rapprochement de dossiers — fonction PURE.
+ * Fusion de deux profils médicaux lors d'un rapprochement de dossiers, fonction PURE.
  *
  * Principe de prudence : on ne PERD aucune information de santé.
  *  - listes (allergies, maladies, traitements, opérations) : union sans doublon, dossier

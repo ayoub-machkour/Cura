@@ -1,7 +1,7 @@
 /**
  * Documentation OpenAPI générée à partir des schémas Zod des routes (aucune
  * duplication : la doc ne peut pas diverger de la validation réelle).
- * UI interactive sur /docs — désactivée en production.
+ * UI interactive sur /docs, désactivée en production.
  */
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';

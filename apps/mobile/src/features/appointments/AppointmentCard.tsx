@@ -46,7 +46,7 @@ export function AppointmentCard({
   const cancel = () =>
     Alert.alert(
       'Annuler ce rendez-vous ?',
-      `${labels.service} — ${formatDayLong(a.startsAt, labels.timezone)} à ${formatTime(a.startsAt, labels.timezone)}`,
+      `${labels.service} · ${formatDayLong(a.startsAt, labels.timezone)} à ${formatTime(a.startsAt, labels.timezone)}`,
       [
         { text: 'Garder', style: 'cancel' },
         {

@@ -23,7 +23,7 @@ export function BookingDialog({ doctor, slot, onClose }: { doctor: DoctorDto; sl
       title="Nouveau rendez-vous"
       description={
         slot
-          ? `${doctorName(doctor)} — ${formatDayLong(slot.startsAt, doctor.timezone)} à ${formatTime(slot.startsAt, doctor.timezone)}`
+          ? `${doctorName(doctor)} · ${formatDayLong(slot.startsAt, doctor.timezone)} à ${formatTime(slot.startsAt, doctor.timezone)}`
           : undefined
       }
     >
@@ -62,7 +62,7 @@ function BookingForm({
     .filter((t) => t.isActive)
     .map((t) => ({
       value: t.id,
-      label: `${t.label} (${t.durationMinutes} min)${t.durationMinutes > slotMinutes ? ' — trop long pour ce créneau' : ''}`,
+      label: `${t.label} (${t.durationMinutes} min)${t.durationMinutes > slotMinutes ? ' (trop long pour ce créneau)' : ''}`,
       disabled: t.durationMinutes > slotMinutes,
     }));
   const form = useZodForm(BookAppointmentRequest, {

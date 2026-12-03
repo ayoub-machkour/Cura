@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0006 — Rapprochement des dossiers (inscription libre sans code)
+-- 0006, Rapprochement des dossiers (inscription libre sans code)
 --
 -- Un patient s'inscrit librement dans l'app : un nouveau dossier est créé et il
 -- réserve aussitôt. S'il était déjà venu au cabinet, le système propose au

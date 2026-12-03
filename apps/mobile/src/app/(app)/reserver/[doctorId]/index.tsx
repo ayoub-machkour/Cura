@@ -15,7 +15,7 @@ export default function ChooseService() {
     <Screen>
       <Steps current={2} />
       <AppText variant="heading">Pour quel motif ?</AppText>
-      {doctor.data && <AppText variant="muted">{`Dr ${doctor.data.firstName} ${doctor.data.lastName} — ${doctor.data.specialty}`}</AppText>}
+      {doctor.data && <AppText variant="muted">{`Dr ${doctor.data.firstName} ${doctor.data.lastName} · ${doctor.data.specialty}`}</AppText>}
       {services.isError && <Banner tone="danger" message={errorText(services.error)} />}
       {services.data?.length === 0 && (
         <EmptyState title="Aucun soin réservable en ligne" message="Appelez le cabinet pour prendre rendez-vous." />

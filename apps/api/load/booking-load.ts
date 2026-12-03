@@ -1,5 +1,5 @@
 /**
- * Test de charge de la réservation — exécution : pnpm --filter @cura/api load:test
+ * Test de charge de la réservation, exécution : pnpm --filter @cura/api load:test
  *
  * Vrai serveur HTTP (port éphémère), vraie base de TEST (garde-fou _test), Redis de test.
  * Authentification par Bearer signé directement : on mesure la réservation, pas le hachage

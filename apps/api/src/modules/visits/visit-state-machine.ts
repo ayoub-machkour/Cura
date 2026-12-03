@@ -1,5 +1,5 @@
 /**
- * Machine à états du parcours de visite — module PUR (aucune E/S), testable exhaustivement.
+ * Machine à états du parcours de visite, module PUR (aucune E/S), testable exhaustivement.
  *
  *   scheduled ──confirm──▶ confirmed
  *   scheduled / confirmed ──check_in──▶ checked_in ──start──▶ in_consultation ──complete──▶ completed

@@ -90,7 +90,7 @@ export function PatientListPage() {
                       {formatBirthDate(p.birthDate)} ({ageFrom(p.birthDate)} ans)
                     </td>
                     <td className="px-5 py-3 tabular-nums">{formatPhone(p.phone)}</td>
-                    <td className="hidden truncate px-5 py-3 text-ink-muted md:table-cell">{p.email ?? '—'}</td>
+                    <td className="hidden truncate px-5 py-3 text-ink-muted md:table-cell">{p.email ?? 'Non renseigné'}</td>
                   </tr>
                 ))}
               </tbody>

@@ -70,7 +70,7 @@ export class VisitsService {
 
   /**
    * Patient sans rendez-vous : la visite entre directement en salle d'attente (ordre d'arrivée).
-   * Elle n'occupe pas l'agenda — c'est la file qui la gère.
+   * Elle n'occupe pas l'agenda, c'est la file qui la gère.
    */
   async registerWalkIn(input: CreateWalkInRequest, principal: AuthPrincipal): Promise<AppointmentDto> {
     const { tx, appointments, clock, logger, doctors, types } = this.deps;

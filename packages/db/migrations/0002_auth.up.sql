@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0002 — Authentification : comptes, rôles (RBAC), refresh tokens
+-- 0002, Authentification : comptes, rôles (RBAC), refresh tokens
 -- Montre aussi l'ajout de contraintes sur des tables existantes.
 -- =============================================================================
 

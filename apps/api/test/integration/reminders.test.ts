@@ -1,5 +1,5 @@
 /**
- * Rappels J-1 / H-2 par email — tous les flux, avec une horloge contrôlée.
+ * Rappels J-1 / H-2 par email, tous les flux, avec une horloge contrôlée.
  * Médecin à Paris ; RDV le dimanche 20 janvier 2030 à 10:00 (09:00 UTC).
  * J-1 dû le 19 à 09:00 UTC ; H-2 dû le 20 à 07:00 UTC.
  */

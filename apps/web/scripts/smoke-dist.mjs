@@ -52,7 +52,7 @@ for (let i = 0; i < 50 && !dom.window.document.querySelector('h1'); i++) await n
 
 console.error = consoleError;
 const title = dom.window.document.querySelector('h1')?.textContent;
-if (errors.length > 0 || title !== 'Cura — Cabinet') {
+if (errors.length > 0 || title !== 'Cura Cabinet') {
   console.error('Le build de production ne démarre pas correctement.');
   for (const e of errors) console.error(' -', e instanceof Error ? e.stack : e);
   console.error(' - titre affiché :', title ?? '(page blanche)');

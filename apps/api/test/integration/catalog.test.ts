@@ -1,5 +1,5 @@
 /**
- * Référentiels : médecins et motifs de consultation — toutes les routes, tous les rôles.
+ * Référentiels : médecins et motifs de consultation, toutes les routes, tous les rôles.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { as, createTestContext, registerPatient, resetState, type Session, staffSession, type TestContext } from './helpers';

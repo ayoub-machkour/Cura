@@ -72,7 +72,7 @@ describe('notifications de réservation', () => {
 
     const region = screen.getByLabelText('Notifications');
     expect(await within(region).findByText('Nouveau rendez-vous en ligne')).toBeInTheDocument();
-    expect(within(region).getByText(/Amina El Amrani — .*20 juin 2030 à 09:30 — Consultation/)).toBeInTheDocument();
+    expect(within(region).getByText(/Amina El Amrani · .*20 juin 2030 à 09:30 · Consultation/)).toBeInTheDocument();
 
     await user.click(within(region).getByRole('link', { name: 'Voir dans l’agenda' }));
     await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/agenda?jour=2030-06-20'));

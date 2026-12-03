@@ -33,7 +33,7 @@ describe('reconnexion temps réel', () => {
     expect([0, 1, 2, 3, 4, 5, 10].map(reconnectDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   });
 
-  it('refus répétés : pas de boucle — renouvellement de session au plus une fois par minute, essais espacés', async () => {
+  it('refus répétés : pas de boucle · renouvellement de session au plus une fois par minute, essais espacés', async () => {
     const { socket, connect, refresh } = setup();
     connect.mockReturnValue(socket); // chaque tentative est refusée : pas de connexion
     // Le serveur refuse 20 fois de suite (ex. jeton non transmis).

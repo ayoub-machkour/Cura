@@ -40,5 +40,5 @@ yarn-error.*
 /ios
 /android
 
-# Configuration locale (adresse de l'API sur le réseau Wi-Fi) — seul .env.example est versionné
+# Configuration locale (adresse de l'API sur le réseau Wi-Fi), seul .env.example est versionné
 .env

@@ -31,7 +31,7 @@ export default function Register() {
         <PasswordField
           name="password"
           label="Mot de passe"
-          hint="12 caractères minimum — votre téléphone peut en proposer un et le retenir"
+          hint="12 caractères minimum. Votre téléphone peut en proposer un et le retenir."
           isNew
         />
         <SubmitButton form={form} title="Créer mon compte" onSubmit={(v) => signIn((api) => api.register(v))} />

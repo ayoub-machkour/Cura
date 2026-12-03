@@ -24,7 +24,7 @@ export default function Activation() {
         <PasswordField
           name="password"
           label="Mot de passe"
-          hint="12 caractères minimum — votre téléphone peut en proposer un et le retenir"
+          hint="12 caractères minimum. Votre téléphone peut en proposer un et le retenir."
           isNew
         />
         <SubmitButton form={form} title="Activer mon compte" onSubmit={(v) => signIn((api) => api.claim(v))} />

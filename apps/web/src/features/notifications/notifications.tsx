@@ -101,7 +101,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           const toast: Toast = {
             id: event.id,
             title: 'Nouveau rendez-vous en ligne',
-            body: [who, when, service].filter(Boolean).join(' — '),
+            body: [who, when, service].filter(Boolean).join(' · '),
             date: event.data.startsAt.slice(0, 10),
           };
           setToasts((list) => [...list.slice(-4), toast]);

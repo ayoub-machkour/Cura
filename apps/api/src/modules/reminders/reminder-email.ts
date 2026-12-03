@@ -1,5 +1,5 @@
 /**
- * Contenu des emails de rappel — fonction PURE (testable sans serveur SMTP).
+ * Contenu des emails de rappel, fonction PURE (testable sans serveur SMTP).
  *
  * - Heure affichée dans le fuseau du MÉDECIN (celui du cabinet), jamais celui du serveur.
  * - « aujourd'hui » / « demain » calculés sur le calendrier local, pas sur 24 h glissantes.

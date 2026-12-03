@@ -1,5 +1,5 @@
 /**
- * Rappels par notification push (en plus de l'email) — tous les flux, horloge contrôlée.
+ * Rappels par notification push (en plus de l'email), tous les flux, horloge contrôlée.
  * RDV le 20 janvier 2030 à 10:00 (Paris) ; J-1 dû le 19 à 09:00 UTC.
  */
 import { randomUUID } from 'node:crypto';

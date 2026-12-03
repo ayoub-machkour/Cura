@@ -218,7 +218,7 @@ function CreateAccountForm({ onDone }: { onDone: () => void }) {
     shouldUnregister: true,
   });
   const role = useWatch({ control: form.control, name: 'role' });
-  const doctorOptions = doctors.filter((d) => d.isActive).map((d) => ({ value: d.id, label: `${doctorName(d)} — ${d.specialty}` }));
+  const doctorOptions = doctors.filter((d) => d.isActive).map((d) => ({ value: d.id, label: `${doctorName(d)} · ${d.specialty}` }));
   return (
     <Form
       form={form}

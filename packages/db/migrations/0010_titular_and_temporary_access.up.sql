@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0010 — Cabinet à un médecin TITULAIRE, accès temporaires (remplaçant, stagiaire)
+-- 0010, Cabinet à un médecin TITULAIRE, accès temporaires (remplaçant, stagiaire)
 --
 -- - Un seul titulaire (index unique partiel) : c'est son agenda que les patients réservent.
 -- - Un remplaçant est un médecin (identité et n° d'inscription propres, pour la traçabilité)

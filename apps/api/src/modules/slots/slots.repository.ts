@@ -14,7 +14,7 @@ export interface LockedSlot extends SlotRecord {
   onlineBookable: boolean;
 }
 
-/** Statuts qui "occupent" un créneau — aligné avec les WHERE des contraintes SQL. */
+/** Statuts qui "occupent" un créneau, aligné avec les WHERE des contraintes SQL. */
 export const ACTIVE_APPOINTMENT_SQL = `a.status NOT IN ('cancelled', 'no_show')`;
 
 const COLUMNS = `s.id, s.doctor_id AS "doctorId", s.starts_at AS "startsAt", s.ends_at AS "endsAt"`;
@@ -68,7 +68,7 @@ export class SlotsRepository {
     return rows[0] ?? null;
   }
 
-  /** Créneaux libres d'un médecin sur une période — keyset (starts_at, id) sur uq_slots_doctor_start. */
+  /** Créneaux libres d'un médecin sur une période, keyset (starts_at, id) sur uq_slots_doctor_start. */
   async listAvailable(params: {
     doctorId: string;
     from: Date;

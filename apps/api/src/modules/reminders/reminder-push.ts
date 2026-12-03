@@ -1,5 +1,5 @@
 /**
- * Contenu des notifications push de rappel — fonction PURE.
+ * Contenu des notifications push de rappel, fonction PURE.
  *
  * Confidentialité : une notification s'affiche sur l'écran VERROUILLÉ. Elle ne contient
  * jamais le motif (donnée de santé) : seulement le prénom, l'heure et le médecin.

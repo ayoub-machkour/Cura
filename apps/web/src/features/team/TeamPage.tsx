@@ -78,7 +78,7 @@ export function TeamPage() {
                   <span className="font-medium">
                     Dr {team.data.titular.firstName} {team.data.titular.lastName}
                   </span>{' '}
-                  <span className="text-ink-muted">— {team.data.titular.specialty}</span>
+                  <span className="text-ink-muted">· {team.data.titular.specialty}</span>
                 </>
               ) : (
                 <span className="text-ink-muted">Aucun titulaire : ajoutez le médecin du cabinet (page Personnel).</span>

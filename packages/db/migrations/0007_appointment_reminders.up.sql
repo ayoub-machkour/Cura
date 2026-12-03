@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0007 — Rappels de rendez-vous (J-1 et H-2)
+-- 0007, Rappels de rendez-vous (J-1 et H-2)
 --
 -- Les rappels sont créés dans la MÊME transaction que la réservation (aucun rappel
 -- perdu, aucun rappel fantôme) et envoyés par un worker :

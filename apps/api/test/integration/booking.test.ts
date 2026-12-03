@@ -185,7 +185,7 @@ describe('concurrence', () => {
 });
 
 describe('parcours HTTP patient', () => {
-  it('réserve, voit son RDV, annule — le créneau redevient disponible', async () => {
+  it('réserve, voit son RDV, annule · le créneau redevient disponible', async () => {
     const patient = await registerPatient(ctx.app);
     const book = await ctx.app.inject({
       method: 'POST',
