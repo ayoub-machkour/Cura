@@ -40,6 +40,9 @@ const BUTTON = {
   secondary: { bg: colors.surface, pressed: colors.surfaceMuted, fg: colors.ink, border: colors.borderStrong },
   ghost: { bg: 'transparent', pressed: colors.surfaceMuted, fg: colors.primary, border: 'transparent' },
   danger: { bg: colors.danger, pressed: '#A51F1F', fg: '#FFFFFF', border: colors.danger },
+  /** Sur fond coloré (carte « prochain rendez-vous ») : plein blanc, ou contour clair. */
+  light: { bg: colors.surface, pressed: colors.primarySoft, fg: colors.primary, border: colors.surface },
+  outlineLight: { bg: 'transparent', pressed: 'rgba(255,255,255,0.15)', fg: colors.onPrimary, border: 'rgba(255,255,255,0.6)' },
 } as const;
 
 /** Bouton : zone tactile ≥ 48, état de chargement qui bloque les doubles appuis. */

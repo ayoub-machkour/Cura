@@ -162,6 +162,45 @@ describe('accueil', () => {
     expect(calls.at(-1)!.route).toBe('cancel');
   });
 
+  it('historique : un rendez-vous passé resté « à confirmer » s’affiche « Passé », sans Confirmer ni Annuler', async () => {
+    const api = signedIn().on('GET /appointments/me', ({ query }) =>
+      query.get('scope') === 'past'
+        ? { body: page([appt({ startsAt: '2020-01-10T10:00:00.000Z', status: 'scheduled' })]) }
+        : { body: page([]) },
+    );
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('tab', { name: 'Historique' }));
+    expect(await screen.findByText('Passé')).toBeOnTheScreen();
+    expect(screen.queryByText('À confirmer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+  });
+
+  it('à venir : les annulés sont repliés en bas ; le prochain rendez-vous est toujours un rendez-vous actif', async () => {
+    const api = signedIn().on('GET /appointments/me', ({ query }) =>
+      query.get('scope') === 'upcoming'
+        ? {
+            body: page([
+              appt({ id: 'c0000000-0000-4000-8000-000000000021', startsAt: '2030-06-18T09:00:00.000Z', status: 'cancelled' }),
+              appt({ id: 'c0000000-0000-4000-8000-000000000022', startsAt: '2030-06-19T08:00:00.000Z', status: 'cancelled' }),
+              appt({ id: 'c0000000-0000-4000-8000-000000000023', startsAt: '2030-06-25T14:00:00.000Z', status: 'confirmed' }),
+            ]),
+          }
+        : { body: page([]) },
+    );
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+
+    expect(await screen.findByText('Prochain rendez-vous')).toBeOnTheScreen();
+    expect(screen.getByText('14:00')).toBeOnTheScreen();
+    expect(screen.queryByText('Annulé')).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Afficher les rendez-vous annulés (2)' }));
+    expect(await screen.findAllByText('Annulé')).toHaveLength(2);
+    await user.press(screen.getByRole('button', { name: 'Masquer les rendez-vous annulés' }));
+    expect(screen.queryByText('Annulé')).toBeNull();
+  });
+
   it('le jour J, en salle d’attente : nombre de patients avant soi, mis à jour en direct', async () => {
     let ahead = 2;
     const today = new Date();
