@@ -166,7 +166,7 @@ export const PATTERNS = {
   },
 } as const;
 
-/** intern : stagiaire, accès temporaire en lecture et file d'attente. */
+/** intern : stagiaire, accès temporaire en LECTURE SEULE (agenda, file, dossiers). */
 export const USER_ROLES = ['admin', 'doctor', 'secretary', 'patient', 'intern'] as const;
 export type Role = (typeof USER_ROLES)[number];
 /** Personnel qui AGIT (crée, modifie, réserve). */

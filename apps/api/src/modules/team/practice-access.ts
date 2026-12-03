@@ -4,7 +4,7 @@
  * - Titulaire : son agenda.
  * - Remplaçant (médecin non titulaire) : l'agenda du TITULAIRE pendant sa période, marqué « rep »
  *   (pas de gestion des tarifs ni de l'équipe). Hors période : connexion refusée.
- * - Stagiaire : consultation et file d'attente pendant sa période. Hors période : refusé.
+ * - Stagiaire : lecture seule (agenda, file d'attente, dossiers) pendant sa période. Hors période : refusé.
  * - Autres rôles : inchangés.
  *
  * Les jours de période sont ceux du cabinet (fuseau du titulaire).

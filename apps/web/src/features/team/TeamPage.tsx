@@ -226,7 +226,7 @@ function InternForm({ onDone }: { onDone: () => void }) {
         onDone();
       }}
     >
-      <Alert>Il consulte l’agenda, la file et les dossiers (profil médical en lecture seule) et peut enregistrer les arrivées.</Alert>
+      <Alert>Il consulte l’agenda, la file et les dossiers, en lecture seule : il ne modifie ni ne supprime rien.</Alert>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField name="firstName" label="Prénom" required />
         <TextField name="lastName" label="Nom" required />

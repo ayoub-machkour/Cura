@@ -19,7 +19,7 @@ export const VISIT_ACTION_LABELS: Record<VisitAction, string> = {
 /** Qui peut faire quoi : miroir exact des rôles autorisés par l'API. */
 const PERMISSIONS: Record<VisitAction | 'cancel' | 'walk-in' | 'book', readonly StaffRole[]> = {
   confirm: ['secretary', 'admin'],
-  'check-in': ['secretary', 'admin', 'doctor', 'intern'],
+  'check-in': ['secretary', 'admin', 'doctor'],
   start: ['doctor', 'admin'],
   complete: ['doctor', 'admin'],
   'no-show': ['secretary', 'admin', 'doctor'],

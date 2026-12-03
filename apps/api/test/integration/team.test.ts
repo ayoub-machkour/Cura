@@ -190,7 +190,7 @@ describe('stagiaire', () => {
     expect((await get('/team', stagiaire)).statusCode).toBe(403);
   });
 
-  it('peut enregistrer une arrivée', async () => {
+  it('ne peut pas enregistrer une arrivée (lecture seule)', async () => {
     const stagiaire = await internSession();
     const secretary = await staffSession(ctx, 'secretary');
     const [patientId] = await seedPatients(ctx.c.pool, 1);
@@ -201,8 +201,7 @@ describe('stagiaire', () => {
     const appt = await post('/appointments', secretary, { slotId, appointmentTypeId: typeId, idempotencyKey: randomUUID(), patientId });
     expect(appt.statusCode).toBe(201);
     const checkIn = await post(`/appointments/${appt.json().id}/check-in`, stagiaire, {});
-    expect(checkIn.statusCode).toBe(200);
-    expect(checkIn.json().status).toBe('checked_in');
+    expect(checkIn.statusCode).toBe(403);
   });
 });
 

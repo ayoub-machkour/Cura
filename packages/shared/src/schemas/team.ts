@@ -29,7 +29,7 @@ export const CreateReplacementRequest = Person.extend({
 }).and(Period);
 export type CreateReplacementRequest = z.infer<typeof CreateReplacementRequest>;
 
-/** Stagiaire : lecture de l'agenda, de la file et des dossiers ; enregistre les arrivées. */
+/** Stagiaire : lecture seule de l'agenda, de la file et des dossiers (ne modifie ni ne supprime rien). */
 export const CreateInternRequest = Person.extend({ startsOn: IsoDate, endsOn: IsoDate }).and(Period);
 export type CreateInternRequest = z.infer<typeof CreateInternRequest>;
 
