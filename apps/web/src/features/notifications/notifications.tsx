@@ -1,12 +1,13 @@
 /**
- * Notifications du cabinet : un patient réserve depuis l'application → le médecin et le secrétariat
- * sont prévenus, quelle que soit la page ouverte. Désactivables par chacun (mémorisé sur le poste).
+ * Notifications du cabinet : un patient réserve ou annule depuis l'application → le médecin et le
+ * secrétariat sont prévenus (alerte, son, notification du système), quelle que soit la page ouverte.
+ * Réglables par chacun (mémorisé sur le poste).
  *
- * Seules les réservations faites PAR LES PATIENTS (source « mobile ») déclenchent une alerte :
- * le secrétariat n'est pas notifié de ce qu'il vient lui-même de saisir.
+ * Seules les actions faites PAR LES PATIENTS déclenchent une alerte : le secrétariat n'est pas
+ * notifié de ce qu'il vient lui-même de saisir ou d'annuler.
  */
 import { formatDayLong, formatTime, type PatientDto, type RealtimeEnvelope } from '@cura/shared';
-import { Bell, BellOff, X } from 'lucide-react';
+import { Bell, BellOff, CalendarPlus, CalendarX, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -16,15 +17,18 @@ import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
 import { useRealtimeEvents } from '@/lib/realtime';
+import { type ChimeKind, playChime } from './chime';
 
 export interface NotificationSettings {
   /** Alertes dans l'application. */
   enabled: boolean;
   /** Notifications du système (Windows, macOS) quand l'onglet n'est pas affiché. */
   desktop: boolean;
+  /** Son discret à chaque alerte. */
+  sound: boolean;
 }
 
-const DEFAULTS: NotificationSettings = { enabled: true, desktop: false };
+const DEFAULTS: NotificationSettings = { enabled: true, desktop: false, sound: true };
 const storageKey = (userId: string) => `cura.notifications.${userId}`;
 
 function readSettings(userId: string): NotificationSettings {
@@ -45,6 +49,7 @@ function writeSettings(userId: string, s: NotificationSettings): void {
 
 export interface Toast {
   id: string;
+  kind: ChimeKind;
   title: string;
   body: string;
   date: string; // jour de l'agenda à ouvrir
@@ -59,6 +64,17 @@ interface Ctx {
 const NotificationsContext = createContext<Ctx | null>(null);
 
 const TOAST_MS = 15_000;
+const TITLES: Record<ChimeKind, string> = {
+  booked: 'Nouveau rendez-vous en ligne',
+  cancelled: 'Rendez-vous annulé par le patient',
+};
+
+/** Événement à signaler au cabinet, ou null : seules les actions des patients sont signalées. */
+function alertKind(event: RealtimeEnvelope): ChimeKind | null {
+  if (event.type === 'appointment.booked' && event.data.source === 'mobile') return 'booked';
+  if (event.type === 'appointment.cancelled' && event.data.cancelledBy === 'patient') return 'cancelled';
+  return null;
+}
 const desktopSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
@@ -84,8 +100,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const onEvent = useCallback(
     (event: RealtimeEnvelope) => {
-      if (!settings.enabled || !doctor) return;
-      if (event.type !== 'appointment.booked' || event.data.source !== 'mobile') return;
+      const kind = alertKind(event);
+      if (!settings.enabled || !doctor || !kind) return;
       // Livraison « au moins une fois » : un même événement peut arriver deux fois.
       if (seen.current.has(event.id)) return;
       seen.current.add(event.id);
@@ -100,12 +116,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .then((who) => {
           const toast: Toast = {
             id: event.id,
-            title: 'Nouveau rendez-vous en ligne',
+            kind,
+            title: TITLES[kind],
             body: [who, when, service].filter(Boolean).join(' · '),
             date: event.data.startsAt.slice(0, 10),
           };
           setToasts((list) => [...list.slice(-4), toast]);
           setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
+          if (settings.sound) playChime(kind);
           // Notification du système seulement si l'onglet n'est pas affiché (sinon l'alerte suffit).
           if (settings.desktop && desktopSupported() && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
             new Notification(toast.title, { body: toast.body, tag: toast.id });
@@ -142,9 +160,15 @@ function Toaster() {
       {toasts.map((t) => (
         <div key={t.id} role="status" className="pointer-events-auto rounded-lg border border-border bg-surface p-4 shadow-overlay">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 rounded-full bg-primary-soft p-1.5 text-primary">
-              <Bell className="size-4" aria-hidden />
-            </span>
+            {t.kind === 'cancelled' ? (
+              <span className="mt-0.5 rounded-full bg-warning-soft p-1.5 text-warning">
+                <CalendarX className="size-4" aria-hidden />
+              </span>
+            ) : (
+              <span className="mt-0.5 rounded-full bg-primary-soft p-1.5 text-primary">
+                <CalendarPlus className="size-4" aria-hidden />
+              </span>
+            )}
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{t.title}</p>
               <p className="mt-0.5 text-ink-muted">{t.body}</p>
@@ -199,9 +223,19 @@ export function NotificationsMenu() {
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={8} className="z-50 w-80 rounded-lg border border-border bg-surface p-4 shadow-overlay">
           <p className="font-semibold">Notifications</p>
-          <p className="mt-0.5 text-ink-muted">Quand un patient réserve depuis l’application.</p>
+          <p className="mt-0.5 text-ink-muted">Quand un patient réserve ou annule depuis l’application.</p>
           <div className="mt-4 space-y-3">
             <Toggle label="Alertes dans l’application" checked={settings.enabled} onChange={(on) => update({ enabled: on })} />
+            <Toggle
+              label="Son"
+              checked={settings.sound}
+              disabled={!settings.enabled}
+              onChange={(on) => {
+                update({ sound: on });
+                // Aperçu immédiat : on entend ce qu'on vient d'activer.
+                if (on) playChime('booked');
+              }}
+            />
             <Toggle
               label="Notifications de Windows (onglet en arrière-plan)"
               checked={settings.desktop}

@@ -4,6 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, DOCTOR, page, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
+import { playChime } from './chime';
+
+vi.mock('./chime', () => ({ playChime: vi.fn() }));
 
 const PATIENT = {
   id: 'bbbbbbbb-0000-4000-8000-000000000001',
@@ -46,6 +49,15 @@ const booked = (id: string, source: 'mobile' | 'desk' = 'mobile') => ({
   },
 });
 
+const cancelled = (id: string, cancelledBy: 'patient' | 'cabinet') => {
+  const event = booked(id);
+  return {
+    ...event,
+    type: 'appointment.cancelled',
+    data: { ...event.data, status: 'cancelled', previousStatus: 'confirmed', cancelledBy },
+  };
+};
+
 const handlers = [
   http.get(api(`/patients/${PATIENT.id}`), () => HttpResponse.json(PATIENT)),
   http.get(api('/appointment-types'), () => HttpResponse.json(page([TYPE]))),
@@ -57,12 +69,13 @@ const handlers = [
 async function setup(user: UserDto = USERS.secretary) {
   const app = renderApp('/file', { user, handlers });
   await screen.findByRole('heading', { name: 'File d’attente' });
-  app.socket.serverConnect();
+  act(() => app.socket.serverConnect());
   return app;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(playChime).mockClear();
 });
 
 describe('notifications de réservation', () => {
@@ -132,6 +145,35 @@ describe('notifications de réservation', () => {
     await waitFor(() =>
       expect(shown).toEqual([{ title: 'Nouveau rendez-vous en ligne', body: expect.stringContaining('Amina El Amrani') }]),
     );
+  });
+
+  it('un patient annule depuis l’application → alerte distincte et son « annulation » ; annulation par le cabinet : rien', async () => {
+    const { socket } = await setup();
+    act(() => socket.fire('appointment.cancelled', cancelled('evt-c1', 'cabinet')));
+    act(() => socket.fire('appointment.cancelled', cancelled('evt-c2', 'patient')));
+    const region = screen.getByLabelText('Notifications');
+    expect(await within(region).findByText('Rendez-vous annulé par le patient')).toBeInTheDocument();
+    expect(within(region).getByText(/Amina El Amrani · .*20 juin 2030 à 09:30/)).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(region).getAllByRole('status')).toHaveLength(1);
+    expect(playChime).toHaveBeenCalledExactlyOnceWith('cancelled');
+  });
+
+  it('son : joué à chaque alerte, coupé depuis la cloche (aperçu quand on le réactive)', async () => {
+    const { socket, user } = await setup();
+    act(() => socket.fire('appointment.booked', booked('evt-s1')));
+    await within(screen.getByLabelText('Notifications')).findByText('Nouveau rendez-vous en ligne');
+    expect(playChime).toHaveBeenCalledExactlyOnceWith('booked');
+
+    await user.click(screen.getByRole('button', { name: 'Notifications activées' }));
+    await user.click(await screen.findByRole('switch', { name: 'Son' }));
+    expect(JSON.parse(localStorage.getItem(`cura.notifications.${USERS.secretary.id}`)!)).toMatchObject({ sound: false });
+    act(() => socket.fire('appointment.booked', booked('evt-s2')));
+    await waitFor(() => expect(within(screen.getByLabelText('Notifications')).getAllByRole('status')).toHaveLength(2));
+    expect(playChime).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole('switch', { name: 'Son' }));
+    expect(playChime).toHaveBeenCalledTimes(2);
   });
 
   it('médecin : reçoit aussi les alertes de son agenda', async () => {
