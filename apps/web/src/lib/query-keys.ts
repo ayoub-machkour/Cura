@@ -12,4 +12,8 @@ export const keys = {
   medicalProfile: (id: string) => ['patients', 'detail', id, 'medical'] as const,
   /** Liens famille d'un dossier (un rattachement change aussi la fiche du titulaire : invalider tous les « family »). */
   patientFamily: (id: string) => ['patients', 'detail', id, 'family'] as const,
+  /** Centre de notifications (historique + compteur) : invalidé à chaque événement temps réel. */
+  notifications: ['notifications'] as const,
+  notificationsList: ['notifications', 'list'] as const,
+  notificationsUnread: ['notifications', 'unread'] as const,
 };

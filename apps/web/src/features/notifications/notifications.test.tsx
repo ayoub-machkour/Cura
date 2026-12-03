@@ -31,7 +31,7 @@ const TYPE = {
   doctorId: null,
 };
 
-const booked = (id: string, source: 'mobile' | 'desk' = 'mobile') => ({
+const booked = (id: string, actor: 'patient' | 'cabinet' = 'patient') => ({
   id,
   type: 'appointment.booked',
   occurredAt: '2030-06-19T10:00:00Z',
@@ -44,18 +44,19 @@ const booked = (id: string, source: 'mobile' | 'desk' = 'mobile') => ({
     startsAt: '2030-06-20T09:30:00.000Z',
     endsAt: '2030-06-20T10:00:00.000Z',
     status: 'scheduled',
-    source,
+    source: actor === 'patient' ? 'mobile' : 'desk',
+    actor,
     version: 1,
   },
 });
 
-const cancelled = (id: string, cancelledBy: 'patient' | 'cabinet') => {
-  const event = booked(id);
-  return {
-    ...event,
-    type: 'appointment.cancelled',
-    data: { ...event.data, status: 'cancelled', previousStatus: 'confirmed', cancelledBy },
-  };
+const cancelled = (id: string, actor: 'patient' | 'cabinet') => {
+  const event = booked(id, actor);
+  return { ...event, type: 'appointment.cancelled', data: { ...event.data, status: 'cancelled', previousStatus: 'confirmed' } };
+};
+const confirmed = (id: string, actor: 'patient' | 'cabinet') => {
+  const event = booked(id, actor);
+  return { ...event, type: 'appointment.status_changed', data: { ...event.data, status: 'confirmed', previousStatus: 'scheduled' } };
 };
 
 const handlers = [
@@ -73,6 +74,11 @@ async function setup(user: UserDto = USERS.secretary) {
   return app;
 }
 
+async function openSettings(user: ReturnType<typeof renderApp>['user']) {
+  await user.click(screen.getByRole('button', { name: /^Notifications/ }));
+  await user.click(await screen.findByRole('button', { name: 'Réglages des notifications' }));
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(playChime).mockClear();
@@ -83,7 +89,7 @@ describe('notifications de réservation', () => {
     const { socket, user, router } = await setup();
     act(() => socket.fire('appointment.booked', booked('evt-1')));
 
-    const region = screen.getByLabelText('Notifications');
+    const region = screen.getByLabelText('Alertes en direct');
     expect(await within(region).findByText('Nouveau rendez-vous en ligne')).toBeInTheDocument();
     expect(within(region).getByText(/Amina El Amrani · .*20 juin 2030 à 09:30 · Consultation/)).toBeInTheDocument();
 
@@ -94,10 +100,10 @@ describe('notifications de réservation', () => {
 
   it('réservation saisie à l’accueil : pas d’alerte (on ne se notifie pas soi-même) ; même événement reçu deux fois : une seule alerte', async () => {
     const { socket } = await setup();
-    act(() => socket.fire('appointment.booked', booked('evt-desk', 'desk')));
+    act(() => socket.fire('appointment.booked', booked('evt-desk', 'cabinet')));
     act(() => socket.fire('appointment.booked', booked('evt-2')));
     act(() => socket.fire('appointment.booked', booked('evt-2')));
-    const region = screen.getByLabelText('Notifications');
+    const region = screen.getByLabelText('Alertes en direct');
     await within(region).findByText('Nouveau rendez-vous en ligne');
     await new Promise((r) => setTimeout(r, 50));
     expect(within(region).getAllByText('Nouveau rendez-vous en ligne')).toHaveLength(1);
@@ -105,14 +111,14 @@ describe('notifications de réservation', () => {
 
   it('désactivées depuis la cloche : plus aucune alerte, réglage mémorisé sur le poste', async () => {
     const { socket, user } = await setup();
-    await user.click(screen.getByRole('button', { name: 'Notifications activées' }));
+    await openSettings(user);
     await user.click(await screen.findByRole('switch', { name: 'Alertes dans l’application' }));
-    expect(screen.getByRole('button', { name: 'Notifications désactivées' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Alertes dans l’application' })).toHaveAttribute('aria-checked', 'false');
     expect(JSON.parse(localStorage.getItem(`cura.notifications.${USERS.secretary.id}`)!)).toMatchObject({ enabled: false });
 
     act(() => socket.fire('appointment.booked', booked('evt-3')));
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(screen.getByLabelText('Notifications')).queryByText('Nouveau rendez-vous en ligne')).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('Alertes en direct')).queryByText('Nouveau rendez-vous en ligne')).not.toBeInTheDocument();
   });
 
   it('notifications Windows : demandées à l’activation, envoyées seulement quand l’onglet est en arrière-plan', async () => {
@@ -129,14 +135,14 @@ describe('notifications de réservation', () => {
     }
     vi.stubGlobal('Notification', FakeNotification);
     const { socket, user } = await setup();
-    await user.click(screen.getByRole('button', { name: 'Notifications activées' }));
+    await openSettings(user);
     await user.click(await screen.findByRole('switch', { name: /Notifications de Windows/ }));
     expect(FakeNotification.requestPermission).toHaveBeenCalledOnce();
     expect(screen.getByRole('switch', { name: /Notifications de Windows/ })).toHaveAttribute('aria-checked', 'true');
 
     // Onglet affiché : l'alerte à l'écran suffit.
     act(() => socket.fire('appointment.booked', booked('evt-4')));
-    await within(screen.getByLabelText('Notifications')).findByText(/Amina El Amrani/);
+    await within(screen.getByLabelText('Alertes en direct')).findByText(/Amina El Amrani/);
     expect(shown).toHaveLength(0);
 
     // Onglet en arrière-plan : notification du système.
@@ -151,7 +157,7 @@ describe('notifications de réservation', () => {
     const { socket } = await setup();
     act(() => socket.fire('appointment.cancelled', cancelled('evt-c1', 'cabinet')));
     act(() => socket.fire('appointment.cancelled', cancelled('evt-c2', 'patient')));
-    const region = screen.getByLabelText('Notifications');
+    const region = screen.getByLabelText('Alertes en direct');
     expect(await within(region).findByText('Rendez-vous annulé par le patient')).toBeInTheDocument();
     expect(within(region).getByText(/Amina El Amrani · .*20 juin 2030 à 09:30/)).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
@@ -162,14 +168,14 @@ describe('notifications de réservation', () => {
   it('son : joué à chaque alerte, coupé depuis la cloche (aperçu quand on le réactive)', async () => {
     const { socket, user } = await setup();
     act(() => socket.fire('appointment.booked', booked('evt-s1')));
-    await within(screen.getByLabelText('Notifications')).findByText('Nouveau rendez-vous en ligne');
+    await within(screen.getByLabelText('Alertes en direct')).findByText('Nouveau rendez-vous en ligne');
     expect(playChime).toHaveBeenCalledExactlyOnceWith('booked');
 
-    await user.click(screen.getByRole('button', { name: 'Notifications activées' }));
+    await openSettings(user);
     await user.click(await screen.findByRole('switch', { name: 'Son' }));
     expect(JSON.parse(localStorage.getItem(`cura.notifications.${USERS.secretary.id}`)!)).toMatchObject({ sound: false });
     act(() => socket.fire('appointment.booked', booked('evt-s2')));
-    await waitFor(() => expect(within(screen.getByLabelText('Notifications')).getAllByRole('status')).toHaveLength(2));
+    await waitFor(() => expect(within(screen.getByLabelText('Alertes en direct')).getAllByRole('status')).toHaveLength(2));
     expect(playChime).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole('switch', { name: 'Son' }));
@@ -179,6 +185,126 @@ describe('notifications de réservation', () => {
   it('médecin : reçoit aussi les alertes de son agenda', async () => {
     const { socket } = await setup(USERS.doctor);
     act(() => socket.fire('appointment.booked', booked('evt-6')));
-    expect(await within(screen.getByLabelText('Notifications')).findByText('Nouveau rendez-vous en ligne')).toBeInTheDocument();
+    expect(await within(screen.getByLabelText('Alertes en direct')).findByText('Nouveau rendez-vous en ligne')).toBeInTheDocument();
+  });
+});
+
+describe('confirmations', () => {
+  it('le patient confirme sa présence → alerte ; confirmation saisie par le cabinet : rien', async () => {
+    const { socket } = await setup();
+    act(() => socket.fire('appointment.status_changed', confirmed('evt-k1', 'cabinet')));
+    act(() => socket.fire('appointment.status_changed', confirmed('evt-k2', 'patient')));
+    const region = screen.getByLabelText('Alertes en direct');
+    expect(await within(region).findByText('Présence confirmée par le patient')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(region).getAllByRole('status')).toHaveLength(1);
+  });
+});
+
+const notif = (id: number, patch: Record<string, unknown> = {}) => ({
+  id: String(id),
+  kind: 'booked_online',
+  createdAt: new Date(Date.now() - id * 60_000).toISOString(),
+  read: false,
+  patient: { id: PATIENT.id, firstName: 'Amina', lastName: 'El Amrani' },
+  doctorId: DOCTOR.id,
+  appointmentId: 'c0000000-0000-4000-8000-000000000001',
+  appointmentTypeId: TYPE.id,
+  startsAt: '2030-06-20T09:30:00.000Z',
+  ...patch,
+});
+
+describe('historique (cloche)', () => {
+  function historyHandlers(state: { unread: number; reads: string[]; readAll: number; cursors: (string | null)[] }) {
+    return [
+      http.get(api('/notifications/unread-count'), () => HttpResponse.json({ count: state.unread })),
+      http.get(api('/notifications'), ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        state.cursors.push(cursor);
+        return cursor
+          ? HttpResponse.json(page([notif(3, { kind: 'cancelled_by_patient', read: true })]))
+          : HttpResponse.json(page([notif(1), notif(2, { kind: 'confirmed_by_patient', read: true })], 'next-cursor'));
+      }),
+      http.post(api('/notifications/:id/read'), ({ params }) => {
+        state.reads.push(String(params.id));
+        state.unread = Math.max(0, state.unread - 1);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(api('/notifications/read-all'), () => {
+        state.readAll++;
+        state.unread = 0;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ];
+  }
+
+  it('pastille des non lues ; liste du plus récent au plus ancien ; « Voir plus » charge la page suivante', async () => {
+    const state = { unread: 1, reads: [], readAll: 0, cursors: [] as (string | null)[] };
+    const { user } = renderApp('/file', { user: USERS.secretary, handlers: [...handlers, ...historyHandlers(state)] });
+    const bell = await screen.findByRole('button', { name: 'Notifications, 1 non lue' });
+    await user.click(bell);
+
+    const list = await screen.findByRole('list', { name: 'Historique des notifications' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]!).getByText('Nouveau rendez-vous en ligne')).toBeInTheDocument();
+    expect(within(items[0]!).getByText(/Amina El Amrani · .*20 juin 2030 à 09:30 · Consultation/)).toBeInTheDocument();
+    expect(within(items[0]!).getByText('Non lue')).toBeInTheDocument();
+    expect(within(items[0]!).getByText('il y a 1 min')).toBeInTheDocument();
+    expect(within(items[1]!).getByText('Présence confirmée par le patient')).toBeInTheDocument();
+    expect(within(items[1]!).queryByText('Non lue')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Voir plus' }));
+    expect(await within(list).findByText('Rendez-vous annulé par le patient')).toBeInTheDocument();
+    expect(state.cursors).toEqual([null, 'next-cursor']);
+    expect(screen.queryByRole('button', { name: 'Voir plus' })).not.toBeInTheDocument();
+  });
+
+  it('cliquer une notification : marquée lue et ouverture de l’agenda du jour', async () => {
+    const state = { unread: 1, reads: [] as string[], readAll: 0, cursors: [] };
+    const { user, router } = renderApp('/file', { user: USERS.secretary, handlers: [...handlers, ...historyHandlers(state)] });
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 non lue' }));
+    await user.click(await screen.findByRole('button', { name: /Nouveau rendez-vous en ligne/ }));
+
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe('/agenda?jour=2030-06-20'));
+    expect(state.reads).toEqual(['1']);
+    expect(await screen.findByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    // Déjà lue : pas de nouvel appel.
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    await user.click(await screen.findByRole('button', { name: /Présence confirmée par le patient/ }));
+    expect(state.reads).toEqual(['1']);
+  });
+
+  it('« Tout marquer comme lu » ; désactivé quand tout est lu', async () => {
+    const state = { unread: 150, reads: [], readAll: 0, cursors: [] };
+    const { user } = renderApp('/file', { user: USERS.secretary, handlers: [...handlers, ...historyHandlers(state)] });
+    const bell = await screen.findByRole('button', { name: 'Notifications, 99+ non lues' });
+    expect(within(bell).getByText('99+')).toBeInTheDocument();
+    await user.click(bell);
+    await user.click(await screen.findByRole('button', { name: 'Tout marquer comme lu' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tout marquer comme lu' })).toBeDisabled());
+    expect(state.readAll).toBe(1);
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+  });
+
+  it('un événement en direct met à jour la pastille, même alertes coupées', async () => {
+    const state = { unread: 0, reads: [], readAll: 0, cursors: [] };
+    const app = renderApp('/file', { user: USERS.secretary, handlers: [...handlers, ...historyHandlers(state)] });
+    await screen.findByRole('heading', { name: 'File d’attente' });
+    act(() => app.socket.serverConnect());
+    await openSettings(app.user);
+    await app.user.click(await screen.findByRole('switch', { name: 'Alertes dans l’application' }));
+    await app.user.keyboard('{Escape}');
+
+    state.unread = 1;
+    act(() => app.socket.fire('appointment.booked', booked('evt-live')));
+    expect(await screen.findByRole('button', { name: 'Notifications, 1 non lue' })).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Alertes en direct')).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('historique vide : message clair', async () => {
+    const { user } = await setup();
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(await screen.findByText('Aucune notification pour le moment.')).toBeInTheDocument();
   });
 });

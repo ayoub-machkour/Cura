@@ -1,5 +1,5 @@
 import type { NotificationKindValue } from '../constraints';
-import { formatDayLong, formatTime } from './dates';
+import { formatDateShort, formatDayLong, formatTime } from './dates';
 
 export interface NotificationView {
   title: string;
@@ -33,4 +33,19 @@ export function describeNotification(
     case 'confirmed_by_cabinet':
       return { title: 'Rendez-vous confirmé par le cabinet', body: line(`Pour ${ctx.who}`) };
   }
+}
+
+/**
+ * Ancienneté d'une notification, façon fil d'actualité : « à l’instant », « il y a 5 min »,
+ * « il y a 3 h », « hier à 14:05 », puis la date (dans le fuseau du cabinet).
+ */
+export function formatTimeAgo(iso: string, tz: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'à l’instant';
+  if (minutes < 60) return `il y a ${minutes} min`;
+  if (minutes < 6 * 60) return `il y a ${Math.floor(minutes / 60)} h`;
+  const day = (d: string | Date) => formatDateShort(d, tz);
+  if (day(iso) === day(now)) return `aujourd’hui à ${formatTime(iso, tz)}`;
+  if (day(iso) === day(new Date(now.getTime() - 86_400_000))) return `hier à ${formatTime(iso, tz)}`;
+  return `${day(iso)} à ${formatTime(iso, tz)}`;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTIFICATION_KINDS } from '../constraints';
-import { describeNotification } from './notifications';
+import { describeNotification, formatTimeAgo } from './notifications';
 
 const AT = '2030-06-20T09:30:00.000Z';
 
@@ -25,5 +25,21 @@ describe('describeNotification', () => {
       expect(title.length).toBeGreaterThan(5);
       expect(`${title}${body}`).not.toContain('\u2014');
     }
+  });
+});
+
+describe('formatTimeAgo', () => {
+  const now = new Date('2030-06-20T18:00:00.000Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  it.each([
+    [ago(20_000), 'à l’instant'],
+    [ago(5 * 60_000), 'il y a 5 min'],
+    [ago(59 * 60_000), 'il y a 59 min'],
+    [ago(3 * 3_600_000 + 60_000), 'il y a 3 h'],
+    ['2030-06-20T08:15:00.000Z', 'aujourd’hui à 08:15'],
+    ['2030-06-19T14:05:00.000Z', 'hier à 14:05'],
+    ['2030-06-12T14:05:00.000Z', '12/06/2030 à 14:05'],
+  ])('%s → %s', (iso, expected) => {
+    expect(formatTimeAgo(iso, 'UTC', now)).toBe(expected);
   });
 });

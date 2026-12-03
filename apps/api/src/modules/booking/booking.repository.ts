@@ -5,7 +5,7 @@
  */
 import type { Pool } from 'pg';
 import type { AppointmentEventData, AppointmentStatus } from '@cura/shared';
-import { deriveNotification } from '../notifications/derive';
+import { deriveNotification } from '@cura/shared';
 import type { NotificationsRepository } from '../notifications/notifications.repository';
 import { type Db, isPgError, PgErrorCode } from '../../infra/db/transaction';
 import { ConflictError, UnauthorizedError } from '../../common/errors';

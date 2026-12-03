@@ -1,4 +1,5 @@
-import type { AppointmentEventData, NotificationKindValue } from '@cura/shared';
+import type { NotificationKindValue } from '../constraints';
+import type { AppointmentEventData } from '../schemas/realtime';
 
 export interface DerivedNotification {
   audience: 'cabinet' | 'patient';
