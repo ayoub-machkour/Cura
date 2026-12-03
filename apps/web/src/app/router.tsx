@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { Spinner } from '@/components/ui/feedback';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AppShell } from './AppShell';
+import { RouteError } from './RouteError';
 import { RequireRole, RequireSession } from './guards';
 import { NAVIGATION, type NavPath } from './navigation';
 
@@ -23,9 +24,10 @@ const PAGES: Record<NavPath, ComponentType> = {
 };
 
 export const routes: RouteObject[] = [
-  { path: '/connexion', element: <LoginPage /> },
+  { path: '/connexion', element: <LoginPage />, errorElement: <RouteError /> },
   {
     path: '/',
+    errorElement: <RouteError />,
     element: (
       <RequireSession>
         <AppShell />
