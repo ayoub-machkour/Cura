@@ -43,6 +43,7 @@ function AppTabs() {
     >
       <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('home-outline') }} />
       <Tabs.Screen name="reserver" options={{ title: 'Réserver', tabBarIcon: icon('calendar-outline') }} />
+      <Tabs.Screen name="sante" options={{ title: 'Santé', tabBarIcon: icon('heart-outline') }} />
       <Tabs.Screen
         name="notifications"
         options={{

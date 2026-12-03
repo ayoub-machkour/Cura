@@ -183,7 +183,7 @@ function TransformedField({
   toText,
   mask,
   ...input
-}: FieldProps & { toValue: (t: string) => string; toText: (v: string) => string; mask?: (t: string) => string }) {
+}: FieldProps & { toValue: (t: string) => unknown; toText: (v: never) => string; mask?: (t: string) => string }) {
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
   return (
@@ -216,17 +216,20 @@ function TransformedInput({
   mask = (t) => t,
   input,
 }: {
-  field: { value: unknown; onChange: (v: string) => void; onBlur: () => void };
+  field: { value: unknown; onChange: (v: unknown) => void; onBlur: () => void };
   label: string;
   hint?: string;
   error?: string;
-  toValue: (t: string) => string;
-  toText: (v: string) => string;
+  toValue: (t: string) => unknown;
+  /** Valeur du formulaire → texte affiché (la valeur n'est jamais vide ici). */
+  toText: (v: never) => string;
   /** Mise en forme pendant la frappe (ex. ajout automatique des « / » d'une date). */
   mask?: (t: string) => string;
   input: Omit<TextInputProps, 'value' | 'onChangeText'>;
 }) {
-  const [shown, setShown] = useState(() => (typeof field.value === 'string' && field.value ? toText(field.value) : ''));
+  const [shown, setShown] = useState(() =>
+    field.value === undefined || field.value === null || field.value === '' ? '' : toText(field.value as never),
+  );
   return (
     <FieldShell label={label} hint={hint} error={error}>
       <Input
@@ -256,7 +259,7 @@ export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
       hint="Numéro marocain : fixe ou mobile"
       {...props}
       toValue={normalizePhone}
-      toText={(v) => v}
+      toText={(v: string) => v}
     />
   );
 }
@@ -272,7 +275,27 @@ export function DateField(props: Omit<FieldProps, 'keyboardType'>) {
       {...props}
       mask={maskDateInput}
       toValue={frDateToIso}
-      toText={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatBirthDate(v) : v)}
+      toText={(v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? formatBirthDate(v) : v)}
+    />
+  );
+}
+
+/**
+ * Nombre (année, taille, poids) : virgule ou point acceptés (« 72,5 »), envoyé comme nombre.
+ * Un texte qui n'est pas un nombre est transmis tel quel : le schéma partagé le refuse avec son message.
+ */
+export function NumberField({ decimal = false, ...props }: Omit<FieldProps, 'keyboardType'> & { decimal?: boolean }) {
+  return (
+    <TransformedField
+      keyboardType={decimal ? 'decimal-pad' : 'number-pad'}
+      {...props}
+      toValue={(t) => {
+        const clean = t.trim().replace(',', '.');
+        if (clean === '') return null;
+        const n = Number(clean);
+        return Number.isFinite(n) ? n : t;
+      }}
+      toText={(v: number) => String(v).replace('.', ',')}
     />
   );
 }
