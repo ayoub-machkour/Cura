@@ -1,4 +1,4 @@
-import { CreatePatientRequest, type PatientDto } from '@cura/shared';
+import { CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
 import { ArrowLeft, CalendarX, KeyRound, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -10,7 +10,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { LoadMore } from '@/components/ui/load-more';
-import { useAppointmentTypeMap } from '@/features/appointments/api';
+import { canDo, useAppointmentTypeMap } from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
@@ -20,6 +20,7 @@ import { formatPhone, SEX_LABELS } from '@cura/shared';
 import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
+import { FollowUpDialog, type FollowUpOrigin } from '@/features/followups/FollowUpDialog';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
 
@@ -72,7 +73,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
       )}
 
-      <Visits patientId={patient.id} />
+      <Visits patient={patient} canPlan={canDo(user.role, 'book')} />
 
       {/* Stagiaire : consultation seulement (l'API refuse aussi ces actions). */}
       {readOnly ? (
@@ -139,9 +140,11 @@ function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () 
   );
 }
 
-function Visits({ patientId }: { patientId: string }) {
+/** Rendez-vous du patient ; après une visite, le cabinet peut fixer le contrôle suivant. */
+function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean }) {
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
-  const visits = usePatientAppointments(patientId, scope);
+  const [followUp, setFollowUp] = useState<{ origin: FollowUpOrigin; doctor: DoctorDto } | null>(null);
+  const visits = usePatientAppointments(patient.id, scope);
   const types = useAppointmentTypeMap(null);
   const { doctors } = useDoctorContext();
   const doctorById = new Map(doctors.map((d) => [d.id, d]));
@@ -189,9 +192,31 @@ function Visits({ patientId }: { patientId: string }) {
                     {formatDateShort(a.startsAt, tz)} <span className="text-ink-muted">{formatTime(a.startsAt, tz)}</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate">{types.get(a.appointmentTypeId)?.label ?? 'Soin'}</p>
+                    <p className="flex items-center gap-2 truncate">
+                      {types.get(a.appointmentTypeId)?.label ?? 'Soin'}
+                      {a.followUpOfId && <Badge tone="info">Contrôle</Badge>}
+                    </p>
                     <p className="text-xs text-ink-muted">{doctor ? doctorName(doctor) : ''}</p>
                   </div>
+                  {canPlan && doctor && a.status === 'completed' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setFollowUp({
+                          doctor,
+                          origin: {
+                            appointmentId: a.id,
+                            appointmentTypeId: a.appointmentTypeId,
+                            patientId: patient.id,
+                            patientName: fullName(patient),
+                          },
+                        })
+                      }
+                    >
+                      Planifier un contrôle
+                    </Button>
+                  )}
                   <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
                 </li>
               );
@@ -200,6 +225,7 @@ function Visits({ patientId }: { patientId: string }) {
           <LoadMore hasMore={visits.hasNextPage} loading={visits.isFetchingNextPage} onLoad={() => void visits.fetchNextPage()} />
         </>
       )}
+      {followUp && <FollowUpDialog doctor={followUp.doctor} origin={followUp.origin} onClose={() => setFollowUp(null)} />}
     </Card>
   );
 }

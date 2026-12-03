@@ -11,6 +11,7 @@ import { useCurrentUser } from '@/features/auth/session';
 import { canDo, useAppointmentTypeMap, useCancelAppointment, useVisitTransition, type VisitAction } from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
+import { FollowUpDialog, type FollowUpOrigin } from '@/features/followups/FollowUpDialog';
 import { ApiError } from '@/lib/api/client';
 import { useApi } from '@/lib/api/provider';
 import { durationSince, formatDayLong, formatTime } from '@cura/shared';
@@ -45,6 +46,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   useDoctorLive(doctor.id);
   const types = useAppointmentTypeMap(doctor.id);
   const [walkIn, setWalkIn] = useState(false);
+  const [followUp, setFollowUp] = useState<FollowUpOrigin | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const queue = useQuery({
@@ -124,7 +126,27 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
             entry={inConsultation}
             icon={<Stethoscope className="size-5 text-primary" aria-hidden />}
             detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · depuis ${durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now)}`}
-            actions={action(inConsultation, 'complete', 'Terminer la consultation', 'primary')}
+            actions={
+              <>
+                {can('book') && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setFollowUp({
+                        appointmentId: inConsultation.appointmentId,
+                        appointmentTypeId: inConsultation.appointmentTypeId,
+                        patientId: inConsultation.patientId,
+                        patientName: `${inConsultation.patientFirstName} ${inConsultation.patientLastName}`,
+                      })
+                    }
+                  >
+                    Planifier un contrôle
+                  </Button>
+                )}
+                {action(inConsultation, 'complete', 'Terminer la consultation', 'primary')}
+              </>
+            }
           />
         ) : (
           <p className="px-5 py-4 text-ink-muted">Personne en consultation.</p>
@@ -208,6 +230,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
       </div>
 
       <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
+      <FollowUpDialog doctor={doctor} origin={followUp} onClose={() => setFollowUp(null)} />
     </div>
   );
 }

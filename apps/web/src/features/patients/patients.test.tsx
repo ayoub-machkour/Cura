@@ -129,6 +129,27 @@ describe('dossier patient', () => {
     const past = await screen.findByRole('list', { name: 'Historique des visites' });
     expect(past).toHaveTextContent('02/03/2029');
     expect(past).toHaveTextContent('Terminé');
+
+    // Après une visite terminée : le cabinet fixe le contrôle suivant.
+    await user.click(within(past).getByRole('button', { name: 'Planifier un contrôle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Planifier un contrôle' });
+    expect(within(dialog).getByText('Pour Amina Amrani')).toBeInTheDocument();
+  });
+
+  it('stagiaire : historique consultable, sans planification de contrôle', async () => {
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.intern,
+      handlers: [
+        http.get(api('/patients/:id/medical-profile'), () =>
+          HttpResponse.json({ code: 'NOT_FOUND', message: 'Aucun profil' }, { status: 404 }),
+        ),
+        ...recordHandlers(),
+      ],
+    });
+    await user.click(await screen.findByRole('tab', { name: 'Historique' }));
+    const past = await screen.findByRole('list', { name: 'Historique des visites' });
+    expect(past).toHaveTextContent('Terminé');
+    expect(within(past).queryByRole('button', { name: 'Planifier un contrôle' })).not.toBeInTheDocument();
   });
 
   it('modification : vider l’email l’efface réellement ; un champ obligatoire vide est refusé', async () => {

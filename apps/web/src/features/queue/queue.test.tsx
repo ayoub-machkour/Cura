@@ -271,3 +271,87 @@ describe('patient sans rendez-vous', () => {
     expect(createdPatient).toEqual({ firstName: 'Amina', lastName: 'Amrani', birthDate: '1990-04-12', phone: '+212612345678' });
   });
 });
+
+describe('contrôle fixé par le médecin', () => {
+  const slot = (id: number, startsAt: string) => ({
+    id: `a0000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+    doctorId: DOCTOR.id,
+    startsAt,
+    endsAt: new Date(new Date(startsAt).getTime() + 20 * 60_000).toISOString(),
+  });
+  const SLOTS = [slot(1, '2030-02-19T09:00:00.000Z'), slot(2, '2030-02-19T09:20:00.000Z'), slot(3, '2030-02-21T14:00:00.000Z')];
+
+  it('depuis la consultation en cours : délai en un clic, créneau, même soin par défaut ; rattaché à la visite', async () => {
+    const booked: Record<string, unknown>[] = [];
+    const slotQueries: string[] = [];
+    const { user } = renderApp('/file', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api(`/doctors/${DOCTOR.id}/slots`), ({ request }) => {
+          slotQueries.push(new URL(request.url).searchParams.get('from')!);
+          return HttpResponse.json(page(SLOTS));
+        }),
+        http.post(api('/appointments'), async ({ request }) => {
+          booked.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json({}, { status: 201 });
+        }),
+        ...queueHandlers(),
+      ],
+    });
+    await user.click(within(await row('Omar Tazi')).getByRole('button', { name: 'Planifier un contrôle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Planifier un contrôle' });
+    expect(within(dialog).getByText('Pour Omar Tazi')).toBeInTheDocument();
+    // « 1 mois » proposé par défaut ; « 3 mois » recharge les créneaux de la semaine visée.
+    expect(within(dialog).getByRole('button', { name: '1 mois' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(dialog).getByRole('button', { name: '3 mois' }));
+    await waitFor(() => expect(new Set(slotQueries).size).toBe(2));
+
+    // Créneaux groupés par jour.
+    const slots = within(dialog).getByRole('region', { name: 'Créneaux libres' });
+    expect(await within(slots).findAllByRole('button', { name: /mardi 19 février 2030 à/ })).toHaveLength(2);
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier le contrôle' }));
+    expect(await within(dialog).findByText('Choisissez un créneau.')).toBeInTheDocument();
+    expect(booked).toEqual([]);
+
+    await user.click(within(slots).getByRole('button', { name: /jeudi 21 février 2030 à/ }));
+    expect(within(dialog).getByRole('combobox', { name: /Soin/ })).toHaveValue(TYPE.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier le contrôle' }));
+
+    expect(await within(dialog).findByText('Contrôle planifié')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Omar Tazi le voit dans son application/)).toBeInTheDocument();
+    expect(booked).toEqual([
+      {
+        slotId: SLOTS[2]!.id,
+        patientId: QUEUE.inConsultation!.patientId,
+        followUpOfId: QUEUE.inConsultation!.appointmentId,
+        appointmentTypeId: TYPE.id,
+        idempotencyKey: expect.any(String),
+      },
+    ]);
+  });
+
+  it('créneau pris entre-temps : explication, liste rechargée, rien n’est réservé à la place du médecin', async () => {
+    const { user } = renderApp('/file', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api(`/doctors/${DOCTOR.id}/slots`), () => HttpResponse.json(page(SLOTS))),
+        http.post(api('/appointments'), () =>
+          HttpResponse.json({ code: 'SLOT_UNAVAILABLE', message: 'Créneau pris', reason: 'TAKEN', alternatives: [] }, { status: 409 }),
+        ),
+        ...queueHandlers(),
+      ],
+    });
+    await user.click(within(await row('Omar Tazi')).getByRole('button', { name: 'Planifier un contrôle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Planifier un contrôle' });
+    await user.click((await within(dialog).findAllByRole('button', { name: /mardi 19 février 2030 à/ }))[0]!);
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier le contrôle' }));
+    expect(await within(dialog).findByText('Ce créneau vient d’être pris. Choisissez-en un autre.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Contrôle planifié')).not.toBeInTheDocument();
+  });
+
+  it('stagiaire : pas de planification (consultation seulement)', async () => {
+    renderApp('/file', { user: USERS.intern, handlers: queueHandlers() });
+    expect(await screen.findByText('Omar Tazi')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Planifier un contrôle' })).not.toBeInTheDocument();
+  });
+});
