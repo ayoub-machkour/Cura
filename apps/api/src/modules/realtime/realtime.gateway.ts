@@ -125,6 +125,9 @@ export const realtimeGateway = fp<RealtimeOptions>(
 
     const pub = redis.duplicate();
     const sub = redis.duplicate();
+    // L'adaptateur s'abonne sans attendre : connexions prêtes d'abord, sinon un arrêt rapide
+    // (tests, redémarrage) ferait échouer ces abonnements sans que personne ne récupère l'erreur.
+    await Promise.all([whenReady(pub), whenReady(sub)]);
     io.adapter(createAdapter(pub, sub, { key: `${keyPrefix}socket.io` }));
 
     io.use(async (socket, next) => {
@@ -250,3 +253,18 @@ export const realtimeGateway = fp<RealtimeOptions>(
   },
   { name: 'realtime-gateway', dependencies: ['@fastify/cookie'] },
 );
+
+/** Attend la connexion Redis (5 s au plus : si Redis est absent, l'API démarre quand même, en mode dégradé). */
+function whenReady(client: Redis, timeoutMs = 5_000): Promise<void> {
+  if (client.status === 'ready') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      client.off('ready', done);
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    timer.unref();
+    client.once('ready', done);
+  });
+}
