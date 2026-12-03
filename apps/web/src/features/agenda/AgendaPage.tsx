@@ -1,6 +1,6 @@
 import type { DoctorDto } from '@cura/shared';
 import { addDays, formatDayLong, localDate } from '@cura/shared';
-import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List } from 'lucide-react';
+import { CalendarDays, CalendarSearch, ChevronLeft, ChevronRight, Columns3, List } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Spinner } from '@/components/ui/feedback';
@@ -12,6 +12,7 @@ import { useDoctorLive } from '@/lib/realtime';
 import { cn } from '@/lib/cn';
 import { useDayAgenda, weekStart } from './api';
 import { DayView } from './DayView';
+import { FreeSlotsView } from './FreeSlotsView';
 import { WeekGrid, WeekList } from './WeekViews';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,6 +21,7 @@ export const VIEWS = [
   { id: 'jour', label: 'Jour', icon: CalendarDays },
   { id: 'semaine', label: 'Semaine', icon: Columns3 },
   { id: 'liste', label: 'Liste', icon: List },
+  { id: 'libres', label: 'Créneaux libres', icon: CalendarSearch },
 ] as const;
 export type AgendaView = (typeof VIEWS)[number]['id'];
 const isView = (v: string | null): v is AgendaView => VIEWS.some((x) => x.id === v);
@@ -72,6 +74,8 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
     go({ view: v });
   };
   const step = view === 'jour' ? 1 : 7;
+  // Recherche de disponibilités : jamais dans le passé.
+  const searchFrom = date < today ? today : date;
   const isCurrent = view === 'jour' ? date === today : start === weekStart(today);
 
   useDoctorLive(doctor.id);
@@ -83,6 +87,8 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
           <h1 className="text-xl font-semibold">Agenda</h1>
           {view === 'jour' ? (
             <DaySummary doctor={doctor} date={date} />
+          ) : view === 'libres' ? (
+            <p className="mt-0.5 text-ink-muted">À partir du {formatDayLong(`${searchFrom}T12:00:00Z`, 'UTC')}</p>
           ) : (
             <p className="mt-0.5 text-ink-muted first-letter:uppercase">
               Semaine du {formatDayLong(`${start}T12:00:00Z`, 'UTC')} au {formatDayLong(`${addDays(start, 6)}T12:00:00Z`, 'UTC')}
@@ -142,6 +148,7 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
 
       {view === 'jour' && <DayView doctor={doctor} date={date} today={today} />}
       {view === 'semaine' && <WeekGrid doctor={doctor} start={start} today={today} onOpenDay={(d) => go({ date: d, view: 'jour' })} />}
+      {view === 'libres' && <FreeSlotsView doctor={doctor} from={searchFrom} />}
       {view === 'liste' && <WeekList doctor={doctor} start={start} today={today} onOpenDay={(d) => go({ date: d, view: 'jour' })} />}
     </div>
   );

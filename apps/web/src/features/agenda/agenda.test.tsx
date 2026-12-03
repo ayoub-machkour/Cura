@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { api, DOCTOR, page, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
+import { filterSlots } from './FreeSlotsView';
 
 const DAY = '2030-06-20';
 const CONSULT: AppointmentTypeDto = {
@@ -293,5 +294,64 @@ describe('affichages de l’agenda', () => {
     renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Liste' })).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('créneaux libres (question au guichet : « avez-vous quelque chose dans les 15 jours ? »)', () => {
+  const at = (id: number, iso: string, minutes = 30): SlotDto => ({
+    id: `a0000000-0000-4000-8000-0000000001${String(id).padStart(2, '0')}`,
+    doctorId: DOCTOR.id,
+    startsAt: iso,
+    endsAt: new Date(new Date(iso).getTime() + minutes * 60_000).toISOString(),
+  });
+  const MORNING = at(1, '2030-06-24T09:00:00.000Z');
+  const AFTERNOON = at(2, '2030-06-24T15:00:00.000Z');
+  const LATER = at(3, '2030-07-01T10:00:00.000Z', 90);
+
+  it('filtre pur : matin / après-midi (heure du cabinet) et durée du soin', () => {
+    const all = [MORNING, AFTERNOON, LATER];
+    expect(filterSlots(all, 'UTC', 'morning')).toEqual([MORNING, LATER]);
+    expect(filterSlots(all, 'UTC', 'afternoon')).toEqual([AFTERNOON]);
+    expect(filterSlots(all, 'UTC', 'all', 60)).toEqual([LATER]);
+    // Heure du cabinet, pas UTC : 11:30 UTC = 13:30 à Paris en été.
+    expect(filterSlots([at(4, '2030-06-24T11:30:00.000Z')], 'Europe/Paris', 'afternoon')).toHaveLength(1);
+  });
+
+  it('période en un clic, matin seulement, soin long ; réserver depuis la liste', async () => {
+    const queries: URL[] = [];
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}&vue=libres`, {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api(`/doctors/${DOCTOR.id}/slots`), ({ request }) => {
+          queries.push(new URL(request.url));
+          return HttpResponse.json(page([MORNING, AFTERNOON, LATER]));
+        }),
+        ...handlers,
+      ],
+    });
+    // 2 semaines par défaut, à partir du jour affiché.
+    expect(await screen.findByRole('status', { name: 'Résultat de la recherche' })).toHaveTextContent('3 créneaux libres');
+    expect(queries.at(-1)!.searchParams.get('from')).toBe('2030-06-20T00:00:00.000Z');
+    expect(queries.at(-1)!.searchParams.get('to')).toBe('2030-07-04T00:00:00.000Z');
+
+    await user.click(screen.getByRole('button', { name: '1 mois' }));
+    await waitFor(() => expect(queries.at(-1)!.searchParams.get('to')).toBe('2030-07-21T00:00:00.000Z'));
+
+    await user.click(screen.getByRole('button', { name: 'Matin' }));
+    expect(screen.getByRole('status', { name: 'Résultat de la recherche' })).toHaveTextContent('2 créneaux libres');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Soin' }), LONG.id);
+    expect(screen.getByRole('status', { name: 'Résultat de la recherche' })).toHaveTextContent('1 créneau libre');
+    expect(screen.getByRole('status', { name: 'Résultat de la recherche' })).toHaveTextContent('Premier : lundi 1 juillet 2030 à 10:00');
+
+    await user.click(screen.getByRole('button', { name: 'Réserver lundi 1 juillet 2030 à 10:00' }));
+    expect(await screen.findByRole('dialog', { name: 'Nouveau rendez-vous' })).toBeInTheDocument();
+  });
+
+  it('stagiaire : consulte les disponibilités sans pouvoir réserver', async () => {
+    const { handlers } = agendaHandlers({ slots: [MORNING] });
+    renderApp(`/agenda?jour=${DAY}&vue=libres`, { user: USERS.intern, handlers });
+    expect(await screen.findByRole('status', { name: 'Résultat de la recherche' })).toHaveTextContent('1 créneau libre');
+    expect(screen.queryByRole('button', { name: /^Réserver/ })).not.toBeInTheDocument();
   });
 });

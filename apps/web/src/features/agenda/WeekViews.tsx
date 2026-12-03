@@ -7,22 +7,12 @@ import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { useAppointmentTypeMap } from '@/features/appointments/api';
 import { ACTIVE_STATUSES, STATUS } from '@/features/appointments/status';
 import { cn } from '@/lib/cn';
-import { daysFrom, useRangeAgenda } from './api';
+import { byDay, daysFrom, useRangeAgenda } from './api';
 
 const WEEK = 7;
 const dayHeader = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayShort = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
-
-/** Éléments regroupés par jour local du cabinet. */
-export function byDay<T extends { startsAt: string }>(items: readonly T[], tz: string): Map<string, T[]> {
-  const days = new Map<string, T[]>();
-  for (const item of [...items].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
-    const day = localDate(new Date(item.startsAt), tz);
-    days.set(day, [...(days.get(day) ?? []), item]);
-  }
-  return days;
-}
 
 interface WeekProps {
   doctor: DoctorDto;

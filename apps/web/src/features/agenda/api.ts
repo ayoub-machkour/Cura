@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/client';
 import { fetchAllPages } from '@/lib/api/paginate';
 import { useApi } from '@/lib/api/provider';
-import { addDays, startOfLocalDay } from '@cura/shared';
+import { addDays, localDate, startOfLocalDay } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 
 /** Bornes UTC d'une journée locale du cabinet. */
@@ -29,6 +29,27 @@ export function weekStart(date: string): string {
 
 /** Les `days` jours qui commencent à `fromDate`. */
 export const daysFrom = (fromDate: string, days: number) => Array.from({ length: days }, (_, i) => addDays(fromDate, i));
+
+/** Éléments regroupés par jour local du cabinet, dans l'ordre chronologique. */
+export function byDay<T extends { startsAt: string }>(items: readonly T[], tz: string): Map<string, T[]> {
+  const days = new Map<string, T[]>();
+  for (const item of [...items].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    const day = localDate(new Date(item.startsAt), tz);
+    days.set(day, [...(days.get(day) ?? []), item]);
+  }
+  return days;
+}
+
+/** Créneaux libres de `days` jours à partir de `fromDate` (sans les rendez-vous). */
+export function useFreeSlots(doctor: DoctorDto, fromDate: string, days: number) {
+  const api = useApi();
+  const from = dayBounds(fromDate, doctor.timezone).from;
+  const to = dayBounds(addDays(fromDate, days - 1), doctor.timezone).to;
+  return useQuery({
+    queryKey: keys.slots(doctor.id, from, to),
+    queryFn: ({ signal }) => fetchAllPages<SlotDto>(api, `/doctors/${doctor.id}/slots`, { from, to }, signal),
+  });
+}
 
 export function useDayAgenda(doctor: DoctorDto, date: string) {
   return useRangeAgenda(doctor, date, 1);

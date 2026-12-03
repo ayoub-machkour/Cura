@@ -1,5 +1,4 @@
 import { addDays, BookAppointmentRequest, type DoctorDto, formatDayLong, formatTime, localDate, type SlotDto } from '@cura/shared';
-import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Form, SelectField, TextareaField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -7,12 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
-import { dayBounds, slotConflict, useBookAppointment } from '@/features/agenda/api';
+import { byDay, dayBounds, slotConflict, useBookAppointment, useFreeSlots } from '@/features/agenda/api';
 import { useAppointmentTypes } from '@/features/appointments/api';
-import { fetchAllPages } from '@/lib/api/paginate';
-import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { keys } from '@/lib/query-keys';
 
 /** Délais usuels d'un contrôle : un clic suffit, la date reste ajustable. */
 export const DELAYS = [
@@ -69,26 +65,6 @@ export function FollowUpDialog({ doctor, origin, onClose }: { doctor: DoctorDto;
   );
 }
 
-function useFreeSlots(doctor: DoctorDto, fromDate: string) {
-  const api = useApi();
-  const from = dayBounds(fromDate, doctor.timezone).from;
-  const to = dayBounds(addDays(fromDate, WINDOW_DAYS - 1), doctor.timezone).to;
-  return useQuery({
-    queryKey: keys.slots(doctor.id, from, to),
-    queryFn: ({ signal }) => fetchAllPages<SlotDto>(api, `/doctors/${doctor.id}/slots`, { from, to }, signal),
-  });
-}
-
-/** Créneaux regroupés par jour local du cabinet, dans l'ordre. */
-export function slotsByDay(slots: readonly SlotDto[], tz: string): [string, SlotDto[]][] {
-  const days = new Map<string, SlotDto[]>();
-  for (const s of [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
-    const day = localDate(new Date(s.startsAt), tz);
-    days.set(day, [...(days.get(day) ?? []), s]);
-  }
-  return [...days];
-}
-
 function FollowUpForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin: FollowUpOrigin; onBooked: (slot: SlotDto) => void }) {
   const tz = doctor.timezone;
   const today = localDate(new Date(), tz);
@@ -96,7 +72,7 @@ function FollowUpForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
   const [fromDate, setFromDate] = useState(addDays(today, DELAYS[2].days));
   const [slot, setSlot] = useState<SlotDto | null>(null);
   const [taken, setTaken] = useState(false);
-  const slots = useFreeSlots(doctor, fromDate);
+  const slots = useFreeSlots(doctor, fromDate, WINDOW_DAYS);
   const book = useBookAppointment(doctor.id);
   const { data: types = [] } = useAppointmentTypes(doctor.id);
   const form = useZodForm(BookAppointmentRequest, {
@@ -188,7 +164,7 @@ function FollowUpForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
             {formatDayLong(dayBounds(addDays(fromDate, WINDOW_DAYS - 1), tz).from, tz)}. Essayez une autre date.
           </p>
         ) : (
-          slotsByDay(slots.data, tz).map(([day, list]) => (
+          [...byDay(slots.data, tz)].map(([day, list]) => (
             <div key={day}>
               <p className="mb-1.5 text-sm font-medium capitalize">{formatDayLong(list[0]!.startsAt, tz)}</p>
               <div className="flex flex-wrap gap-1.5">
