@@ -1,5 +1,5 @@
 import type { AppointmentDto } from '@cura/shared';
-import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { fakeApi, nativeSession, PATIENT_RECORD, PATIENT_USER } from '@/test/fake-api';
 import { renderApp } from '@/test/render';
@@ -67,6 +67,58 @@ describe('accueil', () => {
     await user.press(screen.getByRole('tab', { name: 'Historique' }));
     expect(await screen.findByText('Terminé')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull(); // passé : aucune action
+  });
+
+  it('famille : une section par personne (jamais mélangées), puis filtre sur une seule personne', async () => {
+    const YASMINE = 'bbbbbbbb-0000-4000-8000-000000000002';
+    const ADAM = 'bbbbbbbb-0000-4000-8000-000000000003';
+    const child = (id: string, firstName: string, birthDate: string) => ({
+      patient: { ...PATIENT_RECORD, id, firstName, birthDate, nationalId: null, email: null },
+      relationship: 'child',
+    });
+    const api = signedIn()
+      .on('GET /me/family', { body: { data: [child(YASMINE, 'Yasmine', '2016-05-10'), child(ADAM, 'Adam', '2019-02-01')] } })
+      .on('GET /appointments/me', ({ query }) =>
+        query.get('scope') === 'upcoming'
+          ? {
+              // Ordre chronologique de l'API : les personnes y sont entremêlées.
+              body: page([
+                appt({ id: 'c0000000-0000-4000-8000-000000000011', patientId: YASMINE, startsAt: '2030-06-18T09:00:00.000Z' }),
+                appt({ id: 'c0000000-0000-4000-8000-000000000012', startsAt: '2030-06-19T10:00:00.000Z', status: 'confirmed' }),
+                appt({ id: 'c0000000-0000-4000-8000-000000000013', patientId: YASMINE, startsAt: '2030-06-21T11:00:00.000Z' }),
+              ]),
+            }
+          : { body: page([]) },
+      );
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+
+    const mine = await screen.findByLabelText('Rendez-vous : Moi');
+    const yasmine = screen.getByLabelText('Rendez-vous : Yasmine');
+    expect(screen.queryByLabelText('Rendez-vous : Adam')).toBeNull(); // aucun rendez-vous : pas de section vide
+    // Moi d'abord, puis les proches ; chacun son « prochain rendez-vous ».
+    expect(within(mine).getByText('10:00')).toBeOnTheScreen();
+    expect(within(mine).getByText('Prochain rendez-vous')).toBeOnTheScreen();
+    expect(within(yasmine).getByText('votre enfant')).toBeOnTheScreen();
+    expect(within(yasmine).getByText('Prochain rendez-vous')).toBeOnTheScreen();
+    expect(within(yasmine).getByText('09:00')).toBeOnTheScreen();
+    expect(within(yasmine).getAllByLabelText(/^Rendez-vous Consultation/)).toHaveLength(2);
+    expect(screen.queryByText(/^Pour /)).toBeNull(); // la section dit déjà pour qui
+
+    await user.press(screen.getByRole('radio', { name: 'Adam' }));
+    expect(await screen.findByText('Aucun rendez-vous à venir pour Adam')).toBeOnTheScreen();
+    await user.press(screen.getByRole('radio', { name: 'Yasmine' }));
+    expect(await screen.findAllByLabelText(/^Rendez-vous Consultation/)).toHaveLength(2);
+    expect(screen.queryByText('10:00')).toBeNull();
+    await user.press(screen.getByRole('radio', { name: 'Tout le monde' }));
+    expect(await screen.findAllByLabelText(/^Rendez-vous Consultation/)).toHaveLength(3);
+  });
+
+  it('compte sans proche : pas de filtre ni d’en-tête de section', async () => {
+    await renderApp({ api: signedIn().on('GET /appointments/me', { body: page([appt({})]) }), refreshToken: 'saved-refresh-token-0001' });
+    expect(await screen.findByText('Prochain rendez-vous')).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { name: 'Tout le monde' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Moi' })).toBeNull();
   });
 
   it('aucun rendez-vous : invitation à réserver ; le bouton mène à la réservation', async () => {
