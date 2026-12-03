@@ -39,6 +39,22 @@ export class RecordsRepository {
    * À l'inscription : dossiers historiques SANS compte portant les mêmes nom, prénom et date
    * de naissance → demandes de rapprochement pour le secrétariat. Rien n'est révélé au patient.
    */
+  /**
+   * Correspondance FORTE (même CIN) : demande de rapprochement vers ce dossier précis,
+   * s'il n'a pas déjà son propre compte (deux comptes ne se fusionnent pas).
+   */
+  async createMatchRequestTo(sourcePatientId: string, targetPatientId: string, db: Db): Promise<boolean> {
+    const { rowCount } = await db.query(
+      `INSERT INTO patient_link_requests (source_patient_id, target_patient_id, reason)
+       SELECT $1::uuid, $2::uuid, 'auto_match'
+        WHERE $1::uuid <> $2::uuid
+          AND NOT EXISTS (SELECT 1 FROM users u WHERE u.patient_id = $2::uuid)
+       ON CONFLICT DO NOTHING`,
+      [sourcePatientId, targetPatientId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
   async createAutoMatchRequests(sourcePatientId: string, db: Db): Promise<number> {
     const { rowCount } = await db.query(
       `INSERT INTO patient_link_requests (source_patient_id, target_patient_id, reason)

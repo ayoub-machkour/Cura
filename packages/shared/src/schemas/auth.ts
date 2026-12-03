@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { USER_ROLES } from '../constraints';
-import { BirthDate, Email, IsoDate, IsoDateTime, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
+import { BirthDate, Email, IsoDate, IsoDateTime, NationalId, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
+import { Sex } from './patients';
 import { PracticeAccessKind } from './team';
 
 export const UserRole = z.enum(USER_ROLES);
@@ -20,7 +21,10 @@ export const RegisterPatientRequest = z.object({
   firstName: PersonName,
   lastName: PersonName,
   birthDate: BirthDate,
+  sex: Sex,
   phone: PhoneE164,
+  /** Facultatif. S'il correspond à un dossier du cabinet, le secrétariat rapproche les deux. */
+  nationalId: NationalId.optional(),
 });
 export type RegisterPatientRequest = z.infer<typeof RegisterPatientRequest>;
 

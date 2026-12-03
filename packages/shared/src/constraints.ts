@@ -44,10 +44,13 @@ export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as
  * côte à côte pour rester synchronisées.
  */
 export const PATTERNS = {
-  /** E.164 : +[indicatif][numéro], 7 à 15 chiffres. */
+  /**
+   * Téléphone MAROCAIN au format E.164 : +212 puis 5 (fixe), 6 ou 7 (mobile), puis 8 chiffres.
+   * Pour accepter l'international plus tard : revenir à ^\+[1-9][0-9]{6,14}$ (et une migration).
+   */
   phoneE164: {
-    js: /^\+[1-9][0-9]{6,14}$/,
-    sql: String.raw`^\+[1-9][0-9]{6,14}$`,
+    js: /^\+212[5-7][0-9]{8}$/,
+    sql: String.raw`^\+212[5-7][0-9]{8}$`,
   },
   /** Nom de personne : pas de chiffre, pas de chevron, pas de caractère de contrôle. */
   personName: {
@@ -104,4 +107,8 @@ export const APPOINTMENT_STATUSES = [
 export type AppointmentStatusValue = (typeof APPOINTMENT_STATUSES)[number];
 
 export const BOOKING_SOURCES = ['mobile', 'desk', 'phone'] as const;
-export const SEXES = ['F', 'M', 'X'] as const;
+export const SEXES = ['F', 'M'] as const;
+export type SexValue = (typeof SEXES)[number];
+/** Libellés affichés partout (cabinet et application) : une seule source. */
+export const SEX_LABELS: Record<SexValue, string> = { F: 'Femme', M: 'Homme' };
+export const SEX_OPTIONS = SEXES.map((value) => ({ value, label: SEX_LABELS[value] }));

@@ -14,7 +14,7 @@ describe('inscription et connexion', () => {
     const res = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/auth/register',
-      payload: { email: 'Amina@Cura.Test', password: PASSWORD, firstName: 'Amina', lastName: 'Benali', birthDate: '1992-03-14', phone: '+212600000001' },
+      payload: { email: 'Amina@Cura.Test', password: PASSWORD, firstName: 'Amina', lastName: 'Benali', birthDate: '1992-03-14', sex: 'F', phone: '+212600000001' },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json();
@@ -36,7 +36,7 @@ describe('inscription et connexion', () => {
     const res = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/auth/register',
-      payload: { email: 'DUP@cura.test', password: PASSWORD, firstName: 'X', lastName: 'Y', birthDate: '1990-01-01', phone: '+212600000002' },
+      payload: { email: 'DUP@cura.test', password: PASSWORD, firstName: 'X', lastName: 'Y', birthDate: '1990-01-01', sex: 'M', phone: '+212600000002' },
     });
     expect(res.statusCode).toBe(409);
     expect(res.json().code).toBe('EMAIL_TAKEN');
@@ -242,5 +242,46 @@ describe('comptes du personnel (RBAC)', () => {
     expect(ok.statusCode).toBe(201);
     expect(ok.json()).toMatchObject({ email: 'sec2@cura.test', role: 'secretary' });
     await expect(login(ctx.app, 'sec2@cura.test')).resolves.toBeTruthy();
+  });
+});
+
+describe('inscription : sexe et CIN', () => {
+  const register = (over: Record<string, unknown>) =>
+    ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { email: `cin-${Date.now()}-${Math.random()}@cura.test`, password: PASSWORD, firstName: 'Omar', lastName: 'Tazi', birthDate: '1960-01-30', sex: 'M', phone: '+212612000104', ...over },
+    });
+
+  it('sexe exigé (Femme ou Homme) ; CIN facultatif, enregistré dans le dossier', async () => {
+    expect((await register({ sex: undefined })).statusCode).toBe(400);
+    expect((await register({ sex: 'X' })).statusCode).toBe(400);
+    const res = await register({ nationalId: 'AB123456' });
+    expect(res.statusCode).toBe(201);
+    const { rows } = await ctx.c.pool.query(`SELECT sex, national_id FROM patients WHERE id = $1`, [res.json().user.patientId]);
+    expect(rows[0]).toEqual({ sex: 'M', national_id: 'AB123456' });
+  });
+
+  it('numéro étranger refusé avec un message clair (marocain uniquement)', async () => {
+    const res = await register({ phone: '+33612345678' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain('Numéro marocain attendu');
+  });
+
+  it('CIN déjà connu du cabinet : pas d’erreur (rien n’est révélé), dossier rapproché par le secrétariat', async () => {
+    const { rows: existing } = await ctx.c.pool.query(
+      `INSERT INTO patients (first_name, last_name, birth_date, phone, national_id) VALUES ('Omar', 'Tazi', '1960-01-30', '+212612000999', 'CD777777') RETURNING id`,
+    );
+    // Prénom écrit autrement : seul le CIN relie les deux dossiers.
+    const res = await register({ firstName: 'Omer', nationalId: 'CD777777' });
+    expect(res.statusCode).toBe(201);
+    const newId = res.json().user.patientId;
+    const { rows: created } = await ctx.c.pool.query(`SELECT national_id FROM patients WHERE id = $1`, [newId]);
+    expect(created[0].national_id).toBeNull();
+    const { rows: requests } = await ctx.c.pool.query(
+      `SELECT target_patient_id FROM patient_link_requests WHERE source_patient_id = $1 AND status = 'pending'`,
+      [newId],
+    );
+    expect(requests.map((r) => r.target_patient_id)).toEqual([existing[0].id]);
   });
 });

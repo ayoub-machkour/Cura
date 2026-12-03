@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { LIMITS, SEXES } from '../constraints';
 import { BirthDate, Email, IsoDateTime, NationalId, page, PaginationQuery, PersonName, PhoneE164, Uuid } from '../primitives';
 
-export const Sex = z.enum(SEXES);
+export const Sex = z.enum(SEXES, { error: 'Choisissez Femme ou Homme' });
 
 export const CreatePatientRequest = z.object({
   firstName: PersonName,

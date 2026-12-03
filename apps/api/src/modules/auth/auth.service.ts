@@ -62,19 +62,25 @@ export class AuthService {
   async registerPatient(input: RegisterPatientRequest, ctx: ClientContext): Promise<Session> {
     const passwordHash = await this.deps.hasher.hash(input.password);
     const user = await this.deps.tx.run(async (db) => {
+      // CIN déjà présent dans un dossier du cabinet : pas d'erreur (ce serait révéler qu'il existe),
+      // le nouveau dossier est créé sans CIN et le secrétariat rapproche les deux.
+      const cinOwner = input.nationalId ? await this.deps.patients.findIdByNationalId(input.nationalId, db) : null;
       const patient = await this.deps.patients.create(
         {
           firstName: input.firstName,
           lastName: input.lastName,
           birthDate: input.birthDate,
+          sex: input.sex,
           phone: input.phone,
           email: input.email,
+          nationalId: cinOwner ? undefined : input.nationalId,
         },
         db,
       );
       const user = await this.deps.auth.createUser({ email: input.email, passwordHash, role: 'patient', patientId: patient.id }, db);
       // Déjà venu au cabinet ? Proposé au secrétariat, jamais révélé à la personne qui s'inscrit.
       await this.deps.records.createAutoMatchRequests(patient.id, db);
+      if (cinOwner) await this.deps.records.createMatchRequestTo(patient.id, cinOwner, db);
       return user;
     });
     this.deps.logger.info({ event: 'auth.registered', userId: user.id }, 'patient registered');

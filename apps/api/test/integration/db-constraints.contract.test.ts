@@ -6,7 +6,7 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { CreateAppointmentTypeRequest, CreateDoctorRequest, CreatePatientRequest, Email, NationalId, PersonName, PhoneE164, safeText } from '@cura/shared';
+import { CreateAppointmentTypeRequest, CreateDoctorRequest, CreatePatientRequest, Email, NationalId, PersonName, PhoneE164, safeText, Sex } from '@cura/shared';
 import { createTestContext, resetState, seedDoctor, type TestContext } from './helpers';
 
 let ctx: TestContext;
@@ -50,6 +50,11 @@ describe.each([
   ['téléphone E.164', PhoneE164, 'phone', '+212600000000', true],
   ['téléphone national', PhoneE164, 'phone', '0600000000', false],
   ['téléphone trop long', PhoneE164, 'phone', '+1234567890123456', false],
+  ['téléphone étranger (marocain uniquement)', PhoneE164, 'phone', '+33612345678', false],
+  ['téléphone marocain hors 5/6/7', PhoneE164, 'phone', '+212412345678', false],
+  ['sexe femme', Sex, 'sex', 'F', true],
+  ['sexe homme', Sex, 'sex', 'M', true],
+  ['sexe autre (retiré)', Sex, 'sex', 'X', false],
   ['email valide', Email, 'email', 'a@b.co', true],
   ['email sans domaine', Email, 'email', 'a@b', false],
   ['email 255 caractères', Email, 'email', `${'a'.repeat(249)}@b.com`, false],

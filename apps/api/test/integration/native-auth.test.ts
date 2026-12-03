@@ -18,6 +18,7 @@ const account = (email = 'amina@mail.ma') => ({
   firstName: 'Amina',
   lastName: 'El Amrani',
   birthDate: '1990-04-12',
+  sex: 'F',
   phone: '+212612345678',
 });
 const post = (url: string, payload: unknown, headers: Record<string, string> = {}) =>

@@ -31,9 +31,9 @@ describe('PersonName', () => {
   });
 });
 
-describe('PhoneE164', () => {
-  it.each(['+212600000000', '+33612345678'])('accepte %s', (p) => expect(PhoneE164.safeParse(p).success).toBe(true));
-  it.each(['0600000000', '+0123456789', '+1234', '+21260000000000000'])('rejette %s', (p) =>
+describe('PhoneE164 (numéros marocains uniquement, pour le moment)', () => {
+  it.each(['+212600000000', '+212712345678', '+212522123456'])('accepte %s', (p) => expect(PhoneE164.safeParse(p).success).toBe(true));
+  it.each(['0600000000', '+33612345678', '+212412345678', '+21260000000', '+2126000000000', '+0123456789', '+1234'])('rejette %s', (p) =>
     expect(PhoneE164.safeParse(p).success).toBe(false),
   );
 });

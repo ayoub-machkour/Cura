@@ -7,7 +7,7 @@ export interface PatientRecord {
   firstName: string;
   lastName: string;
   birthDate: string;
-  sex: 'F' | 'M' | 'X' | null;
+  sex: 'F' | 'M' | null;
   phone: string;
   email: string | null;
   nationalId: string | null;
@@ -18,7 +18,7 @@ export interface NewPatient {
   firstName: string;
   lastName: string;
   birthDate: string;
-  sex?: 'F' | 'M' | 'X' | null;
+  sex?: 'F' | 'M' | null;
   phone: string;
   email?: string | null;
   nationalId?: string | null;
@@ -50,6 +50,15 @@ function translate(err: unknown): never {
 
 export class PatientsRepository {
   constructor(private readonly pool: Pool) {}
+
+  /** Dossier actif portant ce numéro d'identité (CIN), s'il existe. */
+  async findIdByNationalId(nationalId: string, db: Db = this.pool): Promise<string | null> {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT id FROM patients WHERE national_id = $1 AND deleted_at IS NULL`,
+      [nationalId],
+    );
+    return rows[0]?.id ?? null;
+  }
 
   async create(input: NewPatient, db: Db = this.pool): Promise<PatientRecord> {
     try {

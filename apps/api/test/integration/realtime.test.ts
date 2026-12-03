@@ -110,7 +110,7 @@ describe('authentification de la connexion', () => {
    * temps réel était sur /socket.io : jamais authentifiée hors des tests.
    */
   it('le navigateur envoie bien le cookie de session à l’adresse du temps réel', async () => {
-    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: `rt-${Date.now()}@cura.test`, password: PASSWORD, firstName: 'Amina', lastName: 'Benali', birthDate: '1992-03-14', phone: '+212600000001' } });
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { email: `rt-${Date.now()}@cura.test`, password: PASSWORD, firstName: 'Amina', lastName: 'Benali', birthDate: '1992-03-14', sex: 'F', phone: '+212600000001' } });
     const access = res.cookies.find((c) => c.name === COOKIE.access);
     expect(access?.path).toBeDefined();
     // Règle des navigateurs (RFC 6265, §5.1.4) : le chemin de la requête commence par le Path du cookie, suivi de « / ».

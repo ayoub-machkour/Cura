@@ -20,6 +20,10 @@ describe('normalizePhone', () => {
     expect(PhoneE164.safeParse(normalizePhone('06 12 34 56 78')).success).toBe(true);
   });
 
+  it('numéro étranger : normalisé mais refusé (marocain uniquement pour le moment)', () => {
+    expect(PhoneE164.safeParse(normalizePhone('+33 6 12 34 56 78')).success).toBe(false);
+  });
+
   it('une saisie invalide reste invalide (aucune « correction » silencieuse)', () => {
     expect(PhoneE164.safeParse(normalizePhone('12ab')).success).toBe(false);
   });

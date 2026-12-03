@@ -27,7 +27,7 @@ export const PersonName = z
 export const PhoneE164 = z
   .string()
   .trim()
-  .regex(PATTERNS.phoneE164.js, 'Numéro au format international attendu, ex. +212600000000');
+  .regex(PATTERNS.phoneE164.js, 'Numéro marocain attendu, ex. 06 12 34 56 78');
 
 export const Email = z
   .string()

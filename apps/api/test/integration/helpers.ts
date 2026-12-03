@@ -157,6 +157,7 @@ export async function registerPatient(app: App, overrides: Partial<Record<string
       firstName: 'Amina',
       lastName: 'Benali',
       birthDate: '1992-03-14',
+      sex: 'F',
       phone: '+212600000001',
       ...overrides,
     },
