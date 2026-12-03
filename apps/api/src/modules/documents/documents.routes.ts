@@ -35,6 +35,13 @@ export const documentsRoutes =
     // Le JSON (modification des informations) garde son analyseur habituel, plus précis.
     app.addContentTypeParser('*', (_req, payload, done) => done(null, payload));
 
+    // Envoi refusé AVANT d'avoir lu le fichier (session absente, accès refusé, format…) : le reste du
+    // corps est lu et jeté pour que le client reçoive la réponse (sinon il attendrait sans fin, ou la
+    // connexion serait coupée en plein envoi). Volume borné par Nginx (31 Mo).
+    app.addHook('onSend', async (req, reply) => {
+      if (reply.statusCode >= 400 && !req.raw.readableEnded) req.raw.resume();
+    });
+
     app.get('/patients/:id/documents', {
       onRequest: [app.authenticate],
       schema: { tags, summary: 'Documents du dossier (plus récents d’abord)', params: IdParams, querystring: ListDocumentsQuery, response: { 200: page(DocumentDto), ...errors } },

@@ -34,8 +34,12 @@ export function useUploadDocument(patientId: string) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ meta, file }: { meta: UploadDocumentQuery; file: PickedFile }) =>
-      api.transfer<DocumentDto>(`/patients/${patientId}/documents`, meta, (url, headers) => uploadFile(url, file, headers)),
+    mutationFn: async ({ meta, file }: { meta: UploadDocumentQuery; file: PickedFile }) => {
+      // Petite requête d'abord : renouvelle la session si elle a expiré, pour ne pas envoyer
+      // jusqu'à 30 Mo pour rien (et vérifie l'accès au dossier).
+      await api.get<DocumentUsageDto>(`/patients/${patientId}/documents/usage`);
+      return api.transfer<DocumentDto>(`/patients/${patientId}/documents`, meta, (url, headers) => uploadFile(url, file, headers));
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: documentKeys.all(patientId) }),
   });
 }
