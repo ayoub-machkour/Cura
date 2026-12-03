@@ -187,7 +187,12 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                   }
                   actions={
                     <>
-                      {action(e, 'start', 'Appeler', 'primary', inConsultation !== null)}
+                      {can('start') ? (
+                        action(e, 'start', 'Appeler', 'primary', inConsultation !== null)
+                      ) : (
+                        // Le secrétariat installe le patient ; c'est le médecin qui l'appelle depuis son poste.
+                        <span className="text-xs text-ink-muted">Appel par le médecin</span>
+                      )}
                       {action(e, 'cancel', 'Reparti', 'ghost')}
                     </>
                   }

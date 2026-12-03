@@ -101,7 +101,10 @@ describe('file d’attente', () => {
     const leila = await row('Leila Berrada');
     expect(within(leila).getByRole('button', { name: 'Arrivé' })).toBeInTheDocument();
     expect(within(leila).getByRole('button', { name: 'Absent' })).toBeInTheDocument();
-    expect(within(await row('Amina Amrani')).queryByRole('button', { name: 'Appeler' })).not.toBeInTheDocument();
+    const amina = await row('Amina Amrani');
+    expect(within(amina).queryByRole('button', { name: 'Appeler' })).not.toBeInTheDocument();
+    // L'écran dit pourquoi : c'est le médecin qui appelle.
+    expect(within(amina).getByText('Appel par le médecin')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Terminer la consultation' })).not.toBeInTheDocument();
   });
 
