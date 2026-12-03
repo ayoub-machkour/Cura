@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
-import { ACTIVE_STATUSES } from '@/features/appointments/status';
+import { ACTIVE_STATUSES, isStatusFilter, type StatusFilter } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useDoctorLive } from '@/lib/realtime';
@@ -54,17 +54,25 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
   const requestedView = params.get('vue');
   const view: AgendaView = isView(requestedView) ? requestedView : rememberedView(user.id);
   const start = weekStart(date);
+  // Filtre de statut : dans l'adresse, il suit d'une vue à l'autre (« les annulés de la semaine »).
+  const requestedStatus = params.get('statut');
+  const status: StatusFilter = isStatusFilter(requestedStatus) ? requestedStatus : 'all';
 
   /**
    * Adresse partageable. La vue n'y est omise que si c'est « Jour » ET la vue mémorisée : ouvrir une
    * journée depuis la semaine ne doit pas renvoyer sur la vue mémorisée.
    */
-  const go = (next: { date?: string; view?: AgendaView }) => {
+  const go = (next: { date?: string; view?: AgendaView; status?: StatusFilter }) => {
     const d = next.date ?? date;
     const v = next.view ?? view;
+    const st = next.status ?? status;
     const implicit = v === 'jour' && rememberedView(user.id) === 'jour';
-    setParams({ ...(d === today ? {} : { jour: d }), ...(implicit ? {} : { vue: v }) }, { replace: true });
+    setParams(
+      { ...(d === today ? {} : { jour: d }), ...(implicit ? {} : { vue: v }), ...(st === 'all' ? {} : { statut: st }) },
+      { replace: true },
+    );
   };
+  const filter = { value: status, onChange: (st: StatusFilter) => go({ status: st }) };
   const chooseView = (v: AgendaView) => {
     try {
       localStorage.setItem(viewKey(user.id), v);
@@ -146,10 +154,14 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
         </div>
       </div>
 
-      {view === 'jour' && <DayView doctor={doctor} date={date} today={today} />}
-      {view === 'semaine' && <WeekGrid doctor={doctor} start={start} today={today} onOpenDay={(d) => go({ date: d, view: 'jour' })} />}
+      {view === 'jour' && <DayView doctor={doctor} date={date} today={today} filter={filter} />}
+      {view === 'semaine' && (
+        <WeekGrid doctor={doctor} start={start} today={today} filter={filter} onOpenDay={(d) => go({ date: d, view: 'jour' })} />
+      )}
       {view === 'libres' && <FreeSlotsView doctor={doctor} from={searchFrom} />}
-      {view === 'liste' && <WeekList doctor={doctor} start={start} today={today} onOpenDay={(d) => go({ date: d, view: 'jour' })} />}
+      {view === 'liste' && (
+        <WeekList doctor={doctor} start={start} today={today} filter={filter} onOpenDay={(d) => go({ date: d, view: 'jour' })} />
+      )}
     </div>
   );
 }

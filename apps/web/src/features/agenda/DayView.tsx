@@ -8,15 +8,21 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { canDo, useAppointmentTypeMap, useVisitTransition } from '@/features/appointments/api';
-import { ACTIVE_STATUSES, SOURCE_LABELS, STATUS } from '@/features/appointments/status';
+import { ACTIVE_STATUSES, matchesStatusFilter, SOURCE_LABELS, STATUS, type StatusFilter } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { cn } from '@/lib/cn';
 import { mergeAgenda, useDayAgenda } from './api';
 import { BookingDialog } from './BookingDialog';
 import { CancelDialog } from './CancelDialog';
+import { StatusFilterBar } from './StatusFilterBar';
 
 /** Vue « Jour » : rendez-vous et créneaux libres dans l'ordre, avec les actions du guichet. */
-export function DayView({ doctor, date, today }: { doctor: DoctorDto; date: string; today: string }) {
+export interface FilterProps {
+  value: StatusFilter;
+  onChange: (f: StatusFilter) => void;
+}
+
+export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; date: string; today: string; filter: FilterProps }) {
   const tz = doctor.timezone;
   const { appointments, slots } = useDayAgenda(doctor, date);
   const types = useAppointmentTypeMap(doctor.id);
@@ -27,7 +33,12 @@ export function DayView({ doctor, date, today }: { doctor: DoctorDto; date: stri
   const isPast = date < today;
 
   const error = appointments.error ?? slots.error;
-  const items = mergeAgenda(appointments.data ?? [], isPast ? [] : (slots.data ?? []));
+  const all = appointments.data ?? [];
+  // Un filtre de statut ne montre que les rendez-vous concernés (pas les créneaux libres).
+  const items = mergeAgenda(
+    all.filter((a) => matchesStatusFilter(a, filter.value)),
+    isPast || filter.value !== 'all' ? [] : (slots.data ?? []),
+  );
 
   return (
     <>
@@ -37,11 +48,15 @@ export function DayView({ doctor, date, today }: { doctor: DoctorDto; date: stri
         </Alert>
       )}
 
+      <StatusFilterBar value={filter.value} onChange={filter.onChange} appointments={all} />
+
       <Card>
         {error ? (
           <ErrorState error={error} onRetry={() => void Promise.all([appointments.refetch(), slots.refetch()])} />
         ) : appointments.isPending || slots.isPending ? (
           <Spinner />
+        ) : items.length === 0 && filter.value !== 'all' ? (
+          <EmptyState icon={<CalendarX />} title="Aucun rendez-vous pour ce filtre ce jour-là" />
         ) : items.length === 0 ? (
           <EmptyState icon={<CalendarX />} title="Aucun créneau ce jour-là">
             {canDo(user.role, 'book') && user.role !== 'doctor' ? 'Générez des créneaux depuis la page « Créneaux ».' : null}

@@ -297,6 +297,65 @@ describe('affichages de l’agenda', () => {
   });
 });
 
+describe('filtre par statut (guichet)', () => {
+  const WALK_IN: AgendaEntryDto = {
+    ...BOOKED,
+    id: 'c0000000-0000-4000-8000-000000000004',
+    slotId: null,
+    status: 'checked_in',
+    patientFirstName: 'Karima',
+    patientLastName: 'Sans',
+  };
+  const CANCELLED_TODAY: AgendaEntryDto = {
+    ...BOOKED,
+    id: 'c0000000-0000-4000-8000-000000000005',
+    startsAt: `${DAY}T16:00:00.000Z`,
+    status: 'cancelled',
+    patientFirstName: 'Rachid',
+    patientLastName: 'Annule',
+  };
+
+  it('« Annulés » sur la journée : seulement les annulés, sans créneaux libres ; nombre par statut ; garde le filtre en changeant de vue', async () => {
+    const { handlers } = agendaHandlers({ appointments: [BOOKED, WALK_IN, CANCELLED_TODAY] });
+    const { user, router } = renderApp(`/agenda?jour=${DAY}`, { user: USERS.secretary, handlers });
+    await screen.findByRole('list', { name: 'Journée' });
+    const bar = screen.getByRole('radiogroup', { name: 'Filtrer par statut' });
+    expect(within(bar).getByRole('radio', { name: 'Tous (3)' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(bar).getByRole('radio', { name: 'Sans RDV (1)' })).toBeInTheDocument();
+
+    await user.click(within(bar).getByRole('radio', { name: 'Annulés (1)' }));
+    expect(router.state.location.search).toBe(`?jour=${DAY}&statut=cancelled`);
+    const day = screen.getByRole('list', { name: 'Journée' });
+    expect(
+      within(day)
+        .getAllByRole('listitem')
+        .map((li) => li.getAttribute('aria-label')),
+    ).toEqual(['Rachid Annule']);
+
+    await user.click(within(bar).getByRole('radio', { name: 'Sans RDV (1)' }));
+    expect(
+      within(screen.getByRole('list', { name: 'Journée' }))
+        .getAllByRole('listitem')
+        .map((li) => li.getAttribute('aria-label')),
+    ).toEqual(['Karima Sans']);
+
+    await user.click(screen.getByRole('tab', { name: 'Liste' }));
+    const rows = within(await screen.findByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
+    expect(rows.map((r) => within(r).getAllByRole('cell')[2]!.textContent)).toEqual(['Karima Sans']);
+    expect(router.state.location.search).toContain('statut=walk_in');
+  });
+
+  it('filtre sans résultat : message clair', async () => {
+    const { handlers } = agendaHandlers({ appointments: [BOOKED] });
+    const { user } = renderApp(`/agenda?jour=${DAY}&statut=no_show`, { user: USERS.secretary, handlers });
+    expect(await screen.findByText('Aucun rendez-vous pour ce filtre ce jour-là')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Tous (1)' }));
+    expect(await screen.findByRole('list', { name: 'Journée' })).toBeInTheDocument();
+  });
+});
+
 describe('créneaux libres (question au guichet : « avez-vous quelque chose dans les 15 jours ? »)', () => {
   const at = (id: number, iso: string, minutes = 30): SlotDto => ({
     id: `a0000000-0000-4000-8000-0000000001${String(id).padStart(2, '0')}`,
