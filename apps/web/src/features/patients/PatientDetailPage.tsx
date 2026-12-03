@@ -16,11 +16,11 @@ import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@cura/shared';
-import { formatPhone } from '@cura/shared';
+import { formatPhone, SEX_LABELS } from '@cura/shared';
 import { fullName, useCreateInvitation, useLinkGuardian, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
-import { PatientFields, SEX_OPTIONS } from './PatientForm';
+import { PatientFields } from './PatientForm';
 
 export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
   child: 'Enfant',
@@ -43,7 +43,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
   const user = useCurrentUser();
   const readOnly = user.role === 'intern';
   const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
-  const sex = SEX_OPTIONS.find((o) => o.value === patient.sex)?.label;
+  const sex = patient.sex ? SEX_LABELS[patient.sex] : undefined;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <Link to=".." relative="path" className="inline-flex items-center gap-1 text-ink-muted hover:text-ink">

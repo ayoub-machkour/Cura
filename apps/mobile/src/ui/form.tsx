@@ -253,7 +253,7 @@ export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
       keyboardType="phone-pad"
       autoComplete="tel"
       placeholder="06 12 34 56 78"
-      hint="Numéro marocain ou international (+33…)"
+      hint="Numéro marocain : fixe ou mobile"
       {...props}
       toValue={normalizePhone}
       toText={(v) => v}

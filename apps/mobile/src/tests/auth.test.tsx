@@ -74,7 +74,7 @@ describe('accès à l’application patient', () => {
     expect(store.value).toBeNull();
   });
 
-  it('inscription : règles partagées (date JJ/MM/AAAA, téléphone marocain), puis envoi normalisé', async () => {
+  it('inscription : règles partagées (date JJ/MM/AAAA, sexe, téléphone marocain), CIN facultatif, envoi normalisé', async () => {
     const user = userEvent.setup();
     let sent: unknown;
     const api = fakeApi().on('POST /auth/native/register', ({ body }) => {
@@ -88,13 +88,22 @@ describe('accès à l’application patient', () => {
     // Saisie comme sur un téléphone : chiffres seuls, les « / » s'ajoutent pendant la frappe.
     await user.type(screen.getByLabelText('Date de naissance'), '31021990');
     expect(screen.getByLabelText('Date de naissance')).toHaveDisplayValue('31/02/1990');
-    await user.type(screen.getByLabelText('Téléphone'), '06 12 34 56 78');
+    await user.type(screen.getByLabelText('Téléphone'), '+33 6 12 34 56 78');
     await user.type(screen.getByLabelText('Email'), 'amina@mail.ma');
     await user.type(screen.getByLabelText('Mot de passe'), 'court');
     await user.press(screen.getByRole('button', { name: 'Créer mon compte' }));
     expect(await screen.findByText('Au moins 12 caractères')).toBeOnTheScreen();
     expect(screen.getByText('Date de naissance invalide')).toBeOnTheScreen();
+    expect(screen.getByText('Choisissez Femme ou Homme')).toBeOnTheScreen();
+    expect(screen.getByText('Numéro marocain attendu, ex. 06 12 34 56 78')).toBeOnTheScreen();
+    // Deux choix seulement.
+    expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual(['Femme', 'Homme']);
     expect(sent).toBeUndefined();
+
+    await user.press(screen.getByRole('radio', { name: 'Femme' }));
+    await user.type(screen.getByLabelText('N° CIN'), 'AB123456');
+    await user.clear(screen.getByLabelText('Téléphone'));
+    await user.type(screen.getByLabelText('Téléphone'), '06 12 34 56 78');
 
     await user.clear(screen.getByLabelText('Date de naissance'));
     await user.type(screen.getByLabelText('Date de naissance'), '12041990');
@@ -107,6 +116,8 @@ describe('accès à l’application patient', () => {
         firstName: 'Amina',
         lastName: 'El Amrani',
         birthDate: '1990-04-12',
+        sex: 'F',
+        nationalId: 'AB123456',
         phone: '+212612345678',
         email: 'amina@mail.ma',
         password: 'mot-de-passe-solide',

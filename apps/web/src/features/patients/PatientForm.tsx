@@ -1,9 +1,7 @@
-import { CreatePatientRequest, type PatientDto, SEXES } from '@cura/shared';
+import { CreatePatientRequest, type PatientDto, SEX_OPTIONS } from '@cura/shared';
 import { Form, PhoneField, SelectField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { useCreatePatient } from './api';
-
-export const SEX_OPTIONS = SEXES.map((value) => ({ value, label: { F: 'Femme', M: 'Homme', X: 'Autre' }[value] }));
 
 /** Champs d'un dossier patient : partagés par la création et la modification. */
 export function PatientFields() {

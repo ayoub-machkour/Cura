@@ -50,7 +50,7 @@ describe('formulaires validés par les schémas partagés', () => {
     const firstName = screen.getByLabelText(/^Prénom/);
     expect(firstName).toHaveAttribute('aria-invalid', 'true');
     expect(firstName).toHaveAccessibleDescription('Caractères non autorisés dans le nom');
-    expect(screen.getByText(/Numéro au format international/)).toBeInTheDocument();
+    expect(screen.getByText(/Numéro marocain attendu/)).toBeInTheDocument();
     expect(screen.getByText('Adresse email invalide')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });

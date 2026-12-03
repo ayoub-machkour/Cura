@@ -201,7 +201,7 @@ export function PhoneField(props: BoundProps & Omit<ComponentProps<typeof Input>
       type="tel"
       autoComplete="tel"
       placeholder="06 12 34 56 78"
-      hint="Format marocain ou international (+33…)"
+      hint="Numéro marocain : fixe ou mobile"
       {...props}
       rules={{ ...props.rules, setValueAs: (v: string) => (typeof v === 'string' ? normalizePhone(v) : v) }}
     />

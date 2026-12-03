@@ -1,4 +1,4 @@
-import { ageFrom, formatBirthDate, formatPhone, type PatientDto, UpdateMyProfileRequest } from '@cura/shared';
+import { ageFrom, formatBirthDate, formatPhone, type PatientDto, SEX_LABELS, UpdateMyProfileRequest } from '@cura/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMyRecord, useUpdateMyRecord } from '@/features/appointments/api';
@@ -7,8 +7,6 @@ import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components'
 import { errorText } from '@/ui/errors';
 import { Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 import { colors } from '@/ui/theme';
-
-const SEX = { F: 'Femme', M: 'Homme', X: 'Autre' } as const;
 
 function Row({ label, value }: { label: string; value: string | null }) {
   return (
@@ -41,7 +39,7 @@ export default function Profile() {
         <Card>
           <AppText variant="heading">{`${p.firstName} ${p.lastName}`}</AppText>
           <Row label="Date de naissance" value={`${formatBirthDate(p.birthDate)} (${ageFrom(p.birthDate)} ans)`} />
-          <Row label="Sexe" value={p.sex ? SEX[p.sex] : null} />
+          <Row label="Sexe" value={p.sex ? SEX_LABELS[p.sex] : null} />
           <Row label="N° CIN" value={p.nationalId} />
           <AppText variant="small">
             Une erreur sur votre nom, date de naissance ou CIN ? Le secrétariat la corrige sur présentation d’une pièce d’identité.
