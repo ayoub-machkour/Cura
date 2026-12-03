@@ -30,7 +30,16 @@
           "configureAndroidBackup": true
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Cura utilise l’appareil photo pour photographier vos ordonnances et résultats d’analyses.",
+          "photosPermission": "Cura accède à vos photos pour y choisir une ordonnance ou un résultat à ajouter à votre dossier.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

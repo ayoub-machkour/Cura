@@ -122,6 +122,28 @@ export class ApiClient {
     return this.parse<T>(res);
   }
 
+  /**
+   * Transfert de fichier fait hors de fetch (envoi depuis le disque, téléchargement) : même session
+   * (jeton ajouté, renouvelé une fois s'il a expiré) et mêmes erreurs que les autres requêtes.
+   */
+  async transfer<T>(
+    path: string,
+    query: Query | undefined,
+    run: (url: string, headers: Record<string, string>) => Promise<{ status: number; body?: string }>,
+  ): Promise<T> {
+    const attempt = async () => {
+      try {
+        return await run(buildUrl(path, query), this.accessToken ? { authorization: `Bearer ${this.accessToken}` } : {});
+      } catch {
+        throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+      }
+    };
+    let res = await attempt();
+    if (res.status === 401 && this.accessToken !== null && (await this.refresh())) res = await attempt();
+    const empty = res.status === 204 || !res.body;
+    return this.parse<T>(new Response(empty ? null : res.body, { status: res.status }));
+  }
+
   // --- Interne ------------------------------------------------------------------
 
   private async open(path: string, body: unknown): Promise<UserDto> {

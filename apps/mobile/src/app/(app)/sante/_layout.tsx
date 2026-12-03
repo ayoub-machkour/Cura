@@ -17,6 +17,7 @@ export default function HealthLayout() {
       <Stack.Screen name="element" options={{ title: 'Profil santé' }} />
       <Stack.Screen name="habitudes" options={{ title: 'Habitudes de vie' }} />
       <Stack.Screen name="mesure" options={{ title: 'Nouvelle mesure' }} />
+      <Stack.Screen name="document" options={{ title: 'Nouveau document' }} />
     </Stack>
   );
 }

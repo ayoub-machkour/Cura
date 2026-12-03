@@ -19,17 +19,23 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMyRecord } from '@/features/appointments/api';
 import { type Person, peopleOf } from '@/features/appointments/people';
 import { useFamily } from '@/features/booking/api';
+import { DocumentsSection } from '@/features/documents/DocumentsSection';
 import { useHealthProfile, useRemoveMeasurement } from '@/features/health/api';
 import { useUser } from '@/lib/session';
 import { AppText, Badge, Banner, Card, Loading, Screen, type Tone } from '@/ui/components';
 import { errorText } from '@/ui/errors';
-import { Chips } from '@/ui/segmented';
+import { Chips, Segmented } from '@/ui/segmented';
 import { colors, radius, space, text, TOUCH_MIN } from '@/ui/theme';
 
 /** Ordre du carnet de santé : ce que le médecin demande en premier. */
 const SECTIONS: readonly HealthEntryKind[] = ['condition', 'medication', 'allergy', 'family_history', 'surgery', 'vaccine'];
 const STATUS_TONE: Record<string, Tone> = { active: 'warning', remission: 'info', resolved: 'neutral' };
 const number = (n: number) => String(n).replace('.', ',');
+type HealthView = 'profile' | 'documents';
+const VIEWS = [
+  { value: 'profile', label: 'Profil santé' },
+  { value: 'documents', label: 'Documents' },
+] as const;
 
 /**
  * Santé : le profil santé de chaque personne gérée par le compte (soi-même, puis ses proches).
@@ -42,17 +48,23 @@ export default function Health() {
   const self = user.patientId ? { id: user.patientId, firstName: me.data?.firstName ?? 'Moi' } : null;
   const people = peopleOf(self, family.data ?? []);
   const [who, setWho] = useState<string | undefined>(undefined);
+  const [view, setView] = useState<HealthView>('profile');
   const person = people.find((p) => p.id === who) ?? people[0];
-  const health = useHealthProfile(person?.id);
+  // Profil chargé seulement quand il est affiché.
+  const health = useHealthProfile(view === 'profile' ? person?.id : undefined);
+  const whose = person?.relation ? `de ${person.firstName}` : '';
 
   return (
     <Screen>
       <View style={{ gap: 2 }}>
         <AppText variant="title">Santé</AppText>
         <AppText variant="muted">
-          {person?.relation ? `Le profil santé de ${person.firstName}.` : 'Votre profil santé.'} Il aide votre médecin à mieux vous soigner.
+          {view === 'documents'
+            ? `${whose ? `Les documents ${whose}` : 'Vos documents'} : ordonnances, analyses, imagerie…`
+            : `${whose ? `Le profil santé ${whose}.` : 'Votre profil santé.'} Il aide votre médecin à mieux vous soigner.`}
         </AppText>
       </View>
+      <Segmented options={VIEWS} value={view} onChange={setView} />
       {people.length > 1 && person && (
         <Chips label="Profil de" options={people.map((p) => ({ value: p.id, label: p.name }))} value={person.id} onChange={setWho} />
       )}
@@ -65,6 +77,8 @@ export default function Health() {
 
       {!person ? (
         <Banner tone="info" message="Votre dossier n’est pas encore relié au cabinet." />
+      ) : view === 'documents' ? (
+        <DocumentsSection person={person} />
       ) : health.isPending ? (
         <Loading />
       ) : health.isError ? (
