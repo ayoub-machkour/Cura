@@ -17,6 +17,7 @@ import type {
   AgendaEntryDto,
   AppointmentDto,
   BookAppointmentRequest,
+  AppointmentEventData,
   ListAgendaQuery,
   ListMyAppointmentsQuery,
   ListPatientAppointmentsQuery,
@@ -204,6 +205,8 @@ export class BookingService {
               idempotencyKey: cmd.idempotencyKey,
               note: cmd.note,
               followUpOfId: cmd.followUpOfId,
+              // Réservé par le patient lui-même : déjà confirmé. Saisi par le cabinet : le patient confirme.
+              status: cmd.source === 'mobile' ? 'confirmed' : 'scheduled',
             },
             db,
           );
@@ -277,7 +280,11 @@ export class BookingService {
           aggregateType: 'appointment',
           aggregateId: updated.id,
           eventType: 'appointment.cancelled',
-          payload: { ...toAppointmentDto(updated), previousStatus: appt.status },
+          payload: {
+            ...toAppointmentDto(updated),
+            previousStatus: appt.status,
+            cancelledBy: principal.role === 'patient' ? 'patient' : 'cabinet',
+          } satisfies AppointmentEventData,
         },
         db,
       );

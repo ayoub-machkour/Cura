@@ -86,7 +86,7 @@ export class RemindersService {
       const updated = await appointments.markCancelled(appt.id, CANCEL_REASON, db);
       await appointments.insertStatusChange({ appointmentId: appt.id, from: appt.status, to: 'cancelled', actorUserId: null }, db);
       await appointments.insertOutboxEvent(
-        { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.cancelled', payload: { ...toAppointmentDto(updated), previousStatus: appt.status } },
+        { aggregateType: 'appointment', aggregateId: appt.id, eventType: 'appointment.cancelled', payload: { ...toAppointmentDto(updated), previousStatus: appt.status, cancelledBy: 'patient' } },
         db,
       );
       await reminders.cancelPending(appt.id, db);

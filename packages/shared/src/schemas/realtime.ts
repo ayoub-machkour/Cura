@@ -28,9 +28,14 @@ export const REALTIME_EVENTS = ['appointment.booked', 'appointment.cancelled', '
 export const RealtimeEventType = z.enum(REALTIME_EVENTS);
 export type RealtimeEventType = z.infer<typeof RealtimeEventType>;
 
+/** Qui a annulé : le cabinet n'alerte que pour les annulations faites par les patients. */
+export const CancelledBy = z.enum(['patient', 'cabinet']);
+
 export const AppointmentEventData = AppointmentDto.extend({
   previousStatus: AppointmentStatus.nullable().optional(),
+  cancelledBy: CancelledBy.optional(),
 });
+export type AppointmentEventData = z.infer<typeof AppointmentEventData>;
 
 export const RealtimeEnvelope = z.object({
   /** Identifiant unique et croissant de l'événement (clé de déduplication). */

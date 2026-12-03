@@ -78,7 +78,8 @@ describe('rappel par notification push', () => {
   it('le patient reçoit l’email ET la notification sur son téléphone (sans le motif)', async () => {
     const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
     await registerDevice(patient, device(1));
-    const id = await book(patient);
+    // Saisi par le cabinet : le patient a un bouton « Confirmer » sur la notification.
+    const id = await book(secretary, patient.user.patientId!);
     at(DAY_BEFORE);
     await dispatcher.tick();
 
@@ -112,7 +113,7 @@ describe('rappel par notification push', () => {
   it('RDV confirmé : la notification H-2 n’a plus de bouton « Confirmer »', async () => {
     const patient = await registerPatient(ctx.app);
     await registerDevice(patient, device(1));
-    const id = await book(patient);
+    const id = await book(secretary, patient.user.patientId!);
     at(new Date('2030-01-19T20:00:00Z'));
     await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/confirm`, headers: as(patient) });
     at(TWO_HOURS_BEFORE);

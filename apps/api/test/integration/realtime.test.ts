@@ -183,13 +183,27 @@ describe('diffusion des événements', () => {
       ['appointment.booked', id],
       ['appointment.cancelled', before],
     ]);
-    expect(events[1]!.data.previousStatus).toBe('scheduled');
+    // Réservé par le patient lui-même : déjà confirmé. Annulé par le secrétariat : pas d'alerte au cabinet.
+    expect(events[1]!.data).toMatchObject({ previousStatus: 'confirmed', cancelledBy: 'cabinet' });
     expect(Number(events[1]!.id)).toBeGreaterThan(Number(events[0]!.id)); // identifiants croissants (déduplication)
 
     expect(await emitWithAck(socket, 'unsubscribe', { doctorId })).toEqual({ ok: true });
     await patientBooks(await registerPatient(ctx.app), 2);
     await flush();
     expect(events).toHaveLength(2);
+  });
+
+  it('annulation par le patient : marquée « patient » pour que le cabinet soit alerté', async () => {
+    const doctor = await staffSession(ctx, 'doctor', doctorId);
+    const events = collect(await connect({ session: doctor }));
+    const patient = await registerPatient(ctx.app);
+    const id = await patientBooks(patient, 0);
+    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/cancel`, headers: as(patient), payload: {} });
+    await flush();
+    expect(events.map((e) => [e.type, e.data.source, e.data.cancelledBy])).toEqual([
+      ['appointment.booked', 'mobile', undefined],
+      ['appointment.cancelled', 'mobile', 'patient'],
+    ]);
   });
 
   it('le médecin est abonné d’office à SON agenda uniquement', async () => {

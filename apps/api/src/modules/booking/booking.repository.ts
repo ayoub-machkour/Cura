@@ -47,6 +47,8 @@ export interface NewAppointment {
   idempotencyKey: string;
   note?: string;
   followUpOfId?: string;
+  /** « confirmed » quand le patient a choisi lui-même son créneau : rien à reconfirmer. */
+  status: 'scheduled' | 'confirmed';
 }
 
 export interface AgendaRecord extends AppointmentRecord {
@@ -96,8 +98,10 @@ export class BookingRepository {
     try {
       const { rows } = await tx.query<AppointmentRecord>(
         `INSERT INTO appointments
-           (doctor_id, patient_id, appointment_type_id, slot_id, starts_at, ends_at, source, idempotency_key, note, follow_up_of)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           (doctor_id, patient_id, appointment_type_id, slot_id, starts_at, ends_at, source, idempotency_key, note, follow_up_of,
+            status, confirmed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::appointment_status,
+                 CASE WHEN $11::appointment_status = 'confirmed' THEN now() END)
          RETURNING ${COLUMNS}`,
         [
           input.doctorId,
@@ -110,6 +114,7 @@ export class BookingRepository {
           input.idempotencyKey,
           input.note ?? null,
           input.followUpOfId ?? null,
+          input.status,
         ],
       );
       return rows[0]!;

@@ -313,12 +313,24 @@ describe('résilience de l’envoi', () => {
 // --- actions depuis l'email -------------------------------------------------------------
 
 describe('« Confirmer » et « Annuler » depuis l’email', () => {
+  /** RDV saisi par le CABINET : c'est au patient de confirmer (un RDV qu'il a pris lui-même l'est déjà). */
   async function emailFor(patient: Session): Promise<{ id: string; html: string }> {
-    const id = await bookAs(patient);
+    const id = await bookAs(secretary, patient.user.patientId!);
     at(DAY_BEFORE);
     await dispatcher.tick();
     return { id, html: ctx.email.sent.at(-1)!.html };
   }
+
+  it('RDV pris par le patient lui-même : déjà confirmé, le rappel ne propose pas « Confirmer »', async () => {
+    const id = await bookAs(await registerPatient(ctx.app));
+    const { rows } = await ctx.c.pool.query(`SELECT status, confirmed_at FROM appointments WHERE id = $1`, [id]);
+    expect(rows[0]).toMatchObject({ status: 'confirmed', confirmed_at: expect.any(Date) });
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    const html = ctx.email.sent.at(-1)!.html;
+    expect(html).not.toContain('Confirmer ma présence');
+    expect(html).toContain('Annuler');
+  });
 
   it('ouvrir le lien n’agit pas (antivirus de messagerie) : la page affiche d’abord le récapitulatif', async () => {
     const patient = await registerPatient(ctx.app, { firstName: 'Amina' });

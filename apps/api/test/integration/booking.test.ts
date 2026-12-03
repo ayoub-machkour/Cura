@@ -195,7 +195,7 @@ describe('parcours HTTP patient', () => {
     });
     expect(book.statusCode).toBe(201);
     const appointment = book.json();
-    expect(appointment).toMatchObject({ patientId: patient.user.patientId, status: 'scheduled', source: 'mobile' });
+    expect(appointment).toMatchObject({ patientId: patient.user.patientId, status: 'confirmed', source: 'mobile' });
 
     const mine = await ctx.app.inject({ method: 'GET', url: '/api/v1/appointments/me', headers: as(patient) });
     expect(mine.json().data.map((a: { id: string }) => a.id)).toEqual([appointment.id]);
