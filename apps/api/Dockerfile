@@ -4,7 +4,7 @@
 #   docker build -f apps/api/Dockerfile -t cura-api .
 # Image finale : Node + dépendances de production + JS compilé, utilisateur non-root.
 # =============================================================================
-ARG NODE_VERSION=22.12-alpine
+ARG NODE_VERSION=22.23-alpine
 
 # --- base : pnpm via corepack ---------------------------------------------------
 FROM node:${NODE_VERSION} AS base
@@ -34,7 +34,13 @@ FROM node:${NODE_VERSION} AS runtime
 ENV NODE_ENV=production \
     MIGRATIONS_DIR=/app/migrations \
     NODE_OPTIONS=--enable-source-maps
-RUN apk add --no-cache tini
+# Correctifs de sécurité du système (Alpine) appliqués à chaque build ; npm, npx, corepack et yarn
+# retirés : l'API ne s'en sert pas et ils embarquent leurs propres failles (tar, glob, cross-spawn…).
+# apk se met parfois à jour lui-même au premier passage (code 99) : un second passage termine.
+RUN (apk upgrade --no-cache || apk upgrade --no-cache) \
+ && apk add --no-cache tini \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn* \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 
 COPY --from=build --chown=node:node /out/node_modules ./node_modules

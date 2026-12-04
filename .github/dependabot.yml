@@ -1,0 +1,23 @@
+# Mises à jour proposées automatiquement (pull requests), regroupées pour rester lisibles.
+# Les correctifs de sécurité arrivent dès leur publication, indépendamment de ce calendrier.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      correctifs:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/web, /backup]
+    schedule:
+      interval: weekly

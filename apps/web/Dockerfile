@@ -6,7 +6,7 @@
 # une seule origine, donc cookies SameSite=Strict et aucune règle CORS à ouvrir.
 # La configuration Nginx est montée par docker compose (nginx/).
 # =============================================================================
-ARG NODE_VERSION=22.12-alpine
+ARG NODE_VERSION=22.23-alpine
 
 FROM node:${NODE_VERSION} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
@@ -29,6 +29,8 @@ COPY apps/web apps/web
 RUN pnpm --filter @cura/web build
 
 # --- runtime : Nginx (version épinglée, identique à la configuration testée) ----
-FROM nginx:1.27.5-alpine AS runtime
-RUN rm -rf /usr/share/nginx/html/*
+FROM nginx:1.30.8-alpine AS runtime
+# Correctifs de sécurité du système (Alpine) appliqués à chaque build.
+# apk se met parfois à jour lui-même au premier passage (code 99) : un second passage termine.
+RUN (apk upgrade --no-cache || apk upgrade --no-cache) && rm -rf /usr/share/nginx/html/*
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html

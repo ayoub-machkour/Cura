@@ -1,0 +1,3 @@
+# Faux positifs vérifiés à la main (gitleaks : commit:fichier:règle:ligne).
+# Identifiant de patient FACTICE (UUID inconnu, test « 404 ») placé à côté du mot « secretary ».
+f68c6b9e70b633dfb80d36948190e7bdd28c9394:apps/api/test/integration/medical.test.ts:generic-api-key:82
