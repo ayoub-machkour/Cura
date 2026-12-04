@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { deriveNotification, describeNotification, type NotificationView, type RealtimeEnvelope } from '@cura/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDoctors, useFamily } from '@/features/booking/api';
 import { useMyAppointmentEvents } from '@/lib/realtime';
 import { useUser } from '@/lib/session';
-import { colors, radius, space } from '@/ui/theme';
+import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 
 const VISIBLE_MS = 7000;
 
@@ -17,6 +17,8 @@ const VISIBLE_MS = 7000;
  * l'historique. Toucher l'alerte ouvre les notifications.
  */
 export function LiveNotice() {
+  const { colors } = useTheme();
+  const s = useS();
   const user = useUser();
   const family = useFamily().data;
   const doctors = useDoctors().data;
@@ -76,7 +78,7 @@ export function LiveNotice() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   wrap: { position: 'absolute', left: space.md, right: space.md, zIndex: 100 },
   card: {
     flexDirection: 'row',
@@ -103,4 +105,4 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 15, fontWeight: '700', color: colors.ink },
   body: { fontSize: 14, color: colors.inkMuted },
-});
+}));

@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextProps, View, type ViewProps } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radius, space, text, TOUCH_MIN } from './theme';
+import { makeStyles, type Palette, radius, space, type TextVariant, TOUCH_MIN, useTheme } from './theme';
 
 /**
  * Écran : zone sûre (encoche, barre système), fond, marges communes, et défilement qui amène
  * automatiquement le champ en cours de saisie AU-DESSUS du clavier (Android et iOS).
  */
 export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
+  const styles = useStyles();
   const content = <View style={styles.content}>{children}</View>;
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -24,8 +25,8 @@ export function Screen({ children, scroll = true, footer }: { children: ReactNod
   );
 }
 
-type Variant = keyof typeof text;
-export function AppText({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
+export function AppText({ variant = 'body', style, ...props }: TextProps & { variant?: TextVariant }) {
+  const { text } = useTheme();
   return (
     <Text
       {...props}
@@ -35,15 +36,16 @@ export function AppText({ variant = 'body', style, ...props }: TextProps & { var
   );
 }
 
-const BUTTON = {
+const buttonColors = (colors: Palette) => ({
   primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: colors.primary },
   secondary: { bg: colors.surface, pressed: colors.surfaceMuted, fg: colors.ink, border: colors.borderStrong },
   ghost: { bg: 'transparent', pressed: colors.surfaceMuted, fg: colors.primary, border: 'transparent' },
-  danger: { bg: colors.danger, pressed: '#A51F1F', fg: '#FFFFFF', border: colors.danger },
+  danger: { bg: colors.danger, pressed: colors.dangerPressed, fg: colors.onDanger, border: colors.danger },
   /** Sur fond coloré (carte « prochain rendez-vous ») : plein blanc, ou contour clair. */
   light: { bg: colors.surface, pressed: colors.primarySoft, fg: colors.primary, border: colors.surface },
-  outlineLight: { bg: 'transparent', pressed: 'rgba(255,255,255,0.15)', fg: colors.onPrimary, border: 'rgba(255,255,255,0.6)' },
-} as const;
+  outlineLight: { bg: 'transparent', pressed: 'rgba(255,255,255,0.15)', fg: colors.onHero, border: 'rgba(255,255,255,0.6)' },
+});
+export type ButtonVariant = keyof ReturnType<typeof buttonColors>;
 
 /** Bouton : zone tactile ≥ 48, état de chargement qui bloque les doubles appuis. */
 export function Button({
@@ -56,12 +58,14 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: keyof typeof BUTTON;
+  variant?: ButtonVariant;
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
 }) {
-  const v = BUTTON[variant];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const v = buttonColors(colors)[variant];
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -82,6 +86,7 @@ export function Button({
 }
 
 export function Card({ children, style, ...props }: ViewProps) {
+  const styles = useStyles();
   return (
     <View {...props} style={[styles.card, style]}>
       {children}
@@ -89,18 +94,20 @@ export function Card({ children, style, ...props }: ViewProps) {
   );
 }
 
-const TONES = {
+const toneColors = (colors: Palette) => ({
   neutral: [colors.surfaceMuted, colors.inkMuted],
   primary: [colors.primarySoft, colors.primary],
   success: [colors.successSoft, colors.success],
   warning: [colors.warningSoft, colors.warning],
   danger: [colors.dangerSoft, colors.danger],
   info: [colors.infoSoft, colors.info],
-} as const;
-export type Tone = keyof typeof TONES;
+});
+export type Tone = keyof ReturnType<typeof toneColors>;
 
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
-  const [bg, fg] = TONES[tone];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const [bg, fg] = toneColors(colors)[tone];
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <Text style={[styles.badgeText, { color: fg }]}>{label}</Text>
@@ -118,7 +125,9 @@ export function Banner({
   title?: string;
   message: string;
 }) {
-  const [bg, fg] = TONES[tone];
+  const { colors, text } = useTheme();
+  const styles = useStyles();
+  const [bg, fg] = toneColors(colors)[tone];
   return (
     <View
       accessibilityRole={tone === 'danger' ? 'alert' : 'summary'}
@@ -132,6 +141,8 @@ export function Banner({
 }
 
 export function Loading({ label = 'Chargement…' }: { label?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.center} accessibilityLabel={label} accessibilityRole="progressbar">
       <ActivityIndicator color={colors.primary} size="large" />
@@ -140,6 +151,7 @@ export function Loading({ label = 'Chargement…' }: { label?: string }) {
 }
 
 export function EmptyState({ title, message }: { title: string; message?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.empty}>
       <AppText variant="label">{title}</AppText>
@@ -152,7 +164,7 @@ export function EmptyState({ title, message }: { title: string; message?: string
   );
 }
 
-export const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.canvas },
   scroll: { flexGrow: 1 },
   content: { flex: 1, padding: space.lg, gap: space.lg },
@@ -179,4 +191,4 @@ export const styles = StyleSheet.create({
   banner: { borderRadius: radius.md, padding: space.md, gap: space.xs },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
   empty: { alignItems: 'center', gap: space.sm, padding: space.xxl },
-});
+}));

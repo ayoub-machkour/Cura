@@ -2,13 +2,13 @@ import { formatDayLong, formatPrice, formatTime, type SlotDto, type SlotHoldResp
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { slotConflict, useBook, useDoctor, useFamily, useHoldSlot, useServices } from '@/features/booking/api';
 import { Steps } from '@/features/booking/components';
 import { useUser } from '@/lib/session';
 import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
-import { colors, radius, space, text, TOUCH_MIN } from '@/ui/theme';
+import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 
 type Params = { doctorId: string; serviceId: string; slotId: string; startsAt: string };
 
@@ -29,6 +29,8 @@ function useCountdown(expiresAt: string | undefined): number | null {
  * une coupure réseau ne crée jamais deux rendez-vous.
  */
 export default function Confirm() {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   const params = useLocalSearchParams<Params>();
   const user = useUser();
   const doctor = useDoctor(params.doctorId).data;
@@ -195,7 +197,7 @@ export default function Confirm() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   success: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
   successIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -209,4 +211,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   choiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-});
+}));

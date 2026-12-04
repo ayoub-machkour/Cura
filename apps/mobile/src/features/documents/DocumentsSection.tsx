@@ -16,7 +16,7 @@ import { useApi } from '@/lib/session';
 import { AppText, Badge, Banner, Button, Card, EmptyState, Loading } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Chips } from '@/ui/segmented';
-import { colors, radius, space, text, TOUCH_MIN } from '@/ui/theme';
+import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 import { openDocument, useDeleteDocument, useDocuments, useDocumentUsage } from './api';
 
 const ALL = 'all';
@@ -27,6 +27,7 @@ const FILTERS = [{ value: ALL, label: 'Tous' }, ...DOCUMENT_CATEGORIES.map((c) =
  * Ce que le patient ajoute est visible tout de suite par son médecin, jamais par le secrétariat.
  */
 export function DocumentsSection({ person }: { person: Person }) {
+  const s = useS();
   const api = useApi();
   const [filter, setFilter] = useState<string>(ALL);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +140,8 @@ function DocumentRow({
   onOpen: () => void;
   onRemove?: () => void;
 }) {
+  const { colors, text } = useTheme();
+  const s = useS();
   const date = formatBirthDate(doc.documentDate ?? doc.createdAt.slice(0, 10));
   const meta = [date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? null : 'Ajouté par votre médecin']
     .filter(Boolean)
@@ -176,7 +179,7 @@ function DocumentRow({
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   pair: { flexDirection: 'row', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -190,4 +193,4 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   trash: { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
-});
+}));

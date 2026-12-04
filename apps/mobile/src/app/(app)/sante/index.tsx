@@ -25,7 +25,7 @@ import { useUser } from '@/lib/session';
 import { AppText, Badge, Banner, Card, Loading, Screen, type Tone } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Chips, Segmented } from '@/ui/segmented';
-import { colors, radius, space, text, TOUCH_MIN } from '@/ui/theme';
+import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 
 /** Ordre du carnet de santé : ce que le médecin demande en premier. */
 const SECTIONS: readonly HealthEntryKind[] = ['condition', 'medication', 'allergy', 'family_history', 'surgery', 'vaccine'];
@@ -42,6 +42,8 @@ const VIEWS = [
  * Visible par le patient et son médecin uniquement, jamais par le secrétariat.
  */
 export default function Health() {
+  const { colors } = useTheme();
+  const s = useS();
   const user = useUser();
   const me = useMyRecord();
   const family = useFamily();
@@ -116,6 +118,8 @@ function SectionCard({
   children: React.ReactNode;
   action: { label: string; onPress: () => void };
 }) {
+  const { colors, text } = useTheme();
+  const s = useS();
   return (
     <Card accessibilityLabel={title} style={{ gap: space.md }}>
       <AppText variant="heading">{title}</AppText>
@@ -142,6 +146,8 @@ function EntrySection({
   entries: HealthEntryDto[];
   onOpen: (pathname: '/sante/element', params: Record<string, string>) => void;
 }) {
+  const { colors } = useTheme();
+  const s = useS();
   const { title, question, add } = HEALTH_ENTRY_LABELS[kind];
   return (
     <SectionCard title={title} action={{ label: add, onPress: () => onOpen('/sante/element', { kind }) }}>
@@ -189,6 +195,8 @@ function EntryMeta({ entry: e }: { entry: HealthEntryDto }) {
 }
 
 function LifestyleSection({ profile: { lifestyle: l }, onEdit }: { profile: HealthProfileDto; onEdit: () => void }) {
+  const { colors } = useTheme();
+  const s = useS();
   const rows = [
     { label: 'Tabac', value: l.tobacco && TOBACCO_LABELS[l.tobacco] },
     { label: 'Alcool', value: l.alcohol && ALCOHOL_LABELS[l.alcohol] },
@@ -218,6 +226,8 @@ function MeasurementsSection({
   patientId: string;
   onAdd: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useS();
   const remove = useRemoveMeasurement(patientId);
   const height = measurements.find((m) => m.heightCm !== null)?.heightCm ?? null;
   const weight = measurements.find((m) => m.weightKg !== null)?.weightKg ?? null;
@@ -262,6 +272,8 @@ function MeasurementsSection({
 }
 
 function Tile({ label, value }: { label: string; value: string | null }) {
+  const { colors } = useTheme();
+  const s = useS();
   return (
     <View style={s.tile} accessible accessibilityLabel={`${label} : ${value ?? 'non renseigné'}`}>
       <AppText variant="small">{label}</AppText>
@@ -272,7 +284,7 @@ function Tile({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   privacy: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TOUCH_MIN, paddingVertical: space.sm },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -288,4 +300,4 @@ const s = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: space.sm },
   tile: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: space.md, gap: 2 },
   icon: { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
-});
+}));

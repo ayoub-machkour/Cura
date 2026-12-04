@@ -1,31 +1,38 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space, text } from './theme';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { makeStyles, radius, space, useTheme } from './theme';
 
 interface Option<T extends string> {
   value: T;
   label: string;
 }
 
-/** Onglets côte à côte (ex. « À venir » / « Historique »). */
+/**
+ * Choix côte à côte : onglets (ex. « À venir » / « Historique »), ou réglage exclusif
+ * (`label` fourni : annoncé comme un groupe de boutons radio, ex. l'apparence).
+ */
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  label,
 }: {
   options: readonly Option<T>[];
   value: T;
   onChange: (value: T) => void;
+  label?: string;
 }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   return (
-    <View accessibilityRole="tablist" style={styles.segmented}>
+    <View accessibilityRole={label ? 'radiogroup' : 'tablist'} accessibilityLabel={label} style={styles.segmented}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
           <Pressable
             key={o.value}
-            accessibilityRole="tab"
+            accessibilityRole={label ? 'radio' : 'tab'}
             accessibilityLabel={o.label}
-            accessibilityState={{ selected }}
+            accessibilityState={label ? { checked: selected } : { selected }}
             onPress={() => onChange(o.value)}
             style={[styles.segment, selected && styles.segmentSelected]}
           >
@@ -49,6 +56,8 @@ export function Chips<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   return (
     // flexGrow 0 : sans cela, un ScrollView s'étire sur toute la hauteur libre (pastilles géantes quand la liste est courte).
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
@@ -64,7 +73,7 @@ export function Chips<T extends string>({
               onPress={() => onChange(o.value)}
               style={[styles.chip, selected && styles.chipSelected]}
             >
-              <Text style={[text.small, styles.chipText, selected && { color: colors.surface }]}>{o.label}</Text>
+              <Text style={[text.small, styles.chipText, selected && { color: colors.onPrimary }]}>{o.label}</Text>
             </Pressable>
           );
         })}
@@ -73,7 +82,7 @@ export function Chips<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   segmented: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: 3 },
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   segmentSelected: { backgroundColor: colors.surface },
@@ -92,4 +101,4 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontWeight: '600', color: colors.ink },
-});
+}));

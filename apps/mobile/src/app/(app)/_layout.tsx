@@ -7,7 +7,7 @@ import { useUnreadCount } from '@/features/notifications/api';
 import { LiveNotice } from '@/features/notifications/LiveNotice';
 import { PushNotifications } from '@/features/push/PushNotifications';
 import { RealtimeProvider } from '@/lib/realtime';
-import { colors } from '@/ui/theme';
+import { useTheme } from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 function icon(name: IconName) {
@@ -29,6 +29,7 @@ export default function AppLayout() {
 }
 
 function AppTabs() {
+  const { colors } = useTheme();
   // Pastille de l'onglet : non lues, à jour en direct (« 99+ » au-delà).
   const unread = useUnreadCount().data?.count ?? 0;
   return (

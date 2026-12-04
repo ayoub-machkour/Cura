@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatTime, type SlotDto } from '@cura/shared';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space, text, TOUCH_MIN } from '@/ui/theme';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 import { type CalendarDay, type Period, PERIODS } from './calendar';
 
 /** Progression du parcours (comme sur un site de réservation de vols). */
 export function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   const labels = ['Médecin', 'Soin', 'Date', 'Confirmation'];
   return (
     <View accessibilityLabel={`Étape ${current} sur 4 : ${labels[current - 1]}`} style={styles.steps}>
@@ -21,6 +23,8 @@ export function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
 
 /** Carte de choix (médecin, soin) : grande zone tactile, informations clés, flèche. */
 export function ChoiceCard({ title, subtitle, aside, onPress }: { title: string; subtitle?: string; aside?: string; onPress: () => void }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,6 +52,8 @@ export function DateStrip({
   selected: string | null;
   onSelect: (date: string) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: space.xs }}>
       {days.map((d) => {
@@ -78,6 +84,8 @@ export function DateStrip({
 
 /** Filtre Toute la journée / Matin / Après-midi. */
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Moment de la journée" style={styles.segments}>
       {PERIODS.map((p) => {
@@ -111,6 +119,7 @@ export function SlotGrid({
   selected: string | null;
   onSelect: (slot: SlotDto) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.grid}>
       {slots.map((s) => {
@@ -133,7 +142,7 @@ export function SlotGrid({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   steps: { flexDirection: 'row', gap: space.xs },
   step: { flex: 1, gap: space.xs },
   stepBar: { height: 4, borderRadius: 2, backgroundColor: colors.border },
@@ -182,4 +191,4 @@ const styles = StyleSheet.create({
   },
   slotSelected: { backgroundColor: colors.primary },
   slotText: { fontSize: 17, fontWeight: '600', color: colors.primary },
-});
+}));

@@ -1,17 +1,19 @@
 import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, type DocumentMimeType, titleFromFileName, UploadDocumentQuery } from '@cura/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { useUploadDocument } from '@/features/documents/api';
 import { AppText, Card, Screen } from '@/ui/components';
 import { ChoiceField, DateField, Form, SubmitButton, TextField, useZodForm } from '@/ui/form';
-import { colors, radius, space } from '@/ui/theme';
+import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 
 type Params = { patientId: string; who: string; uri: string; name: string; mimeType: DocumentMimeType };
 const CATEGORIES = DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: DOCUMENT_CATEGORY_LABELS[c] }));
 
 /** Dernière étape de l'ajout : aperçu, titre, catégorie, date ; puis envoi au dossier. */
 export default function NewDocumentScreen() {
+  const { colors } = useTheme();
+  const s = useS();
   const p = useLocalSearchParams<Params>();
   const upload = useUploadDocument(p.patientId);
   const isImage = p.mimeType !== 'application/pdf';
@@ -55,8 +57,8 @@ export default function NewDocumentScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   preview: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   image: { width: '100%', height: 220 },
   pdf: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
-});
+}));

@@ -17,12 +17,12 @@ import {
   type UseFormReturn,
   useFormContext,
 } from 'react-hook-form';
-import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
 import type { z } from 'zod';
 import { ApiError } from '@/lib/api';
 import { UserFacingError } from '@/lib/errors';
 import { Banner, Button } from './components';
-import { colors, radius, space, text, TOUCH_MIN } from './theme';
+import { makeStyles, radius, space, TOUCH_MIN, useTheme } from './theme';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
 
@@ -92,6 +92,7 @@ function errorOf(errors: Record<string, unknown>, name: string): string | undefi
 }
 
 function FieldShell({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+  const { colors, text } = useTheme();
   return (
     <View style={{ gap: space.xs }}>
       <Text style={text.label}>{label}</Text>
@@ -114,6 +115,8 @@ type FieldProps = { name: string; label: string; hint?: string } & Omit<TextInpu
  * et un mot de passe peut être affiché pour vérifier ce qu'on a tapé.
  */
 function Input({ error, secure = false, onFocus, onBlur, ...props }: TextInputProps & { error?: string; secure?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   return (
@@ -353,6 +356,8 @@ export function ChoiceField({
   label: string;
   options: readonly { value: string; label: string }[];
 }) {
+  const { colors, text } = useTheme();
+  const styles = useStyles();
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
   return (
@@ -384,7 +389,7 @@ export function ChoiceField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   inputBox: {
     minHeight: TOUCH_MIN,
     flexDirection: 'row',
@@ -410,4 +415,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   choiceSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-});
+}));

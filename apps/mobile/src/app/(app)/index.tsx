@@ -3,7 +3,7 @@ import type { AppointmentDto } from '@cura/shared';
 import { formatDayLong, unreadBadge } from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { AppointmentCard, type AppointmentLabels } from '@/features/appointments/AppointmentCard';
 import { type Scope, useAppointmentLabels, useMyAppointments, useMyRecord } from '@/features/appointments/api';
 import { groupByPerson, type Person, peopleOf } from '@/features/appointments/people';
@@ -13,7 +13,7 @@ import { useUser } from '@/lib/session';
 import { AppText, Banner, EmptyState, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Chips, Segmented } from '@/ui/segmented';
-import { colors, radius, space } from '@/ui/theme';
+import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 
 const ALL = 'all';
 const SCOPES = [
@@ -28,6 +28,8 @@ const TZ = 'Africa/Casablanca';
  * rien à faire pour le patient et encombraient l'écran (le cabinet garde, lui, tout l'historique).
  */
 export default function Home() {
+  const { colors } = useTheme();
+  const s = useS();
   const user = useUser();
   const me = useMyRecord();
   const family = useFamily();
@@ -116,6 +118,8 @@ export default function Home() {
 
 /** Action principale : bandeau large, toujours en haut de l'accueil. */
 function BookAction({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  const s = useS();
   return (
     <Pressable
       accessibilityRole="button"
@@ -125,18 +129,18 @@ function BookAction({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => [s.book, pressed && { opacity: 0.9 }]}
     >
       <View style={s.bookIcon}>
-        <Ionicons name="add" size={26} color={colors.onPrimary} />
+        <Ionicons name="add" size={26} color={colors.onHero} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={s.bookTitle}>Prendre rendez-vous</Text>
         <Text style={s.bookSubtitle}>Vous ou un proche, en quelques secondes</Text>
       </View>
-      <Ionicons name="chevron-forward" size={22} color={colors.onPrimary} />
+      <Ionicons name="chevron-forward" size={22} color={colors.onHero} />
     </Pressable>
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   bell: {
     width: 48,
@@ -160,12 +164,12 @@ const s = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.canvas,
   },
-  bellBadgeText: { color: colors.onPrimary, fontSize: 11, fontWeight: '800' },
+  bellBadgeText: { color: colors.onDanger, fontSize: 11, fontWeight: '800' },
   book: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.hero,
     borderRadius: radius.lg,
     padding: space.lg,
   },
@@ -177,9 +181,9 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bookTitle: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
+  bookTitle: { color: colors.onHero, fontSize: 17, fontWeight: '700' },
   bookSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 13 },
-});
+}));
 
 function emptyTitle(scope: Scope, person: Person | undefined): string {
   if (!person || person.relation === null) return scope === 'upcoming' ? 'Aucun rendez-vous à venir' : 'Aucune visite pour le moment';
@@ -199,6 +203,7 @@ function PersonSection({
   highlightFirst: boolean;
   label: (a: AppointmentDto) => AppointmentLabels;
 }) {
+  const { colors } = useTheme();
   return (
     <View accessibilityLabel={`Rendez-vous : ${person.name}`} style={{ gap: space.md }}>
       {showHeader && (

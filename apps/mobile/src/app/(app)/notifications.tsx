@@ -8,12 +8,12 @@ import { useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } f
 import { useUser } from '@/lib/session';
 import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
-import { colors, radius, space } from '@/ui/theme';
+import { makeStyles, type Palette, radius, space, useTheme } from '@/ui/theme';
 
 const DEFAULT_TZ = 'Africa/Casablanca';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-function look(kind: NotificationKindValue): { icon: IconName; fg: string; bg: string } {
+function look(kind: NotificationKindValue, colors: Palette): { icon: IconName; fg: string; bg: string } {
   if (kind.startsWith('cancelled')) return { icon: 'close-circle-outline', fg: colors.warning, bg: colors.warningSoft };
   if (kind.startsWith('confirmed')) return { icon: 'checkmark-circle-outline', fg: colors.success, bg: colors.successSoft };
   return { icon: 'calendar-outline', fg: colors.primary, bg: colors.primarySoft };
@@ -24,6 +24,7 @@ function look(kind: NotificationKindValue): { icon: IconName; fg: string; bg: st
  * rendez-vous, contrôle fixé par le médecin, confirmation, annulation), du plus récent au plus ancien.
  */
 export default function Notifications() {
+  const s = useS();
   const history = useNotificationHistory();
   const unread = useUnreadCount().data?.count ?? 0;
   const markAll = useMarkAllRead();
@@ -67,13 +68,15 @@ export default function Notifications() {
 }
 
 function Item({ n, last }: { n: NotificationDto; last: boolean }) {
+  const { colors } = useTheme();
+  const s = useS();
   const user = useUser();
   const doctor = useDoctors().data?.find((d) => d.id === n.doctorId);
   const markRead = useMarkRead();
   const tz = doctor?.timezone ?? DEFAULT_TZ;
   const who = n.patient.id === user.patientId ? 'vous' : n.patient.firstName;
   const { title, body } = describeNotification(n, { who, tz, doctor: doctor ? `Dr ${doctor.lastName}` : undefined });
-  const { icon, fg, bg } = look(n.kind);
+  const { icon, fg, bg } = look(n.kind, colors);
 
   return (
     <Pressable
@@ -103,11 +106,11 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   list: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg },
   separator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   unread: { backgroundColor: colors.primarySoft },
   icon: { borderRadius: radius.pill, padding: space.sm },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, marginTop: space.sm },
-});
+}));

@@ -1,15 +1,17 @@
 import { ageFrom, formatBirthDate, formatPhone, type PatientDto, SEX_LABELS, UpdateMyProfileRequest } from '@cura/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { AppearanceSettings } from '@/features/appearance/AppearanceSettings';
 import { useMyRecord, useUpdateMyRecord } from '@/features/appointments/api';
 import { PushSettings } from '@/features/push/PushSettings';
 import { useSession, useUser } from '@/lib/session';
 import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
-import { colors } from '@/ui/theme';
+import { useTheme } from '@/ui/theme';
 
 function Row({ label, value }: { label: string; value: string | null }) {
+  const { colors } = useTheme();
   return (
     <View style={{ gap: 2 }}>
       <AppText variant="small">{label}</AppText>
@@ -75,6 +77,7 @@ export default function Profile() {
       )}
 
       <PushSettings />
+      <AppearanceSettings />
 
       <Button
         title="Se déconnecter"

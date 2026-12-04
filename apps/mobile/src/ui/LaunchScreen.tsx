@@ -9,18 +9,17 @@
  */
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, StyleSheet } from 'react-native';
+import { BRAND, useTheme } from './theme';
 
 // Taille du logo dans l'écran natif : image de 200 dp dont le logo occupe 52 % (assets/brand/splash.svg).
 const LOGO_SIZE = 104;
-const BACKGROUND = { light: '#F6F7F9', dark: '#0E1216' } as const;
-const PRIMARY = '#0F766E';
 
 // Au chargement du module : l'écran natif reste affiché jusqu'à ce que celui-ci soit en place.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export function LaunchScreen({ ready }: { ready: boolean }) {
-  const scheme = useColorScheme();
+  const { colors } = useTheme();
   const [done, setDone] = useState(false);
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [scale] = useState(() => new Animated.Value(1));
@@ -80,7 +79,7 @@ export function LaunchScreen({ ready }: { ready: boolean }) {
       importantForAccessibility="no-hide-descendants"
       // Visible dès le premier rendu : alors seulement l'écran natif se retire (aucun saut).
       onLayout={() => SplashScreen.hide()}
-      style={[styles.overlay, { backgroundColor: BACKGROUND[scheme === 'dark' ? 'dark' : 'light'], opacity: fade }]}
+      style={[styles.overlay, { backgroundColor: colors.canvas, opacity: fade }]}
     >
       <Animated.View
         style={[
@@ -97,7 +96,7 @@ export function LaunchScreen({ ready }: { ready: boolean }) {
       <Animated.Text
         style={[
           styles.name,
-          { color: scheme === 'dark' ? '#E6EAEE' : '#17202A' },
+          { color: colors.ink },
           { opacity: name, transform: [{ translateY: name.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
         ]}
       >
@@ -116,7 +115,7 @@ const styles = StyleSheet.create({
     height: LOGO_SIZE,
     borderRadius: LOGO_SIZE / 4,
     borderWidth: 2,
-    borderColor: PRIMARY,
+    borderColor: BRAND,
   },
   // Sous le logo, sans le décaler : le logo reste exactement à la place de celui de l'écran natif.
   name: { position: 'absolute', top: '50%', marginTop: LOGO_SIZE / 2 + 20, fontSize: 28, fontWeight: '700', letterSpacing: 0.5 },

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { AppText, Badge, Banner, Button, Card, type Tone } from '@/ui/components';
 import { errorText } from '@/ui/errors';
-import { colors, radius, space } from '@/ui/theme';
+import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 import { useAppointmentAction, useQueuePosition } from './api';
 import { dateBlock, relativeDay } from './when';
 
@@ -41,6 +41,8 @@ export function AppointmentCard({
   labels: AppointmentLabels;
   highlight?: boolean;
 }) {
+  const { colors } = useTheme();
+  const s = useS();
   const action = useAppointmentAction();
   const tz = labels.timezone;
   // Heure de référence figée à l'affichage (pas d'horloge lue pendant le rendu).
@@ -124,7 +126,7 @@ export function AppointmentCard({
         </View>
         <View style={s.heroDivider} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Ionicons name="medkit-outline" size={18} color={colors.onPrimary} />
+          <Ionicons name="medkit-outline" size={18} color={colors.onHero} />
           <Text style={s.heroService}>{`${labels.service} · ${labels.doctor}`}</Text>
         </View>
         {labels.forWhom && <Text style={s.heroFor}>{`Pour ${labels.forWhom}`}</Text>}
@@ -159,14 +161,14 @@ export function AppointmentCard({
   );
 }
 
-const s = StyleSheet.create({
+const useS = makeStyles((colors) => ({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
   hero: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.hero,
     borderRadius: radius.lg + 4,
     padding: space.xl,
     gap: space.md,
-    shadowColor: colors.primary,
+    shadowColor: colors.hero,
     shadowOpacity: 0.3,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
@@ -174,7 +176,7 @@ const s = StyleSheet.create({
   },
   heroEyebrow: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   heroPill: { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 4 },
-  heroPillText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
+  heroPillText: { color: colors.onHero, fontSize: 13, fontWeight: '700' },
   heroDate: {
     width: 72,
     height: 80,
@@ -186,10 +188,10 @@ const s = StyleSheet.create({
   heroDay: { fontSize: 30, fontWeight: '800', color: colors.primary, lineHeight: 34 },
   heroMonth: { fontSize: 13, fontWeight: '700', color: colors.primary, letterSpacing: 0.5 },
   heroWhen: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '600' },
-  heroTime: { color: colors.onPrimary, fontSize: 34, fontWeight: '800', lineHeight: 40 },
+  heroTime: { color: colors.onHero, fontSize: 34, fontWeight: '800', lineHeight: 40 },
   heroDayLong: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
   heroDivider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.35)' },
-  heroService: { color: colors.onPrimary, fontSize: 16, fontWeight: '600', flex: 1 },
+  heroService: { color: colors.onHero, fontSize: 16, fontWeight: '600', flex: 1 },
   heroFor: { color: 'rgba(255,255,255,0.9)', fontSize: 15 },
   date: {
     width: 56,
@@ -201,4 +203,4 @@ const s = StyleSheet.create({
   },
   dateDay: { fontSize: 22, fontWeight: '800', color: colors.primary },
   dateMonth: { fontSize: 12, fontWeight: '700', color: colors.primary },
-});
+}));
