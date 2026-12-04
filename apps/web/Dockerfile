@@ -29,7 +29,7 @@ COPY apps/web apps/web
 RUN pnpm --filter @cura/web build
 
 # --- runtime : Nginx (version épinglée, identique à la configuration testée) ----
-FROM nginx:1.30.8-alpine AS runtime
+FROM nginx:1.31.0-alpine AS runtime
 # Correctifs de sécurité du système (Alpine) appliqués à chaque build.
 # apk se met parfois à jour lui-même au premier passage (code 99) : un second passage termine.
 RUN (apk upgrade --no-cache || apk upgrade --no-cache) && rm -rf /usr/share/nginx/html/*
