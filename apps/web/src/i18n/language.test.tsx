@@ -52,6 +52,24 @@ describe('langue du secrétariat', () => {
     expect(await screen.findByText('الخدمة ماخدامة دابا. عاود جرب من بعد شوية.')).toBeInTheDocument();
   });
 
+  it('connexion : darija choisie avant de se connecter, erreur de l’API traduite', async () => {
+    const { user } = renderApp('/connexion', {
+      handlers: [
+        emptyPatients,
+        http.post(api('/auth/login'), () =>
+          HttpResponse.json({ code: 'INVALID_CREDENTIALS', message: 'Email ou mot de passe incorrect' }, { status: 401 }),
+        ),
+      ],
+    });
+    await user.click(await screen.findByRole('radio', { name: 'الدارجة' }));
+    expect(await screen.findByRole('button', { name: 'دخول' })).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    await user.type(screen.getByLabelText(/الإيميل/), 'accueil@cabinet.ma');
+    await user.type(screen.getByLabelText(/كلمة السر/), 'mauvais-mot-de-passe');
+    await user.click(screen.getByRole('button', { name: 'دخول' }));
+    expect(await screen.findByText('الإيميل ولا كلمة السر غالطين.')).toBeInTheDocument();
+  });
+
   it('le médecin reste en français, même si le poste est réglé en darija', async () => {
     localStorage.setItem(LOCALE_KEY, 'ar');
     renderApp('/patients', { user: USERS.doctor, handlers: [emptyPatients] });

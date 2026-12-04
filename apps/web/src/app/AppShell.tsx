@@ -88,7 +88,6 @@ function Shell() {
                 </p>
                 <p className="px-2 text-xs text-ink-muted">{t.roles[user.role]}</p>
                 <div className="mt-3 space-y-2 px-2">
-                  {canChooseLocale(user.role) && <LanguageSwitcher />}
                   <ThemeSwitcher />
                 </div>
                 <button
@@ -110,6 +109,11 @@ function Shell() {
                   </span>
                 )}
                 <DoctorPicker />
+                {canChooseLocale(user.role) && (
+                  <div className="w-44">
+                    <LanguageSwitcher />
+                  </div>
+                )}
                 <NotificationsMenu />
               </header>
               <main className="flex-1 p-6">

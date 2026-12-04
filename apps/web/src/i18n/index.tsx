@@ -1,5 +1,5 @@
 import { isLocale, isRtl, type Locale, setDisplayLocale, zodDarija } from '@cura/shared';
-import { createContext, type ReactNode, useContext, useEffect, useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import zodFr from 'zod/v4/locales/fr.js';
 import type { StaffRole } from '@/features/auth/session';
@@ -62,16 +62,31 @@ function apply(locale: Locale) {
 
 const LocaleContext = createContext<Locale>('fr');
 
+/** Dernier fournisseur rendu : seul lui peut remettre le français en partant. */
+let owner: symbol | null = null;
+
 /**
- * Espace connecté : applique la langue de l'utilisateur (dates, validation, sens de lecture) AVANT
- * le rendu des pages, et repart en français à la déconnexion. Les pages sont remontées à chaque
- * changement de langue : tout est réécrit, rien ne reste dans l'ancienne langue.
+ * Applique la langue (dates, validation, sens de lecture) AVANT le rendu des pages. Les pages sont
+ * remontées à chaque changement de langue : tout est réécrit, rien ne reste dans l'ancienne langue.
+ *  - Espace connecté (`role`) : darija pour les rôles qui peuvent la choisir, français sinon.
+ *  - Pages publiques (connexion, erreur) : la langue choisie sur ce poste.
  */
-export function LocaleProvider({ role, children }: { role: StaffRole; children: ReactNode }) {
+export function LocaleProvider({ role, children }: { role?: StaffRole; children: ReactNode }) {
   const preference = useLocalePreference();
-  const locale: Locale = canChooseLocale(role) ? preference : 'fr';
+  const [token] = useState(() => Symbol('locale'));
+  const locale: Locale = role === undefined || canChooseLocale(role) ? preference : 'fr';
+  owner = token;
   apply(locale); // idempotent : avant le rendu des enfants, qui formatent déjà les dates.
-  useEffect(() => () => apply('fr'), []);
+  useEffect(
+    () => () => {
+      // La page suivante a déjà appliqué sa langue : ne pas l'écraser.
+      if (owner === token) {
+        owner = null;
+        apply('fr');
+      }
+    },
+    [token],
+  );
   return (
     <LocaleContext.Provider value={locale}>
       <LocaleKey locale={locale}>{children}</LocaleKey>

@@ -4,14 +4,16 @@ import { Navigate, useLocation } from 'react-router';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { CurrentUserContext, isStaff, useSession } from '@/features/auth/session';
 import { canSee, type NavItem } from './navigation';
-import { useText } from '@/i18n';
+import { useLocalePreference, useText } from '@/i18n';
+import { authText } from '@/features/auth/text';
 import { commonText } from '@/i18n/common';
 
 /** Sans session du personnel → écran de connexion, en mémorisant la page demandée. */
 export function RequireSession({ children }: { children: ReactNode }) {
   const session = useSession();
   const location = useLocation();
-  if (session.isPending) return <Spinner label="Ouverture de la session…" className="min-h-screen" />;
+  const opening = authText[useLocalePreference()].opening;
+  if (session.isPending) return <Spinner label={opening} className="min-h-screen" />;
   if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
   if (!isStaff(session.data)) {
     return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
