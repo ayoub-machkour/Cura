@@ -5,7 +5,14 @@
  * concerné plutôt que d'appliquer l'événement (livraison « au moins une fois », ordre non garanti).
  * Une reconnexion recharge aussi tout, pour rattraper ce qui a pu être manqué pendant la coupure.
  */
-import { REALTIME_EVENTS, REALTIME_PATH, type RealtimeEnvelope, type SubscribeAck } from '@cura/shared';
+import {
+  DOCUMENT_ADDED_EVENT,
+  type DocumentAddedEvent,
+  REALTIME_EVENTS,
+  REALTIME_PATH,
+  type RealtimeEnvelope,
+  type SubscribeAck,
+} from '@cura/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
@@ -183,4 +190,22 @@ export function useRealtimeEvents(doctorId: string | undefined, onEvent: (event:
       release();
     };
   }, [socket, subscriptions, doctorId, onEvent]);
+}
+
+/**
+ * Document ajouté par un patient (reçu par les soignants seulement) : la liste des documents de
+ * ce dossier est rechargée, puis `onEvent` (alerte) est appelé.
+ */
+export function useDocumentEvents(onEvent: (event: DocumentAddedEvent) => void): void {
+  const { socket } = useContext(Ctx);
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!socket) return;
+    const handler = (event: DocumentAddedEvent) => {
+      void qc.invalidateQueries({ queryKey: keys.documents(event.data.patientId) });
+      onEvent(event);
+    };
+    socket.on(DOCUMENT_ADDED_EVENT, handler);
+    return () => void socket.off(DOCUMENT_ADDED_EVENT, handler);
+  }, [socket, qc, onEvent]);
 }

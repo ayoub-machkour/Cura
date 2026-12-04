@@ -11,6 +11,8 @@
 import {
   deriveNotification,
   describeNotification,
+  type DocumentAddedEvent,
+  labelsFor,
   formatTimeAgo,
   localDate,
   type NotificationDto,
@@ -27,6 +29,7 @@ import {
   CalendarX,
   CheckCheck,
   CircleCheck,
+  FileText,
   Settings,
   Stethoscope,
   UserCheck,
@@ -42,10 +45,10 @@ import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { useRealtimeEvents } from '@/lib/realtime';
+import { useDocumentEvents, useRealtimeEvents } from '@/lib/realtime';
 import { useInvalidateNotifications, useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from './api';
 import { type ChimeKind, playChime } from './chime';
-import { textNow, useText } from '@/i18n';
+import { getLocale, textNow, useLocale, useText } from '@/i18n';
 import { isOwnAction, teamNotice, type TeamNoticeKind } from './team';
 import { notificationText } from './text';
 
@@ -111,6 +114,7 @@ const isTeamKind = (kind: ToastKind): kind is TeamNoticeKind => kind in TEAM_LOO
 /** Apparence et son de chaque sorte de notification : annulation, confirmation, nouveau rendez-vous, équipe. */
 function look(kind: ToastKind): { Icon: typeof CalendarPlus; tone: string; chime: ChimeKind } {
   if (isTeamKind(kind)) return TEAM_LOOK[kind];
+  if (kind.startsWith('document')) return { Icon: FileText, tone: 'bg-info-soft text-info', chime: 'booked' };
   if (kind.startsWith('cancelled')) return { Icon: CalendarX, tone: 'bg-warning-soft text-warning', chime: 'cancelled' };
   if (kind.startsWith('confirmed')) return { Icon: CalendarCheck, tone: 'bg-success-soft text-success', chime: 'booked' };
   return { Icon: CalendarPlus, tone: 'bg-primary-soft text-primary', chime: 'booked' };
@@ -183,6 +187,34 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [settings, doctor, types, api, invalidate, user.role],
   );
   useRealtimeEvents(doctor?.id, onEvent);
+
+  // Document ajouté par un patient (le serveur ne l'envoie qu'aux soignants).
+  const onDocument = useCallback(
+    (event: DocumentAddedEvent) => {
+      void invalidate();
+      if (!settings.enabled || seen.current.has(event.id)) return;
+      seen.current.add(event.id);
+      const kind = 'document_added_by_patient' as const;
+      void api
+        .get<PatientDto>(`/patients/${event.data.patientId}`)
+        .then((p) => `${p.firstName} ${p.lastName}`)
+        .catch(() => textNow(notificationText).somePatient)
+        .then((who) => {
+          const category = labelsFor(getLocale()).documentCategory[event.data.category];
+          const text = describeNotification({ kind, startsAt: null }, { who, tz: doctor?.timezone ?? DEFAULT_TZ, category });
+          const link = { to: `/patients/${event.data.patientId}`, label: textNow(notificationText).seePatient };
+          const toast: Toast = { id: event.id, kind, ...text, link };
+          setToasts((list) => [...list.slice(-4), toast]);
+          setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
+          if (settings.sound) playChime(look(kind).chime);
+          if (settings.desktop && desktopSupported() && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+            new Notification(toast.title, { body: toast.body, tag: toast.id });
+          }
+        });
+    },
+    [settings, api, invalidate, doctor?.timezone],
+  );
+  useDocumentEvents(onDocument);
 
   const value = useMemo(() => ({ settings, update, toasts, dismiss }), [settings, update, toasts, dismiss]);
   return (
@@ -354,8 +386,10 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
   const markRead = useMarkRead();
   const t = useText(notificationText);
   const tz = doctor?.timezone ?? DEFAULT_TZ;
+  const locale = useLocale();
   const service = n.appointmentTypeId ? types.get(n.appointmentTypeId)?.label : undefined;
-  const { title, body } = describeNotification(n, { who: `${n.patient.firstName} ${n.patient.lastName}`, tz, service });
+  const category = n.document ? labelsFor(locale).documentCategory[n.document.category] : undefined;
+  const { title, body } = describeNotification(n, { who: `${n.patient.firstName} ${n.patient.lastName}`, tz, service, category });
 
   const open = () => {
     if (!n.read) markRead.mutate(n.id);

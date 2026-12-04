@@ -217,6 +217,7 @@ const notif = (id: number, patch: Record<string, unknown> = {}) => ({
   appointmentId: 'c0000000-0000-4000-8000-000000000001',
   appointmentTypeId: TYPE.id,
   startsAt: '2030-06-20T09:30:00.000Z',
+  document: null,
   ...patch,
 });
 
@@ -365,5 +366,55 @@ describe('suivi de l’équipe (médecin ↔ accueil)', () => {
     act(() => socket.fire('appointment.status_changed', visit('evt-t8', 'completed', 'in_consultation')));
     await new Promise((r) => setTimeout(r, 50));
     expect(within(screen.getByLabelText('Alertes en direct')).queryAllByRole('status')).toHaveLength(0);
+  });
+});
+
+describe('documents ajoutés par un patient', () => {
+  const DOC = 'd0000000-0000-4000-8000-000000000001';
+  const documentAdded = (id: string) => ({
+    id,
+    type: 'document.added',
+    occurredAt: '2030-06-19T10:00:00Z',
+    data: { documentId: DOC, patientId: PATIENT.id, category: 'lab_result', uploadedByRole: 'patient' },
+  });
+
+  it('médecin : alerte en direct avec le nom du patient et la catégorie (jamais le titre), lien vers le dossier', async () => {
+    const { socket, user, router } = await setup(USERS.doctor);
+    act(() => socket.fire('document.added', documentAdded('evt-d1')));
+    const region = screen.getByLabelText('Alertes en direct');
+    expect(await within(region).findByText('Nouveau document du patient')).toBeInTheDocument();
+    expect(within(region).getByText('Amina El Amrani · Analyses')).toBeInTheDocument();
+    await user.click(within(region).getByRole('link', { name: 'Voir le dossier' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`));
+  });
+
+  it('cloche : la notification de document affiche sa catégorie et ouvre le dossier du patient', async () => {
+    const { user, router } = renderApp('/file', {
+      user: USERS.doctor,
+      handlers: [
+        ...handlers,
+        http.get(api('/notifications/unread-count'), () => HttpResponse.json({ count: 1 })),
+        http.get(api('/notifications'), () =>
+          HttpResponse.json(
+            page([
+              notif(1, {
+                kind: 'document_added_by_patient',
+                doctorId: null,
+                appointmentId: null,
+                appointmentTypeId: null,
+                startsAt: null,
+                document: { id: DOC, category: 'prescription' },
+              }),
+            ]),
+          ),
+        ),
+        http.post(api('/notifications/:id/read'), () => new HttpResponse(null, { status: 204 })),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 non lue' }));
+    const list = await screen.findByRole('list', { name: 'Historique des notifications' });
+    expect(within(list).getByText('Nouveau document du patient')).toBeInTheDocument();
+    await user.click(within(list).getByText('Amina El Amrani · Ordonnance'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`));
   });
 });

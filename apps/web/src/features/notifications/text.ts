@@ -7,6 +7,7 @@ export const notificationText = localized(
     live: 'Alertes en direct',
     seeInAgenda: 'Voir dans l’agenda',
     seeQueue: 'Voir la file d’attente',
+    seePatient: 'Voir le dossier',
     team: {
       arrived: (who: string, service?: string) => ({
         title: 'Patient arrivé',
@@ -42,6 +43,7 @@ export const notificationText = localized(
     live: 'التنبيهات المباشرة',
     seeInAgenda: 'شوف فالأجندة',
     seeQueue: 'شوف قاعة الانتظار',
+    seePatient: 'شوف الملف',
     team: {
       arrived: (who, service) => ({ title: 'المريض وصل', body: `${who} فقاعة الانتظار${service ? ` · ${service}` : ''}` }),
       called: (who, service) => ({ title: 'المريض دخل للفحص', body: `${who}${service ? ` · ${service}` : ''}` }),
