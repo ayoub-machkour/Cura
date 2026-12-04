@@ -100,6 +100,39 @@ services:
         limits: { cpus: "1.0", memory: 512M }
     <<: *hardening
 
+  # Sauvegardes automatiques chiffrées (base + documents), chaque nuit, dans BACKUP_DIR de l'hôte.
+  # À copier régulièrement HORS du serveur (disque externe, autre site) : voir backup/README.md.
+  backup:
+    build: { context: ./backup }
+    image: cura-backup:${API_VERSION:-latest}
+    restart: always
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-cura_prod}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT requis (clé publique age, voir backup/README.md)}
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      TZ: ${BACKUP_TZ:-Africa/Casablanca}
+    volumes:
+      - documents_prod:/documents:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    # Dernière sauvegarde complète de moins de 26 h (signalée « unhealthy » sinon).
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups/last-success -mmin -1560 | grep -q ."]
+      interval: 30m
+      timeout: 10s
+      start_period: 26h
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Lire les documents (dossier réservé au compte de l'API) sans autre privilège.
+    cap_add: [DAC_READ_SEARCH]
+
   # Nginx + application cabinet (apps/web/Dockerfile) ; relaie /api et /socket.io vers l'API.
   nginx:
     build:

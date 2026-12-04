@@ -45,3 +45,7 @@ apps/web/e2e/.report/
 
 # Documents des patients (développement local) : jamais versionnés
 apps/api/data/
+
+# Sauvegardes chiffrées (service backup) et clés age
+/backups/
+*-key.txt

@@ -354,6 +354,11 @@ Le même rappel part **aussi** en notification sur les téléphones (service Exp
 - **Multi-canal** : un canal qui aboutit suffit (`emailRecipients` et `pushRecipients` sont visibles dans le suivi). Si Expo est en panne mais que l'email est parti, pas de renvoi (pas de doublon). Si les deux échouent, nouvel essai comme pour l'email.
 - **Appareils désinstallés** : signalés par Expo à l'envoi ou dans l'accusé de réception (lu 15 min après l'envoi). L'appareil est alors désactivé et n'est plus sollicité.
 - `PUSH_ENABLED=false` coupe ce canal sans toucher à l'email. `EXPO_ACCESS_TOKEN` est optionnel (sécurité renforcée Expo).
+- **Application mobile** : le téléphone demande l'autorisation après la connexion, crée le canal Android « Rappels de rendez-vous » et propose le bouton « Confirmer ma présence ». Expo Go ne reçoit pas les notifications distantes : il faut une version de développement (`eas build --profile development`, voir `apps/mobile/eas.json`) après `eas init` (identifiant du projet EAS) et l'envoi de la clé FCM Android à EAS.
+
+## Sauvegardes automatiques
+
+Le service `backup` (production) sauvegarde chaque nuit la base et les documents des patients. Les fichiers sont **chiffrés pour une clé publique** (age) : le serveur ne peut pas relire ses propres sauvegardes. Ils sont conservés 14 jours, et le service est signalé « unhealthy » si la dernière sauvegarde réussie a plus de 26 h. La mise en place de la clé, la copie hors site et la restauration (`backup/restore.sh`) sont décrites dans [backup/README.md](backup/README.md).
 
 ## Test de charge
 
@@ -418,7 +423,9 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) tourne à cha
 - [x] Rappels J-1 / H-2 par email (confirmation / annulation depuis l'email)
 - [x] Notifications push (Expo) en complément de l'email
 - [x] Application cabinet (React + Vite)
-- [ ] Application mobile patient (Expo)
+- [x] Application mobile patient (Expo)
+- [x] Sauvegardes automatiques chiffrées (base et documents)
+- [x] Journal d'activité de l'équipe (remplaçant distinct du titulaire)
 - [x] CI GitHub Actions : typecheck et tous les tests à chaque push
 
 ## Postman
