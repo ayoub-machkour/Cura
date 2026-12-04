@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
-import { ageFrom, formatBirthDate } from '@cura/shared';
+import { ageFrom, formatBirthDate, LIMITS } from '@cura/shared';
 import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientSearch } from './api';
 import { CreatePatientForm } from './PatientForm';
@@ -45,7 +45,14 @@ export function PatientPicker({ onSelect }: { onSelect: (patient: PatientDto) =>
       <label className="relative block">
         <span className="sr-only">{t.search}</span>
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
-        <Input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPlaceholder} className="ps-9" />
+        <Input
+          autoFocus
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t.searchPlaceholder}
+          maxLength={LIMITS.searchQuery.max}
+          className="ps-9"
+        />
       </label>
 
       {searchable(debounced) && results.isPending && <Spinner label={t.searching} className="py-4" />}

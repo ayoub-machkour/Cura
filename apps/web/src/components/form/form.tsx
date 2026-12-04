@@ -18,20 +18,25 @@ import {
   type SubmitHandler,
   useForm,
   type UseFormProps,
+  type Control,
   type UseFormReturn,
   useFormContext,
+  useWatch,
 } from 'react-hook-form';
 import type { z } from 'zod';
 import { Alert } from '@/components/ui/alert';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
 import { cn } from '@/lib/cn';
-import { normalizePhone, stripEmpty, validationText } from '@cura/shared';
+import { maxLengthOf, normalizePhone, stripEmpty, validationText } from '@cura/shared';
 import { errorMessage } from '@/components/ui/feedback';
 import { useLocale, useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
+
+/** Schéma de chaque formulaire : les champs y lisent leur longueur maximale (même règle que l'API). */
+const SCHEMAS = new WeakMap<object, Schema>();
 
 export function useZodForm<S extends Schema>(
   schema: S,
@@ -39,7 +44,9 @@ export function useZodForm<S extends Schema>(
 ): UseFormReturn<z.input<S>, unknown, z.output<S>> {
   const base = zodResolver(schema as never) as unknown as Resolver<z.input<S>, unknown, z.output<S>>;
   const resolver: Resolver<z.input<S>, unknown, z.output<S>> = (values, ctx, opts) => base(stripEmpty(values) as z.input<S>, ctx, opts);
-  return useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...props, resolver });
+  const form = useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...props, resolver });
+  SCHEMAS.set(form.control, schema);
+  return form;
 }
 
 /**
@@ -104,6 +111,7 @@ export function Field({
   hint,
   error,
   required,
+  counter,
   children,
   className,
 }: {
@@ -111,6 +119,8 @@ export function Field({
   hint?: ReactNode;
   error?: string;
   required?: boolean;
+  /** Compteur « 54 / 60 », affiché près de la limite. */
+  counter?: ReactNode;
   children: (ids: { id: string; describedBy?: string; invalid: boolean }) => ReactNode;
   className?: string;
 }) {
@@ -141,6 +151,7 @@ export function Field({
           {hint}
         </p>
       )}
+      {counter}
     </div>
   );
 }
@@ -155,8 +166,25 @@ interface BoundProps {
 }
 
 function useBound(name: string, rules?: RegisterOptions) {
-  const { register, formState } = useFormContext();
-  return { reg: register(name, rules), error: fieldError(formState.errors, name) };
+  const { register, formState, control } = useFormContext();
+  return { reg: register(name, rules), error: fieldError(formState.errors, name), control };
+}
+
+/**
+ * Longueur maximale du champ, lue dans le schéma partagé : on ne peut pas taper au-delà,
+ * et un compteur apparaît à partir de 80 % de la limite.
+ */
+function useLength(name: string, control: Control, explicit: number | undefined, fromSchema = true) {
+  const max = explicit ?? (fromSchema ? maxLengthOf(SCHEMAS.get(control), name) : undefined);
+  const value = useWatch({ control, name, disabled: max === undefined }) as unknown;
+  const length = typeof value === 'string' ? value.length : 0;
+  const counter =
+    max !== undefined && length >= max * 0.8 ? (
+      <p className={cn('text-end text-xs tabular-nums', length >= max ? 'text-warning' : 'text-ink-muted')} aria-live="polite">
+        {length} / {max}
+      </p>
+    ) : undefined;
+  return { maxLength: max, counter };
 }
 
 export function TextField({
@@ -168,9 +196,13 @@ export function TextField({
   rules,
   ...input
 }: BoundProps & Omit<ComponentProps<typeof Input>, 'name'>) {
-  const { reg, error } = useBound(name, rules);
+  const { reg, error, control } = useBound(name, rules);
+  // Téléphone et nombres : la valeur envoyée n'est pas celle tapée (« 06 12… » → +212…), pas de borne ici.
+  const textual =
+    input.type === undefined || input.type === 'text' || input.type === 'email' || input.type === 'password' || input.type === 'search';
+  const { maxLength, counter } = useLength(name, control, input.maxLength, textual);
   return (
-    <Field label={label} hint={hint} error={error} required={required} className={className}>
+    <Field label={label} hint={hint} error={error} required={required} className={className} counter={counter}>
       {({ id, describedBy, invalid }) => (
         <Input
           id={id}
@@ -178,6 +210,7 @@ export function TextField({
           aria-invalid={invalid || undefined}
           aria-required={required || undefined}
           {...input}
+          maxLength={maxLength}
           {...reg}
         />
       )}
@@ -220,11 +253,12 @@ export function TextareaField({
   rules,
   ...input
 }: BoundProps & Omit<ComponentProps<typeof Textarea>, 'name'>) {
-  const { reg, error } = useBound(name, rules);
+  const { reg, error, control } = useBound(name, rules);
+  const { maxLength, counter } = useLength(name, control, input.maxLength);
   return (
-    <Field label={label} hint={hint} error={error} required={required} className={className}>
+    <Field label={label} hint={hint} error={error} required={required} className={className} counter={counter}>
       {({ id, describedBy, invalid }) => (
-        <Textarea id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...input} {...reg} />
+        <Textarea id={id} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...input} maxLength={maxLength} {...reg} />
       )}
     </Field>
   );

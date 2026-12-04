@@ -4,7 +4,7 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatBirthDate, frDateToIso, maskDateInput, normalizePhone, stripEmpty } from '@cura/shared';
+import { formatBirthDate, frDateToIso, maskDateInput, maxLengthOf, normalizePhone, stripEmpty } from '@cura/shared';
 import { type ReactNode, useState } from 'react';
 import {
   Controller,
@@ -27,13 +27,18 @@ import { makeStyles, radius, space, TOUCH_MIN, useTheme } from './theme';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
 
+/** Schéma de chaque formulaire : les champs texte y lisent leur longueur maximale (même règle que l'API). */
+const SCHEMAS = new WeakMap<object, Schema>();
+
 export function useZodForm<S extends Schema>(
   schema: S,
   props: Omit<UseFormProps<z.input<S>, unknown, z.output<S>>, 'resolver'> = {},
 ): UseFormReturn<z.input<S>, unknown, z.output<S>> {
   const base = zodResolver(schema as never) as unknown as Resolver<z.input<S>, unknown, z.output<S>>;
   const resolver: Resolver<z.input<S>, unknown, z.output<S>> = (values, ctx, opts) => base(stripEmpty(values) as z.input<S>, ctx, opts);
-  return useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...props, resolver });
+  const form = useForm<z.input<S>, unknown, z.output<S>>({ mode: 'onTouched', ...props, resolver });
+  SCHEMAS.set(form.control, schema);
+  return form;
 }
 
 /** Erreurs de l'API : sous le bon champ quand elles sont détaillées, sinon en message global. */
@@ -91,12 +96,40 @@ function errorOf(errors: Record<string, unknown>, name: string): string | undefi
   )?.message;
 }
 
-function FieldShell({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+/** Compteur « 54 / 60 » à partir de 80 % de la limite : on voit qu'on approche du maximum. */
+function Counter({ length, max }: { length: number; max?: number }) {
+  const { colors, text } = useTheme();
+  const rtl = useRtl();
+  if (max === undefined || length < max * 0.8) return null;
+  return (
+    <Text
+      style={[text.small, { textAlign: rtl ? 'left' : 'right', color: length >= max ? colors.warning : colors.inkMuted }]}
+      accessibilityLiveRegion="polite"
+    >
+      {length} / {max}
+    </Text>
+  );
+}
+
+function FieldShell({
+  label,
+  hint,
+  error,
+  counter,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  counter?: ReactNode;
+  children: ReactNode;
+}) {
   const { colors, text } = useTheme();
   return (
     <View style={{ gap: space.xs }}>
       <Text style={text.label}>{label}</Text>
       {children}
+      {counter}
       {error ? (
         <Text style={[text.small, { color: colors.danger }]} accessibilityLiveRegion="polite">
           {fieldErrorText(error)}
@@ -155,12 +188,18 @@ function Input({ error, secure = false, onFocus, onBlur, ...props }: TextInputPr
 export function TextField({ name, label, hint, ...input }: FieldProps) {
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
+  const maxLength = input.maxLength ?? maxLengthOf(SCHEMAS.get(control), name);
   return (
     <Controller
       control={control}
       name={name}
       render={({ field }) => (
-        <FieldShell label={label} hint={hint} error={error}>
+        <FieldShell
+          label={label}
+          hint={hint}
+          error={error}
+          counter={<Counter length={((field.value as string | undefined) ?? '').length} max={maxLength} />}
+        >
           <Input
             accessibilityLabel={label}
             accessibilityHint={error ?? hint}
@@ -169,6 +208,7 @@ export function TextField({ name, label, hint, ...input }: FieldProps) {
             onBlur={field.onBlur}
             error={error}
             {...input}
+            maxLength={maxLength}
           />
         </FieldShell>
       )}
@@ -328,12 +368,18 @@ export function PasswordField({ isNew = false, ...props }: Omit<FieldProps, 'sec
 function SecureTextField({ name, label, hint, ...input }: FieldProps) {
   const { control, formState } = useFormContext();
   const error = errorOf(formState.errors, name);
+  const maxLength = input.maxLength ?? maxLengthOf(SCHEMAS.get(control), name);
   return (
     <Controller
       control={control}
       name={name}
       render={({ field }) => (
-        <FieldShell label={label} hint={hint} error={error}>
+        <FieldShell
+          label={label}
+          hint={hint}
+          error={error}
+          counter={<Counter length={((field.value as string | undefined) ?? '').length} max={maxLength} />}
+        >
           <Input
             secure
             accessibilityLabel={label}
@@ -343,6 +389,7 @@ function SecureTextField({ name, label, hint, ...input }: FieldProps) {
             onBlur={field.onBlur}
             error={error}
             {...input}
+            maxLength={maxLength}
           />
         </FieldShell>
       )}

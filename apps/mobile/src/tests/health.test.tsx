@@ -137,6 +137,9 @@ describe('santé', () => {
     await user.press(await screen.findByRole('button', { name: 'Ajouter un antécédent' }));
     await user.press(await screen.findByRole('button', { name: 'Ajouter' }));
     expect(await screen.findByText('Obligatoire')).toBeOnTheScreen();
+    // Longueur maximale lue dans le schéma partagé : impossible de taper au-delà.
+    expect(screen.getByLabelText('Intitulé')).toHaveProp('maxLength', 120);
+    expect(screen.getByLabelText('Précisions')).toHaveProp('maxLength', 500);
     await user.type(screen.getByLabelText('Intitulé'), 'Hypertension');
     await user.press(screen.getByRole('button', { name: 'Ajouter' }));
     expect(await screen.findByText('Indiquez l’état actuel')).toBeOnTheScreen();

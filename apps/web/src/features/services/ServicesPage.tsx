@@ -14,7 +14,9 @@ import { type StaffUser, useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { formatPrice } from '@cura/shared';
+import { formatPrice, LIMITS } from '@cura/shared';
+
+const LABEL_HINT = `${LIMITS.appointmentTypeLabel.min} à ${LIMITS.appointmentTypeLabel.max} caractères, avec des lettres`;
 
 /** Un médecin gère SES soins ; les motifs communs au cabinet relèvent de l'administrateur (règle de l'API). */
 const canEdit = (user: StaffUser, type: AppointmentTypeDto) =>
@@ -131,8 +133,16 @@ function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () =
       }}
     >
       <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-        <TextField name="label" label="Libellé" placeholder="ex. Consultation de suivi" required />
-        <TextField name="code" label="Code" placeholder="ex. SUIVI" hint="Majuscules, chiffres, _" className="uppercase" required />
+        <TextField name="label" label="Libellé" placeholder="ex. Consultation de suivi" hint={LABEL_HINT} required />
+        <TextField
+          name="code"
+          label="Code"
+          placeholder="ex. SUIVI"
+          hint="Majuscules, chiffres, _"
+          className="uppercase"
+          maxLength={32}
+          required
+        />
       </div>
       <ServiceSharedFields />
       {user.role === 'admin' && <SelectField name="doctorId" label="Portée" options={scopeOptions} />}
@@ -166,7 +176,7 @@ function EditServiceForm({ type, onDone }: { type: AppointmentTypeDto; onDone: (
         onDone();
       }}
     >
-      <TextField name="label" label="Libellé" required />
+      <TextField name="label" label="Libellé" hint={LABEL_HINT} required />
       <ServiceSharedFields />
       <CheckboxField name="isActive" label="Actif" hint="Un soin désactivé n’est plus proposé ; l’historique est conservé." />
       <FormActions onCancel={onDone} submitting={form.formState.isSubmitting} label="Enregistrer" />

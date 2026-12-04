@@ -8,7 +8,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
-import { ageFrom, formatBirthDate } from '@cura/shared';
+import { ageFrom, formatBirthDate, LIMITS } from '@cura/shared';
 import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientList } from './api';
 import { CreatePatientForm } from './PatientForm';
@@ -46,7 +46,14 @@ export function PatientListPage() {
       <label className="relative block max-w-md">
         <span className="sr-only">{t.search}</span>
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
-        <Input value={search} onChange={(e) => onSearch(e.target.value)} placeholder={t.searchPlaceholder} className="ps-9" autoFocus />
+        <Input
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          placeholder={t.searchPlaceholder}
+          maxLength={LIMITS.searchQuery.max}
+          className="ps-9"
+          autoFocus
+        />
       </label>
 
       <Card>

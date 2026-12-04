@@ -94,6 +94,32 @@ describe('soins et tarifs', () => {
     expect(within(dialog).getByLabelText(/^Tarif/)).toHaveValue('12,345');
   });
 
+  it('nom du soin : impossible de dépasser 60 caractères (compteur), chiffres seuls refusés, rien n’est envoyé', async () => {
+    let posted = false;
+    const { user } = renderApp('/soins', {
+      user: USERS.doctor,
+      handlers: [
+        list(),
+        http.post(api('/appointment-types'), () => {
+          posted = true;
+          return HttpResponse.json(OWN, { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau soin' }));
+    const dialog = await screen.findByRole('dialog');
+    const label = within(dialog).getByLabelText(/^Libellé/);
+    expect(within(dialog).getByText('2 à 60 caractères, avec des lettres')).toBeInTheDocument();
+
+    await user.type(label, '0'.repeat(110));
+    expect(label).toHaveValue('0'.repeat(60));
+    expect(within(dialog).getByText('60 / 60')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(/^Code/), 'ZERO');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le soin' }));
+    expect(await within(dialog).findByText('Le nom doit contenir des lettres')).toBeInTheDocument();
+    expect(posted).toBe(false);
+  });
+
   it('admin : peut créer un motif commun au cabinet ; code déjà pris → message de l’API', async () => {
     let body: Record<string, unknown> | undefined;
     const { user } = renderApp('/soins', {
