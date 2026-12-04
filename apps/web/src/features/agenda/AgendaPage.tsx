@@ -93,8 +93,10 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
   useDoctorLive(doctor.id);
 
   return (
-    <div className={cn('mx-auto space-y-6', view === 'jour' ? 'max-w-4xl' : 'max-w-7xl')}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    // Largeur et barre d'outils IDENTIQUES dans toutes les vues : les boutons ne bougent jamais
+    // d'une vue à l'autre (l'œil les retrouve au même endroit). Seul le contenu du jour est plus étroit.
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="space-y-3">
         <div>
           <h1 className="text-xl font-semibold">{t.title}</h1>
           {view === 'jour' ? (
@@ -107,7 +109,7 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="tablist" aria-label={t.display} className="flex rounded-md bg-surface-muted p-0.5">
             {VIEWS.map(({ id, icon: Icon }) => (
               <button
@@ -126,29 +128,40 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
               </button>
             ))}
           </div>
-          <Button variant="secondary" size="sm" aria-label={t.previous(view === 'jour')} onClick={() => go({ date: addDays(date, -step) })}>
-            <ChevronLeft className="size-4 rtl:rotate-180" />
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => go({ date: today })} disabled={isCurrent}>
-            {t.current(view === 'jour')}
-          </Button>
-          <Button variant="secondary" size="sm" aria-label={t.next(view === 'jour')} onClick={() => go({ date: addDays(date, step) })}>
-            <ChevronRight className="size-4 rtl:rotate-180" />
-          </Button>
-          <label className="sr-only" htmlFor="agenda-date">
-            {t.goTo}
-          </label>
-          <Input
-            id="agenda-date"
-            type="date"
-            value={date}
-            onChange={(e) => DATE_RE.test(e.target.value) && go({ date: e.target.value })}
-            className="h-8 w-40"
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={t.previous(view === 'jour')}
+              onClick={() => go({ date: addDays(date, -step) })}
+            >
+              <ChevronLeft className="size-4 rtl:rotate-180" />
+            </Button>
+            <Button variant="secondary" size="sm" className="min-w-32" onClick={() => go({ date: today })} disabled={isCurrent}>
+              {t.current(view === 'jour')}
+            </Button>
+            <Button variant="secondary" size="sm" aria-label={t.next(view === 'jour')} onClick={() => go({ date: addDays(date, step) })}>
+              <ChevronRight className="size-4 rtl:rotate-180" />
+            </Button>
+            <label className="sr-only" htmlFor="agenda-date">
+              {t.goTo}
+            </label>
+            <Input
+              id="agenda-date"
+              type="date"
+              value={date}
+              onChange={(e) => DATE_RE.test(e.target.value) && go({ date: e.target.value })}
+              className="h-8 w-40"
+            />
+          </div>
         </div>
       </div>
 
-      {view === 'jour' && <DayView doctor={doctor} date={date} today={today} filter={filter} />}
+      {view === 'jour' && (
+        <div className="mx-auto max-w-4xl">
+          <DayView doctor={doctor} date={date} today={today} filter={filter} />
+        </div>
+      )}
       {view === 'semaine' && (
         <WeekGrid doctor={doctor} start={start} today={today} filter={filter} onOpenDay={(d) => go({ date: d, view: 'jour' })} />
       )}
