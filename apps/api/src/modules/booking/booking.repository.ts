@@ -270,6 +270,24 @@ export class BookingRepository {
     }
   }
 
+  /**
+   * Arrivées restées ouvertes un jour PRÉCÉDENT (patient jamais appelé ni marqué « reparti ») :
+   * elles occupent encore la place du patient en salle d'attente et bloqueraient sa nouvelle arrivée.
+   */
+  async lockStaleWaiting(patientId: string, now: Date, tx: Db): Promise<AppointmentRecord[]> {
+    const { rows } = await tx.query<AppointmentRecord>(
+      `SELECT ${columns('a')}
+         FROM appointments a
+        WHERE a.patient_id = $1
+          AND a.status = 'checked_in'
+          AND (SELECT (a.starts_at AT TIME ZONE d.timezone)::date < ($2::timestamptz AT TIME ZONE d.timezone)::date
+                 FROM doctors d WHERE d.id = a.doctor_id)
+          FOR UPDATE OF a`,
+      [patientId, now],
+    );
+    return rows;
+  }
+
   async markCancelled(id: string, reason: string | null, tx: Db): Promise<AppointmentRecord> {
     const { rows } = await tx.query<AppointmentRecord>(
       `UPDATE appointments

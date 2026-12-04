@@ -7,7 +7,7 @@ import type { ActivityAction, AppointmentDto, CreateWalkInRequest } from '@cura/
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
@@ -16,6 +16,9 @@ import type { DoctorsRepository } from '../doctors/doctors.repository';
 import type { PatientAccess } from '../family/patient-access';
 import { toAppointmentDto } from '../booking/booking.service';
 import { checkTransition, TRANSITIONS, type VisitAction } from './visit-state-machine';
+
+/** Motif posé sur une arrivée d'un jour précédent jamais clôturée, quand le patient revient. */
+export const STALE_WAITING_REASON = 'Reparti sans être vu (arrivée d’un jour précédent non clôturée)';
 
 /** Transition → action du journal d'activité du cabinet. */
 const ACTIVITY: Record<VisitAction, ActivityAction> = {
@@ -57,6 +60,7 @@ export class VisitsService {
           : new BusinessRuleError(failure.code, failure.message);
       }
 
+      if (action === 'check_in') await this.closeStaleWaiting(appt.patientId, principal, now, db);
       const to = TRANSITIONS[action].to;
       const updated = await appointments.applyStatus(appt.id, to, now, db);
       await appointments.insertStatusChange({ appointmentId: appt.id, from: appt.status, to, actorUserId: principal.sub }, db);
@@ -99,6 +103,7 @@ export class VisitsService {
         throw new BusinessRuleError('TYPE_NOT_OFFERED', 'Ce soin n’est pas proposé par ce médecin. Choisissez un soin de sa liste.');
       }
       if (!(await appointments.lockPatient(input.patientId, db))) throw new NotFoundError('Patient');
+      await this.closeStaleWaiting(input.patientId, principal, now, db);
 
       const visit = await appointments.insertWalkIn(
         {
@@ -122,6 +127,30 @@ export class VisitsService {
 
     logger.info({ event: 'visit.walk_in', appointmentId: created.id, doctorId: input.doctorId, actorId: principal.sub }, 'walk-in registered');
     return toAppointmentDto(created);
+  }
+
+  /**
+   * Une arrivée d'un jour précédent jamais clôturée (patient reparti sans qu'on le note) est
+   * close comme « reparti » au moment où le patient revient : sinon il ne pourrait plus jamais
+   * entrer en salle d'attente. Tracé dans l'historique et le journal, au nom de qui enregistre l'arrivée.
+   */
+  private async closeStaleWaiting(patientId: string, principal: AuthPrincipal, now: Date, db: Db): Promise<void> {
+    const { appointments } = this.deps;
+    for (const stale of await appointments.lockStaleWaiting(patientId, now, db)) {
+      const closed = await appointments.markCancelled(stale.id, STALE_WAITING_REASON, db);
+      await appointments.insertStatusChange({ appointmentId: stale.id, from: 'checked_in', to: 'cancelled', actorUserId: principal.sub }, db);
+      await this.deps.activity.record(principal, 'appointment.cancelled', { patientId, subjectId: stale.id }, db);
+      await appointments.insertOutboxEvent(
+        {
+          aggregateType: 'appointment',
+          aggregateId: stale.id,
+          eventType: 'appointment.cancelled',
+          payload: { ...toAppointmentDto(closed), previousStatus: 'checked_in', actor: 'cabinet' },
+        },
+        db,
+      );
+      this.deps.logger.info({ event: 'visit.stale_waiting_closed', appointmentId: stale.id, actorId: principal.sub }, 'stale waiting visit closed');
+    }
   }
 
   private assertVersion(appt: LockedAppointment, expectedVersion?: number): void {

@@ -281,6 +281,27 @@ describe('GET /queue', () => {
     expect((await queue(doctor)).json().inConsultation.appointmentId).toBe(today);
   });
 
+  it('arrivée de la veille jamais clôturée : close (« reparti ») au retour du patient, tracée ; deux RDV le même jour restent refusés', async () => {
+    const [yesterdaySlot] = await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-14T09:00:00Z'), 1);
+    const [patientId] = await seedPatients(ctx.c.pool, 1);
+    at('2030-01-14T08:30:00Z');
+    const stale = (
+      await ctx.c.services.booking.book({ patientId: patientId!, slotId: yesterdaySlot!, appointmentTypeId: typeId, idempotencyKey: randomUUID(), source: 'desk' })
+    ).appointment.id;
+    await act(secretary, stale, 'check-in');
+
+    at('2030-01-15T08:30:00Z');
+    const [morning, afternoon] = [await bookSlot(0, patientId), await bookSlot(2, patientId)];
+    expect((await act(secretary, morning, 'check-in')).statusCode).toBe(200);
+    const { rows } = await ctx.c.pool.query<{ status: string; cancel_reason: string }>(`SELECT status, cancel_reason FROM appointments WHERE id = $1`, [stale]);
+    expect(rows[0]).toMatchObject({ status: 'cancelled', cancel_reason: expect.stringContaining('jour précédent') });
+    const history = await ctx.c.pool.query(`SELECT from_status, to_status, actor_user_id FROM appointment_status_changes WHERE appointment_id = $1 ORDER BY id`, [stale]);
+    expect(history.rows.at(-1)).toMatchObject({ from_status: 'checked_in', to_status: 'cancelled', actor_user_id: secretary.user.id });
+
+    // Même jour : déjà en salle d'attente pour le RDV du matin.
+    expect((await act(secretary, afternoon, 'check-in')).json().code).toBe('PATIENT_ALREADY_IN_QUEUE');
+  });
+
   it('RBAC : un médecin ne voit que SA file, un patient n’y a pas accès, médecin inconnu → 404', async () => {
     expect((await queue(doctor)).statusCode).toBe(200);
     expect((await queue(otherDoctor)).statusCode).toBe(403);
