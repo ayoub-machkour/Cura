@@ -161,6 +161,26 @@ describe('envoi', () => {
     ]);
   });
 
+  it('cabinet renseigné : adresse et liens d’itinéraire Google Maps / Waze dans le rappel', async () => {
+    const patient = await registerPatient(ctx.app);
+    await bookAs(patient);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.email.sent[0]!.html).not.toContain('google.com/maps');
+
+    await ctx.c.pool.query(
+      `INSERT INTO doctor_profiles (doctor_id, cabinet_address, cabinet_city, latitude, longitude)
+       VALUES ($1, '12 boulevard Zerktouni', 'Casablanca', 33.573109, -7.589843)`,
+      [doctorId],
+    );
+    at(TWO_HOURS_BEFORE);
+    await dispatcher.tick();
+    const h2 = ctx.email.sent[1]!;
+    expect(h2.text).toContain('Adresse : 12 boulevard Zerktouni, Casablanca');
+    expect(h2.text).toContain('Itinéraire : Google Maps https://www.google.com/maps/dir/?api=1&destination=33.573109,-7.589843');
+    expect(h2.html).toContain('href="https://waze.com/ul?ll=33.573109,-7.589843&amp;navigate=yes"');
+  });
+
   it('enfant d’un compte famille : c’est le papa qui reçoit le rappel, au prénom de l’enfant', async () => {
     const papa = await registerPatient(ctx.app);
     const child = (

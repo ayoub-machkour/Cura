@@ -45,6 +45,19 @@ describe('contenu de l’email de rappel', () => {
     expect(relativeDayLabel(new Date('2030-01-25T09:00:00Z'), new Date('2030-01-20T09:00:00Z'), 'Europe/Paris')).toBe('le vendredi 25 janvier');
   });
 
+  it('adresse du cabinet et itinéraire (seulement si la position est connue)', () => {
+    const directions = { googleMaps: 'https://www.google.com/maps/dir/?api=1&destination=33.5,-7.5', waze: 'https://waze.com/ul?ll=33.5,-7.5&navigate=yes' };
+    const email = buildReminderEmail({ ...base, cabinetAddress: '12 bd Zerktouni, Casablanca', directions });
+    expect(email.text).toContain('Adresse : 12 bd Zerktouni, Casablanca');
+    expect(email.text).toContain(`Itinéraire : Waze ${directions.waze}`);
+    expect(email.html).toContain('href="https://waze.com/ul?ll=33.5,-7.5&amp;navigate=yes"');
+    const ar = buildReminderEmail({ ...base, cabinetAddress: '12 bd Zerktouni', directions }, 'ar');
+    expect(ar.text).toContain('العنوان : 12 bd Zerktouni');
+    expect(ar.html).toContain('https://www.google.com/maps/dir/');
+    const noLocation = buildReminderEmail({ ...base, cabinetAddress: '12 bd Zerktouni', directions: null });
+    expect(noLocation.html).not.toContain('Itinéraire');
+  });
+
   it('échappe toute valeur insérée dans le HTML', () => {
     const email = buildReminderEmail({ ...base, clinicName: 'Cabinet <b>"Cura"</b>', serviceLabel: 'Soin & suivi' });
     expect(email.html).toContain('Cabinet &lt;b&gt;&quot;Cura&quot;&lt;/b&gt;');

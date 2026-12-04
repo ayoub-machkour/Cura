@@ -31,6 +31,10 @@ export interface ReminderContext {
   doctorLastName: string;
   timezone: string;
   serviceLabel: string;
+  /** Adresse du cabinet (« adresse, ville ») si le médecin l'a renseignée. */
+  cabinetAddress: string | null;
+  /** Position exacte du cabinet (lien d'itinéraire), si renseignée. */
+  cabinetLocation: { latitude: number; longitude: number } | null;
   /** Destinataires, chacun avec sa langue (celle de son compte ; email du dossier : celle du patient). */
   emails: { email: string; locale: Locale }[];
   /** Appareils actifs des comptes concernés (patient et proches gestionnaires), avec la langue du compte. */
@@ -104,14 +108,19 @@ export class RemindersRepository {
 
   /** Données nécessaires à l'email, et destinataires : compte du patient, proches gestionnaires, email du dossier. */
   async loadContext(appointmentId: string): Promise<ReminderContext | null> {
-    const { rows } = await this.pool.query<Omit<ReminderContext, 'emails'> & { patientId: string }>(
+    type Row = Omit<ReminderContext, 'emails' | 'pushTokens' | 'cabinetLocation'> & { patientId: string; latitude: number | null; longitude: number | null };
+    const { rows } = await this.pool.query<Row>(
       `SELECT a.id AS "appointmentId", a.status, a.starts_at AS "startsAt", a.patient_id AS "patientId",
               p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
-              d.last_name AS "doctorLastName", d.timezone, t.label AS "serviceLabel"
+              d.last_name AS "doctorLastName", d.timezone, t.label AS "serviceLabel",
+              CASE WHEN dp.cabinet_address IS NULL THEN NULL
+                   ELSE concat_ws(', ', dp.cabinet_address, dp.cabinet_city) END AS "cabinetAddress",
+              dp.latitude::float8 AS latitude, dp.longitude::float8 AS longitude
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
          JOIN doctors d ON d.id = a.doctor_id
          JOIN appointment_types t ON t.id = a.appointment_type_id
+         LEFT JOIN doctor_profiles dp ON dp.doctor_id = a.doctor_id
         WHERE a.id = $1`,
       [appointmentId],
     );
@@ -142,8 +151,9 @@ export class RemindersRepository {
         LIMIT ${MAX_PUSH_TOKENS}`,
       [row.patientId],
     );
-    const { patientId: _p, ...context } = row;
-    return { ...context, emails, pushTokens };
+    const { patientId: _p, latitude, longitude, ...context } = row;
+    const cabinetLocation = latitude !== null && longitude !== null ? { latitude, longitude } : null;
+    return { ...context, cabinetLocation, emails, pushTokens };
   }
 
   async markSent(id: string, delivered: { email: number; push: number }): Promise<void> {

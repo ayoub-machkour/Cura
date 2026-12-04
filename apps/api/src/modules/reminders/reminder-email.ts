@@ -22,6 +22,10 @@ export interface ReminderEmailInput {
   confirmUrl: string | null;
   cancelUrl: string;
   manageUrl: string;
+  /** Adresse du cabinet, si renseignée. */
+  cabinetAddress?: string | null;
+  /** Liens d'itinéraire (Google Maps, Waze) vers le cabinet : seulement si sa position exacte est connue. */
+  directions?: { googleMaps: string; waze: string } | null;
 }
 
 export interface RenderedEmail {
@@ -66,6 +70,8 @@ const TEXT = {
     date: 'Date',
     doctorLabel: 'Médecin',
     reason: 'Motif',
+    address: 'Adresse',
+    directions: 'Itinéraire',
     confirm: 'Confirmer ma présence',
     confirmText: 'Confirmer la présence',
     confirmed: 'Présence confirmée. Merci !',
@@ -86,6 +92,8 @@ const TEXT = {
     date: 'التاريخ',
     doctorLabel: 'الطبيب',
     reason: 'السبب',
+    address: 'العنوان',
+    directions: 'الطريق',
     confirm: 'أكّد الحضور ديالي',
     confirmText: 'أكّد الحضور',
     confirmed: 'الحضور متأكد. شكرا!',
@@ -117,6 +125,8 @@ export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = '
     `  ${t.date} : ${t.at(fullDate, time)}`,
     `  ${t.doctorLabel} : ${doctor}`,
     `  ${t.reason} : ${input.serviceLabel}`,
+    ...(input.cabinetAddress ? [`  ${t.address} : ${input.cabinetAddress}`] : []),
+    ...(input.directions ? [``, `${t.directions} : Google Maps ${input.directions.googleMaps}`, `${t.directions} : Waze ${input.directions.waze}`] : []),
     ``,
     ...(input.confirmUrl ? [`${t.confirmText} : ${input.confirmUrl}`] : [t.confirmedText]),
     `${t.cancelText} : ${input.cancelUrl}`,
@@ -145,8 +155,16 @@ export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = '
 <table role="presentation" style="margin:16px 0;font-size:15px">
 <tr><td style="${cell};color:#52606d">${e(t.date)}</td><td>${e(t.at(fullDate, time))}</td></tr>
 <tr><td style="${cell};color:#52606d">${e(t.doctorLabel)}</td><td>${e(doctor)}</td></tr>
-<tr><td style="${cell};color:#52606d">${e(t.reason)}</td><td>${e(input.serviceLabel)}</td></tr>
-</table>
+<tr><td style="${cell};color:#52606d">${e(t.reason)}</td><td>${e(input.serviceLabel)}</td></tr>${
+    input.cabinetAddress ? `
+<tr><td style="${cell};color:#52606d">${e(t.address)}</td><td>${e(input.cabinetAddress)}</td></tr>` : ''
+  }
+</table>${
+    input.directions
+      ? `
+<p><span style="color:#52606d">${e(t.directions)} :</span>${button(input.directions.googleMaps, 'Google Maps', '#334e68')}${button(input.directions.waze, 'Waze', '#334e68')}</p>`
+      : ''
+  }
 <p>${
     input.confirmUrl
       ? button(input.confirmUrl, t.confirm, '#16a34a')

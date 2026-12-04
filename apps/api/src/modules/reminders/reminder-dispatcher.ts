@@ -15,7 +15,7 @@ import type { AppLogger } from '../../infra/logger';
 import type { AppointmentActionTokens } from './action-tokens';
 import type { PushSender } from '../../infra/push';
 import type { PushRepository } from '../push/push.repository';
-import type { Locale } from '@cura/shared';
+import { directionsLinks, type Locale } from '@cura/shared';
 import { buildReminderEmail, type RenderedEmail } from './reminder-email';
 import { buildReminderPush } from './reminder-push';
 import type { ClaimedReminder, RemindersRepository } from './reminders.repository';
@@ -141,6 +141,8 @@ export class ReminderDispatcher {
         confirmUrl: ctx.status === 'scheduled' ? this.actionUrl(ctx.appointmentId, 'confirm', ctx.startsAt) : null,
         cancelUrl: this.actionUrl(ctx.appointmentId, 'cancel', ctx.startsAt),
         manageUrl: `${this.deps.config.appPublicUrl}/rendez-vous`,
+        cabinetAddress: ctx.cabinetAddress,
+        directions: ctx.cabinetLocation && directionsLinks(ctx.cabinetLocation),
       };
       // Chaque destinataire dans sa langue (français ou darija).
       const messages = new Map<Locale, RenderedEmail>();
