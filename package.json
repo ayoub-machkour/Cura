@@ -19,5 +19,14 @@
   "devDependencies": {
     "turbo": "^2.5.0",
     "typescript": "~5.9.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "engine.io": "^6.6.13",
+      "ws@>=8.0.0 <8.23.0": "^8.23.1",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2",
+      "@fastify/static@>=10.0.0 <10.1.2": "^10.1.2",
+      "tinypool@<2.1.2": "^2.1.2"
+    }
   }
 }
