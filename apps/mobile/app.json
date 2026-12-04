@@ -39,7 +39,15 @@
           "photosPermission": "Cura accède à vos photos pour y choisir une ordonnance ou un résultat à ajouter à votre dossier.",
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F766E",
+          "defaultChannel": "reminders"
+        }
+      ],
+      "expo-dev-client"
     ],
     "experiments": {
       "typedRoutes": true

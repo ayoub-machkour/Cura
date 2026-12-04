@@ -7,6 +7,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { ApiClient, ApiError } from './api';
+import { unregisterPushDevice } from './push';
 import { UserFacingError } from './errors';
 import { secureTokenStore } from './token-store';
 
@@ -78,7 +79,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
           throw new StaffAccountError();
         }
       },
-      signOut: () => api.logout(),
+      signOut: async () => {
+        // Avant de fermer la session (appel authentifié) : plus de rappels sur cet appareil.
+        await unregisterPushDevice(api);
+        await api.logout();
+      },
     }),
     [state, api],
   );

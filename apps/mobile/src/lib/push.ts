@@ -1,0 +1,102 @@
+/**
+ * Notifications push (rappels de rendez-vous) : l'appareil est enregistré à l'ouverture de la
+ * session et retiré à la déconnexion. Le contenu ne porte jamais de motif médical (écran
+ * verrouillé) ; le bouton « Confirmer » appelle l'API authentifiée (aucun secret dans la notification).
+ *
+ * Expo Go ne reçoit pas les notifications distantes (Android, SDK 53 et suivants) : il faut une
+ * version de développement (expo-dev-client). Dans Expo Go, l'enregistrement est simplement ignoré.
+ */
+import { ReminderPushData, type RegisterPushTokenRequest } from '@cura/shared';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+import type { ApiClient } from './api';
+
+/** Canal Android déclaré par l'API dans ses rappels (channelId). */
+export const REMINDERS_CHANNEL = 'reminders';
+/** Catégories envoyées par l'API (categoryId) : avec le bouton « Confirmer », ou sans. */
+export const REMINDER_CATEGORY = 'appointment_reminder';
+export const CONFIRMED_REMINDER_CATEGORY = 'appointment_reminder_confirmed';
+export const CONFIRM_ACTION = 'confirm';
+
+let configured: Promise<void> | null = null;
+
+/** Affichage au premier plan, canal Android et bouton « Confirmer » : une seule fois. */
+export function configureNotifications(): Promise<void> {
+  configured ??= (async () => {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    });
+    if (Platform.OS === 'android') {
+      // Avant toute demande de jeton : sans canal, Android 13+ n'affiche pas la demande d'autorisation.
+      await Notifications.setNotificationChannelAsync(REMINDERS_CHANNEL, {
+        name: 'Rappels de rendez-vous',
+        description: 'La veille et deux heures avant chaque rendez-vous.',
+        // eslint-disable-next-line import/namespace -- enum réexporté par « export * » (vérifié par TypeScript)
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
+    await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY, [
+      { identifier: CONFIRM_ACTION, buttonTitle: 'Confirmer ma présence', options: { opensAppToForeground: true } },
+    ]);
+    await Notifications.setNotificationCategoryAsync(CONFIRMED_REMINDER_CATEGORY, []);
+  })().catch((err: unknown) => {
+    configured = null;
+    throw err;
+  });
+  return configured;
+}
+
+const isExpoGo = () => Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const projectId = (): string | undefined => Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+/** Jeton enregistré pour cette session (retiré à la déconnexion). */
+let registeredToken: string | null = null;
+
+export type PushRegistration = 'registered' | 'denied' | 'unavailable';
+
+/**
+ * Demande l'autorisation (une seule fois : le système ne redemande pas après un refus) et
+ * enregistre l'appareil auprès de l'API. Ne lève jamais : les rappels restent aussi par email.
+ */
+export async function registerPushDevice(api: ApiClient): Promise<PushRegistration> {
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return 'unavailable';
+  const id = projectId();
+  if (isExpoGo() || !id) return 'unavailable';
+  try {
+    await configureNotifications();
+    const current = await Notifications.getPermissionsAsync();
+    const granted = current.granted || (current.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
+    if (!granted) return 'denied';
+    const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
+    await api.put<void>('/me/push-tokens', { token, platform: Platform.OS } satisfies RegisterPushTokenRequest);
+    registeredToken = token;
+    return 'registered';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+/** Déconnexion : cet appareil ne reçoit plus les rappels du compte (avant de fermer la session). */
+export async function unregisterPushDevice(api: ApiClient): Promise<void> {
+  const token = registeredToken;
+  if (!token) return;
+  registeredToken = null;
+  await api.post<void>('/me/push-tokens/unregister', { token }).catch(() => undefined);
+}
+
+export type PushResponseOutcome = { kind: 'open' } | { kind: 'confirmed' } | { kind: 'ignored' };
+
+/**
+ * Appui sur une notification de rappel : ouvre l'application sur les rendez-vous ;
+ * bouton « Confirmer » : confirme la présence (l'API vérifie que le RDV est bien à ce compte).
+ */
+export async function handlePushResponse(api: ApiClient, response: Notifications.NotificationResponse): Promise<PushResponseOutcome> {
+  const data = ReminderPushData.safeParse(response.notification.request.content.data);
+  if (!data.success) return { kind: 'ignored' };
+  if (response.actionIdentifier === CONFIRM_ACTION && data.data.canConfirm) {
+    await api.post(`/appointments/${data.data.appointmentId}/confirm`, {});
+    return { kind: 'confirmed' };
+  }
+  return { kind: 'open' };
+}

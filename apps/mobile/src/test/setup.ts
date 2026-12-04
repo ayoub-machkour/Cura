@@ -8,3 +8,32 @@
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
 // Identifiants aléatoires : le module natif n'existe pas en test, on utilise celui de Node.
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }));
+// Notifications : pas de module natif en test. Double contrôlable : `__respond(response)` simule
+// l'appui sur une notification (vu par useLastNotificationResponse, comme sur le téléphone).
+jest.mock('expo-notifications', () => {
+  const { useSyncExternalStore } = require('react');
+  let last: unknown = null;
+  const listeners = new Set<() => void>();
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  };
+  return {
+    AndroidImportance: { HIGH: 6, MAX: 7 },
+    DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+    setNotificationHandler: jest.fn(),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    setNotificationCategoryAsync: jest.fn(async () => ({})),
+    getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true, status: 'undetermined' })),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' })),
+    getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: 'ExponentPushToken[test-device-0001]' })),
+    clearLastNotificationResponseAsync: jest.fn(async () => {
+      last = null;
+    }),
+    useLastNotificationResponse: () => useSyncExternalStore(subscribe, () => last),
+    __respond: (response: unknown) => {
+      last = response;
+      listeners.forEach((l) => l());
+    },
+  };
+});
