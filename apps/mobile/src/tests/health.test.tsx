@@ -99,7 +99,7 @@ async function open(profiles: Record<string, HealthProfileDto>) {
   await renderApp({ api, refreshToken: 'saved-refresh-token-0001', initialUrl: '/sante' });
   return user;
 }
-const writes = () => api.calls.filter((c) => !c.route.startsWith('GET') && !c.route.includes('/auth/'));
+const writes = () => api.calls.filter((c) => !c.route.startsWith('GET') && !c.route.includes('/auth/') && c.route !== 'PUT /me/locale');
 
 describe('santé', () => {
   it('chaque rubrique : ses éléments, sinon la question ; habitudes ; mesures avec IMC ; confidentialité rappelée', async () => {

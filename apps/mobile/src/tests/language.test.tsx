@@ -62,5 +62,8 @@ describe('langue', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^حسابي, tab/ })).toBeOnTheScreen());
     expect(screen.getByRole('button', { name: /^الرئيسية, tab/ })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'خروج' })).toBeOnTheScreen();
+    // Envoyée au serveur : les rappels (email, push) partiront en darija.
+    await waitFor(() => expect(api.calls.filter((c) => c.route === 'PUT /me/locale').at(-1)?.body).toEqual({ locale: 'ar' }));
+    expect(api.calls.find((c) => c.route === 'PUT /me/locale')?.body).toEqual({ locale: 'fr' });
   });
 });

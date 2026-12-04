@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 import { useUnreadCount } from '@/features/notifications/api';
 import { LiveNotice } from '@/features/notifications/LiveNotice';
+import { LocaleSync } from '@/features/language/LocaleSync';
 import { PushNotifications } from '@/features/push/PushNotifications';
 import { RealtimeProvider } from '@/lib/realtime';
 import { useT } from '@/i18n';
@@ -25,6 +26,7 @@ export default function AppLayout() {
       <AppTabs />
       <LiveNotice />
       <PushNotifications />
+      <LocaleSync />
     </RealtimeProvider>
   );
 }

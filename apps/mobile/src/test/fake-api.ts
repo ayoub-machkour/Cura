@@ -89,5 +89,6 @@ export function withSignedInDefaults(api: FakeApi): FakeApi {
     .orElse('GET /me/family', { body: { data: [] } })
     .orElse('GET /public/doctors', { body: emptyPage })
     .orElse('GET /notifications/unread-count', { body: { count: 0 } })
-    .orElse('GET /notifications', { body: emptyPage });
+    .orElse('GET /notifications', { body: emptyPage })
+    .orElse('PUT /me/locale', { status: 204 });
 }
