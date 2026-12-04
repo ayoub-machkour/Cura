@@ -4,6 +4,7 @@ import { Form, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { isStaff, useLogin, useSession } from './session';
+import { LogoMark } from '@/components/ui/logo';
 
 export function LoginPage() {
   const session = useSession();
@@ -18,6 +19,7 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
+          <LogoMark className="mx-auto mb-3 size-12" />
           <h1 className="text-xl font-semibold">Cura Cabinet</h1>
           <p className="mt-1 text-ink-muted">Connexion du personnel</p>
         </div>

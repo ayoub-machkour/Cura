@@ -6,7 +6,7 @@ const VARIANTS = {
   primary: 'bg-primary text-primary-ink hover:bg-primary-hover',
   secondary: 'bg-surface text-ink border border-border-strong hover:bg-surface-muted',
   ghost: 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-  danger: 'bg-danger text-white hover:bg-danger-hover',
+  danger: 'bg-danger text-danger-ink hover:bg-danger-hover',
 } as const;
 const SIZES = { sm: 'h-8 px-3 text-xs gap-1.5', md: 'h-9 px-4 gap-2', lg: 'h-11 px-5 text-base gap-2' } as const;
 

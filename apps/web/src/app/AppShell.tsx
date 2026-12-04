@@ -5,6 +5,8 @@ import { Select } from '@/components/ui/input';
 import { useCurrentUser, useLogout } from '@/features/auth/session';
 import { DoctorProvider, doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
+import { LogoMark } from '@/components/ui/logo';
+import { ThemeSwitcher } from '@/components/ui/theme-switcher';
 import { NotificationsMenu, NotificationsProvider } from '@/features/notifications/notifications';
 import { RealtimeProvider } from '@/lib/realtime';
 import { navigationFor, ROLE_LABELS } from './navigation';
@@ -12,10 +14,7 @@ import { navigationFor, ROLE_LABELS } from './navigation';
 function Logo() {
   return (
     <div className="flex items-center gap-2 px-2">
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-        <rect width="32" height="32" rx="8" className="fill-primary" />
-        <path d="M14 8h4v6h6v4h-6v6h-4v-6H8v-4h6z" fill="#fff" />
-      </svg>
+      <LogoMark />
       <span className="text-base font-semibold tracking-tight">Cura</span>
     </div>
   );
@@ -73,6 +72,9 @@ export function AppShell() {
                   {user.email}
                 </p>
                 <p className="px-2 text-xs text-ink-muted">{ROLE_LABELS[user.role]}</p>
+                <div className="mt-3 px-2">
+                  <ThemeSwitcher />
+                </div>
                 <button
                   type="button"
                   onClick={() => logout.mutate()}

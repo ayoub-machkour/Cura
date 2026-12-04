@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
 
+/* Variante « dark: » : suit le thème choisi (attribut data-theme), pas seulement le système. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
  * Jetons de design : toutes les couleurs de l'application passent par ici.
  * Les composants utilisent les noms sémantiques (primary, surface, danger…), jamais des teintes brutes.
@@ -22,10 +25,13 @@
   --color-primary-hover: #0b5f58;
   --color-primary-soft: #e6f4f2;
   --color-primary-ink: #ffffff;
+  /* Vert de la marque (logo) : identique dans les deux thèmes. */
+  --color-brand: #0f766e;
 
   --color-danger: #c62828;
   --color-danger-hover: #a51f1f;
   --color-danger-soft: #fdecec;
+  --color-danger-ink: #ffffff;
   --color-warning: #b45309;
   --color-warning-soft: #fef3e2;
   --color-success: #15803d;
@@ -48,6 +54,50 @@
 
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-overlay: 0 12px 32px rgb(16 24 40 / 0.18);
+}
+
+/*
+ * Thème sombre : mêmes noms, teintes adaptées. Fond gris bleuté (pas de noir pur, moins fatigant),
+ * surfaces plus claires que le fond pour marquer la profondeur, couleurs d'accent éclaircies
+ * pour rester lisibles (contraste AA) ; le texte des boutons colorés devient foncé.
+ */
+:root[data-theme='dark'] {
+  --color-canvas: #0e1216;
+  --color-surface: #151a20;
+  --color-surface-muted: #1c2229;
+  --color-border: #283039;
+  --color-border-strong: #36404b;
+
+  --color-ink: #e7ebef;
+  --color-ink-muted: #a4aeb9;
+  --color-ink-subtle: #7c8794;
+
+  --color-primary: #2fb5a7;
+  --color-primary-hover: #4cc7ba;
+  --color-primary-soft: #11302d;
+  --color-primary-ink: #04221f;
+
+  --color-danger: #ef6b6b;
+  --color-danger-hover: #f38b8b;
+  --color-danger-soft: #3a1c1e;
+  --color-danger-ink: #2a0909;
+  --color-warning: #f2a33a;
+  --color-warning-soft: #36280f;
+  --color-success: #4cc282;
+  --color-success-soft: #12301f;
+  --color-info: #7ea4ff;
+  --color-info-soft: #18233f;
+
+  --color-status-scheduled: #94a3b8;
+  --color-status-confirmed: #7ea4ff;
+  --color-status-checked-in: #f2a33a;
+  --color-status-in-consultation: #2fb5a7;
+  --color-status-completed: #4cc282;
+  --color-status-cancelled: #7c8794;
+  --color-status-no-show: #ef6b6b;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.55);
 }
 
 @layer base {

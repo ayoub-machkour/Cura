@@ -233,7 +233,7 @@ export function NotificationsMenu() {
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-semibold text-white tabular-nums"
+            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-semibold text-danger-ink tabular-nums"
           >
             {unreadBadge(count)}
           </span>
