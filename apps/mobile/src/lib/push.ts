@@ -100,3 +100,12 @@ export async function handlePushResponse(api: ApiClient, response: Notifications
   }
   return { kind: 'open' };
 }
+
+/** État des rappels sur ce téléphone (Profil) : activés, à activer, bloqués dans les réglages. */
+export type PushStatus = 'on' | 'ask' | 'blocked' | 'unavailable';
+
+export async function pushStatus(): Promise<PushStatus> {
+  if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || isExpoGo() || !projectId()) return 'unavailable';
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? 'on' : p.canAskAgain ? 'ask' : 'blocked';
+}

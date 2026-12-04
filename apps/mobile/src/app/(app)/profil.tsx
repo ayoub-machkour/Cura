@@ -2,6 +2,7 @@ import { ageFrom, formatBirthDate, formatPhone, type PatientDto, SEX_LABELS, Upd
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMyRecord, useUpdateMyRecord } from '@/features/appointments/api';
+import { PushSettings } from '@/features/push/PushSettings';
 import { useSession, useUser } from '@/lib/session';
 import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
@@ -72,6 +73,8 @@ export default function Profile() {
           }}
         />
       )}
+
+      <PushSettings />
 
       <Button
         title="Se déconnecter"
