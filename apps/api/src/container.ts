@@ -27,6 +27,7 @@ import { RedisSlotHoldStore } from './modules/booking/slot-hold.store';
 import { PracticeAccessResolver } from './modules/team/practice-access';
 import { TeamRepository } from './modules/team/team.repository';
 import { TeamService } from './modules/team/team.service';
+import { DoctorProfileRepository } from './modules/doctors/doctor-profile.repository';
 import { DoctorsRepository } from './modules/doctors/doctors.repository';
 import { DoctorsService } from './modules/doctors/doctors.service';
 import { PatientsRepository } from './modules/patients/patients.repository';
@@ -141,7 +142,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'auth' }),
     }),
     patients: new PatientsService({ tx, repo: patientsRepo, activity, logger: logger.child({ module: 'patients' }) }),
-    doctors: new DoctorsService(doctorsRepo, logger.child({ module: 'doctors' })),
+    doctors: new DoctorsService(doctorsRepo, logger.child({ module: 'doctors' }), { repo: new DoctorProfileRepository(pool), tx }),
     appointmentTypes: new AppointmentTypesService({ tx, repo: typesRepo, activity, logger: logger.child({ module: 'appointment-types' }) }),
     slots: new SlotsService({
       slots: slotsRepo,

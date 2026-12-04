@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   DoctorParams,
+  DoctorProfileDto,
   ErrorResponse,
   ListAvailableSlotsQuery,
   ListPublicDoctorsQuery,
@@ -15,7 +16,7 @@ const errors = { 400: ErrorResponse, 404: ErrorResponse, 429: ErrorResponse };
 
 /** Routes SANS authentification, limitées en débit par IP. */
 export const publicRoutes =
-  (service: PublicService, ratePerMinute: number): FastifyPluginAsyncZod =>
+  (service: PublicService, ratePerMinute: number, profile: (doctorId: string) => Promise<DoctorProfileDto>): FastifyPluginAsyncZod =>
   async (app) => {
     const config = { rateLimit: { max: ratePerMinute, timeWindow: '1 minute' } };
 
@@ -23,6 +24,17 @@ export const publicRoutes =
       config,
       schema: { tags: ['public'], summary: 'Médecins du cabinet (sans compte)', security: [], querystring: ListPublicDoctorsQuery, response: { 200: PublicDoctorPage, ...errors } },
     }, async (req) => service.doctors(req.query));
+
+    app.get('/public/doctors/:doctorId/profile', {
+      config,
+      schema: {
+        tags: ['public'],
+        summary: 'Profil du médecin et adresse du cabinet (sans compte)',
+        security: [],
+        params: DoctorParams,
+        response: { 200: DoctorProfileDto, ...errors },
+      },
+    }, async (req) => profile(req.params.doctorId));
 
     app.get('/public/doctors/:doctorId/services', {
       config,

@@ -6,7 +6,19 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { CreateAppointmentTypeRequest, CreateDoctorRequest, CreatePatientRequest, Email, NationalId, PersonName, PhoneE164, safeText, Sex } from '@cura/shared';
+import {
+  CreateAppointmentTypeRequest,
+  CreateDoctorRequest,
+  CreatePatientRequest,
+  DOCTOR_LANGUAGES,
+  Email,
+  INSURANCES,
+  NationalId,
+  PersonName,
+  PhoneE164,
+  safeText,
+  Sex,
+} from '@cura/shared';
 import { createTestContext, resetState, seedDoctor, type TestContext } from './helpers';
 
 let ctx: TestContext;
@@ -144,6 +156,22 @@ describe('médecins et motifs', () => {
     expect(zodAccepts(CreateAppointmentTypeRequest, t)).toBe(expected);
     const normalized = expected ? CreateAppointmentTypeRequest.parse(t) : t;
     expect(await insertType({ ...t, code: normalized.code })).toBe(expected);
+  });
+});
+
+describe('profil du médecin', () => {
+  const insertProfile = async (languages: string[], insurances: string[]) =>
+    dbAccepts(`INSERT INTO doctor_profiles (doctor_id, languages, insurances) VALUES ($1, $2, $3)`, [await seedDoctor(pool), languages, insurances]);
+
+  it('langues et couvertures : exactement les listes partagées', async () => {
+    expect(await insertProfile([...DOCTOR_LANGUAGES], [...INSURANCES])).toBe(true);
+    expect(await insertProfile(['xx'], [])).toBe(false);
+    expect(await insertProfile([], ['mutuelle_inconnue'])).toBe(false);
+  });
+
+  it('position : complète ou absente, jamais à moitié', async () => {
+    const doctorId = await seedDoctor(pool);
+    expect(await dbAccepts(`INSERT INTO doctor_profiles (doctor_id, latitude) VALUES ($1, 33.5)`, [doctorId])).toBe(false);
   });
 });
 

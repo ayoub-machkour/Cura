@@ -45,7 +45,48 @@ export const LIMITS = {
   documentFileName: { min: 1, max: 255 },
   documentMaxBytes: 30 * 1024 * 1024,
   documentQuotaBytes: 3 * 1024 * 1024 * 1024,
+  /** Profil public du médecin : présentation, diplômes et expériences, adresse du cabinet. */
+  doctorBio: { max: 600 },
+  credentialTitle: { min: 2, max: 120 },
+  credentialInstitution: { max: 120 },
+  credentialYear: { min: 1950, max: 2100 },
+  credentialsPerDoctor: 20,
+  cabinetAddress: { min: 5, max: 200 },
+  cabinetCity: { min: 2, max: 80 },
+  cabinetAccessInfo: { max: 200 },
 } as const;
+
+/** Langues parlées au cabinet (profil du médecin). Miroir de ck_doctor_profiles_languages. */
+export const DOCTOR_LANGUAGES = ["ar", "ber", "fr", "en", "es"] as const;
+export type DoctorLanguageValue = (typeof DOCTOR_LANGUAGES)[number];
+export const DOCTOR_LANGUAGE_LABELS: Record<DoctorLanguageValue, string> = {
+  ar: "Arabe / darija",
+  ber: "Amazigh",
+  fr: "Français",
+  en: "Anglais",
+  es: "Espagnol",
+};
+
+/** Couvertures acceptées (profil du médecin). Miroir de ck_doctor_profiles_insurances. */
+export const INSURANCES = [
+  "cnops",
+  "cnss",
+  "amo_tadamon",
+  "far",
+  "private",
+] as const;
+export type InsuranceValue = (typeof INSURANCES)[number];
+export const INSURANCE_LABELS: Record<InsuranceValue, string> = {
+  cnops: "CNOPS",
+  cnss: "CNSS (AMO)",
+  amo_tadamon: "AMO Tadamon",
+  far: "Mutuelle des FAR",
+  private: "Assurances privées",
+};
+
+/** Parcours du médecin : diplôme (faculté, année) ou expérience (poste, lieu, période). */
+export const CREDENTIAL_KINDS = ["diploma", "experience"] as const;
+export type CredentialKindValue = (typeof CREDENTIAL_KINDS)[number];
 
 /**
  * Profil santé (façon carnet de santé) : chaque sorte d'élément du patient.

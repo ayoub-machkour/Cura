@@ -1,5 +1,14 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { CreateDoctorRequest, DoctorDto, DoctorPage, ErrorResponse, IdParams, ListDoctorsQuery } from '@cura/shared';
+import {
+  CreateDoctorRequest,
+  DoctorDto,
+  DoctorPage,
+  DoctorProfileDto,
+  ErrorResponse,
+  IdParams,
+  ListDoctorsQuery,
+  UpdateDoctorProfileRequest,
+} from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import type { DoctorsService } from './doctors.service';
 
@@ -17,6 +26,17 @@ export const doctorsRoutes =
       onRequest: [app.authenticate],
       schema: { tags: ['doctors'], summary: 'Détail d’un médecin', params: IdParams, response: { 200: DoctorDto, ...errors } },
     }, async (req) => service.get(req.params.id));
+
+    app.put('/doctors/:id/profile', {
+      onRequest: [app.authenticate, app.authorize('doctor', 'admin')],
+      schema: {
+        tags: ['doctors'],
+        summary: 'Profil public du médecin et de son cabinet (le médecin titulaire ou l’admin)',
+        params: IdParams,
+        body: UpdateDoctorProfileRequest,
+        response: { 200: DoctorProfileDto, ...errors },
+      },
+    }, async (req) => service.updateProfile(req.params.id, req.body, principalOf(req)));
 
     app.post('/doctors', {
       onRequest: [app.authenticate, app.authorize('admin')],

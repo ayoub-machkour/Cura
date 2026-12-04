@@ -2,7 +2,9 @@ import {
   ACTIVITY_LABELS,
   ALCOHOL_LABELS,
   CONDITION_STATUS_LABELS,
+  DOCTOR_LANGUAGE_LABELS,
   DOCUMENT_CATEGORY_LABELS,
+  INSURANCE_LABELS,
   FAMILY_RELATIVE_LABELS,
   HEALTH_ENTRY_LABELS,
   RELATIONSHIP_LABELS,
@@ -23,6 +25,9 @@ const fr = {
   activity: ACTIVITY_LABELS,
   relationship: RELATIONSHIP_LABELS,
   documentCategory: DOCUMENT_CATEGORY_LABELS,
+  language: DOCTOR_LANGUAGE_LABELS,
+  insurance: INSURANCE_LABELS,
+  credentialKind: { diploma: "Diplôme", experience: "Expérience" },
 };
 export type SharedLabels = typeof fr;
 
@@ -96,6 +101,21 @@ const ar: SharedLabels = {
     certificate: "شهادة طبية",
     other: "آخر",
   },
+  language: {
+    ar: "العربية / الدارجة",
+    ber: "الأمازيغية",
+    fr: "الفرنسية",
+    en: "الإنجليزية",
+    es: "الإسبانية",
+  },
+  insurance: {
+    cnops: "CNOPS",
+    cnss: "CNSS (AMO)",
+    amo_tadamon: "أمو تضامن",
+    far: "تعاضدية القوات المسلحة",
+    private: "التأمينات الخاصة",
+  },
+  credentialKind: { diploma: "دبلوم", experience: "تجربة" },
 };
 
 const LABELS: Record<Locale, SharedLabels> = { fr, ar };
