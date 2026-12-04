@@ -125,7 +125,8 @@ describe('documents du dossier', () => {
       handlers: withDocs(
         http.get(
           api(`/patients/${AMINA.id}/documents/:docId/file`),
-          () => new HttpResponse(new Blob(['%PDF-1.7']), { headers: { 'content-type': 'application/pdf' } }),
+          // Corps texte : le Blob de jsdom n'a pas stream(), exigé par le Response de Node (CI Linux).
+          () => new HttpResponse('%PDF-1.7', { headers: { 'content-type': 'application/pdf' } }),
         ),
         http.delete(api(`/patients/${AMINA.id}/documents/:docId`), removed),
       ),
