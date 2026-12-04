@@ -12,15 +12,19 @@ export default function Welcome() {
     <Screen>
       {/* Avant même de se connecter : choisir sa langue. */}
       <LanguageSwitch />
-      <View style={{ flex: 1, justifyContent: 'center', gap: space.md }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md }}>
         <Image
           source={require('../../../assets/brand/logo.png')}
           style={{ width: 64, height: 64 }}
           accessibilityIgnoresInvertColors
           accessible={false}
         />
-        <AppText variant="title">Cura</AppText>
-        <AppText variant="muted">{t.auth.tagline}</AppText>
+        <AppText variant="title" style={{ textAlign: 'center' }}>
+          Cura
+        </AppText>
+        <AppText variant="muted" style={{ textAlign: 'center' }}>
+          {t.auth.tagline}
+        </AppText>
       </View>
       <View style={{ gap: space.md }}>
         <Button title={t.auth.signIn} onPress={() => router.push('/connexion')} />
