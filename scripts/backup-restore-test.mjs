@@ -233,5 +233,21 @@ try {
   } catch {
     // Pile déjà arrêtée : rien à nettoyer dans le volume.
   }
+  // Fichiers écrits par le conteneur (propriétaire root sous Linux) : effacés par un conteneur.
+  try {
+    docker([
+      "run",
+      "--rm",
+      "-v",
+      `${hostPath(work)}:/w`,
+      "--entrypoint",
+      "sh",
+      IMAGE,
+      "-c",
+      "rm -rf /w/*",
+    ]);
+  } catch {
+    // Rien à effacer.
+  }
   rmSync(work, { recursive: true, force: true });
 }

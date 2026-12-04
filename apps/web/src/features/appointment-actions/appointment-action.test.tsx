@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 
-const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.e30.signature-de-test-0123456789';
+const TOKEN = 'jeton-de-test-factice-0000000000';
 const future = new Date(Date.now() + 2 * 24 * 3600_000).toISOString();
 
 const preview = (over: Partial<AppointmentActionPreview> = {}, appointment: Partial<AppointmentActionPreview['appointment']> = {}) => ({

@@ -1,3 +1,6 @@
 # Faux positifs vérifiés à la main (gitleaks : commit:fichier:règle:ligne).
 # Identifiant de patient FACTICE (UUID inconnu, test « 404 ») placé à côté du mot « secretary ».
 f68c6b9e70b633dfb80d36948190e7bdd28c9394:apps/api/test/integration/medical.test.ts:generic-api-key:82
+# Jeton FACTICE d'un test de la page des liens d'email (forme de JWT, aucune signature réelle) ;
+# remplacé depuis par une valeur visiblement factice.
+d0e2d6ca472b3e343ba3fcfa32fe845a10e8dbfe:apps/web/src/features/appointment-actions/appointment-action.test.tsx:generic-api-key:8
