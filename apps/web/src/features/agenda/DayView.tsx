@@ -8,13 +8,17 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { canDo, useAppointmentTypeMap, useVisitTransition } from '@/features/appointments/api';
-import { ACTIVE_STATUSES, matchesStatusFilter, SOURCE_LABELS, STATUS, type StatusFilter } from '@/features/appointments/status';
+import { ACTIVE_STATUSES, matchesStatusFilter, STATUS, type StatusFilter } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { cn } from '@/lib/cn';
 import { mergeAgenda, useDayAgenda } from './api';
 import { BookingDialog } from './BookingDialog';
 import { CancelDialog } from './CancelDialog';
 import { StatusFilterBar } from './StatusFilterBar';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { appointmentText } from '@/features/appointments/text';
+import { agendaText } from './text';
 
 /** Vue « Jour » : rendez-vous et créneaux libres dans l'ordre, avec les actions du guichet. */
 export interface FilterProps {
@@ -27,6 +31,8 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
   const { appointments, slots } = useDayAgenda(doctor, date);
   const types = useAppointmentTypeMap(doctor.id);
   const user = useCurrentUser();
+  const t = useText(agendaText);
+  const tc = useText(commonText);
   const confirm = useVisitTransition(doctor.id);
   const [booking, setBooking] = useState<SlotDto | null>(null);
   const [cancelling, setCancelling] = useState<AgendaEntryDto | null>(null);
@@ -43,7 +49,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
   return (
     <>
       {confirm.error && (
-        <Alert tone="danger" title="Action impossible">
+        <Alert tone="danger" title={tc.actionFailed}>
           {errorMessage(confirm.error)}
         </Alert>
       )}
@@ -56,25 +62,25 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
         ) : appointments.isPending || slots.isPending ? (
           <Spinner />
         ) : items.length === 0 && filter.value !== 'all' ? (
-          <EmptyState icon={<CalendarX />} title="Aucun rendez-vous pour ce filtre ce jour-là" />
+          <EmptyState icon={<CalendarX />} title={t.noneForFilterDay} />
         ) : items.length === 0 ? (
-          <EmptyState icon={<CalendarX />} title="Aucun créneau ce jour-là">
-            {canDo(user.role, 'book') && user.role !== 'doctor' ? 'Générez des créneaux depuis la page « Créneaux ».' : null}
+          <EmptyState icon={<CalendarX />} title={t.noSlotDay}>
+            {canDo(user.role, 'book') && user.role !== 'doctor' ? t.generateSlots : null}
           </EmptyState>
         ) : (
-          <ul aria-label="Journée" className="divide-y divide-border">
+          <ul aria-label={t.dayLabel} className="divide-y divide-border">
             {items.map((item) =>
               item.kind === 'free' ? (
                 <li
                   key={`s-${item.slot.id}`}
-                  aria-label={`Libre ${formatTime(item.at, tz)}`}
+                  aria-label={t.freeAt(formatTime(item.at, tz))}
                   className="flex items-center gap-4 px-5 py-2.5"
                 >
                   <span className="w-14 font-medium text-ink-muted tabular-nums">{formatTime(item.at, tz)}</span>
-                  <span className="flex-1 text-ink-subtle">Libre</span>
+                  <span className="flex-1 text-ink-subtle">{t.free}</span>
                   {canDo(user.role, 'book') && (
                     <Button size="sm" variant="secondary" onClick={() => setBooking(item.slot)}>
-                      Réserver
+                      {t.book}
                     </Button>
                   )}
                 </li>
@@ -124,6 +130,8 @@ function AppointmentRow({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const t = useText(agendaText);
+  const ta = useText(appointmentText);
   const inactive = !ACTIVE_STATUSES.has(a.status) && a.status !== 'completed';
   return (
     <li
@@ -137,9 +145,9 @@ function AppointmentRow({
           <p className={cn('truncate font-medium', a.status === 'cancelled' && 'line-through')}>
             {a.patientFirstName} {a.patientLastName}
           </p>
-          <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
-          {!a.slotId && <Badge tone="warning">Sans RDV</Badge>}
-          {a.followUpOfId && <Badge tone="info">Contrôle</Badge>}
+          <Badge tone={STATUS[a.status].tone}>{ta.status[a.status]}</Badge>
+          {!a.slotId && <Badge tone="warning">{t.walkIn}</Badge>}
+          {a.followUpOfId && <Badge tone="info">{t.followUp}</Badge>}
         </div>
         <p className="flex flex-wrap items-center gap-x-2 truncate text-xs text-ink-muted">
           {typeLabel && <span>{typeLabel}</span>}
@@ -147,18 +155,18 @@ function AppointmentRow({
             <Phone className="size-3" aria-hidden />
             {formatPhone(a.patientPhone)}
           </span>
-          <span>· {SOURCE_LABELS[a.source]}</span>
+          <span>· {ta.source[a.source]}</span>
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
         {canConfirm && (
           <Button size="sm" variant="secondary" loading={confirming} onClick={onConfirm}>
-            Confirmer
+            {t.confirm}
           </Button>
         )}
         {canCancel && (
           <Button size="sm" variant="ghost" onClick={onCancel}>
-            Annuler
+            {t.cancel}
           </Button>
         )}
       </div>

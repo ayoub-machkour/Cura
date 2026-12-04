@@ -14,18 +14,22 @@
  * Recommandation client : traiter l'événement comme un signal d'invalidation et
  * recharger la file / l'agenda concernés.
  */
-import { z } from 'zod';
-import { EVENT_ACTORS } from '../constraints';
-import { IsoDateTime, Uuid } from '../primitives';
-import { AppointmentDto, AppointmentStatus } from './appointments';
+import { z } from "zod";
+import { EVENT_ACTORS } from "../constraints";
+import { IsoDateTime, Uuid } from "../primitives";
+import { AppointmentDto, AppointmentStatus } from "./appointments";
 
 /**
  * Sous /api : le cookie de session (httpOnly, chemin /api) est envoyé par le navigateur à la
  * connexion. Sur /socket.io, il ne l'était pas : la connexion temps réel échouait dans un navigateur.
  */
-export const REALTIME_PATH = '/api/socket.io';
+export const REALTIME_PATH = "/api/socket.io";
 
-export const REALTIME_EVENTS = ['appointment.booked', 'appointment.cancelled', 'appointment.status_changed'] as const;
+export const REALTIME_EVENTS = [
+  "appointment.booked",
+  "appointment.cancelled",
+  "appointment.status_changed",
+] as const;
 export const RealtimeEventType = z.enum(REALTIME_EVENTS);
 export type RealtimeEventType = z.infer<typeof RealtimeEventType>;
 
@@ -59,7 +63,7 @@ export type SubscribeRequest = z.infer<typeof SubscribeRequest>;
  * émettre `watch_availability` { doctorId } puis recevoir `slot.availability`.
  * Aucune donnée personnelle : seulement « tel créneau vient d'être pris / libéré ».
  */
-export const AVAILABILITY_EVENT = 'slot.availability';
+export const AVAILABILITY_EVENT = "slot.availability";
 export const AvailabilityEvent = z.object({
   doctorId: Uuid,
   slotId: Uuid,
@@ -68,4 +72,5 @@ export const AvailabilityEvent = z.object({
 });
 export type AvailabilityEvent = z.infer<typeof AvailabilityEvent>;
 
-export type SubscribeAck = { ok: true } | { ok: false; code: string; message: string };
+export type SubscribeAck =
+  { ok: true } | { ok: false; code: string; message: string };

@@ -24,7 +24,7 @@ export const LIMITS = {
   note: { max: 500 },
   cancelReason: { max: 300 },
   timezone: { max: 64 },
-  birthDateMin: '1900-01-01',
+  birthDateMin: "1900-01-01",
   slotGenerationMaxDays: 92,
   pagination: { defaultLimit: 20, maxLimit: 100 },
   searchQuery: { min: 2, max: 100 },
@@ -50,67 +50,138 @@ export const LIMITS = {
  * Profil santé (façon carnet de santé) : chaque sorte d'élément du patient.
  * Miroir de la contrainte ck_health_entries_kind en SQL.
  */
-export const HEALTH_ENTRY_KINDS = ['condition', 'medication', 'allergy', 'family_history', 'surgery', 'vaccine'] as const;
+export const HEALTH_ENTRY_KINDS = [
+  "condition",
+  "medication",
+  "allergy",
+  "family_history",
+  "surgery",
+  "vaccine",
+] as const;
 export type HealthEntryKindValue = (typeof HEALTH_ENTRY_KINDS)[number];
-export const HEALTH_ENTRY_LABELS: Record<HealthEntryKindValue, { title: string; question: string; add: string }> = {
-  condition: { title: 'Antécédents médicaux', question: 'Avez-vous des problèmes de santé de longue durée ?', add: 'Ajouter un antécédent' },
-  medication: { title: 'Traitements réguliers', question: 'Prenez-vous un traitement régulièrement ?', add: 'Ajouter un traitement' },
-  allergy: { title: 'Allergies', question: 'Avez-vous des allergies ?', add: 'Ajouter une allergie' },
-  family_history: { title: 'Antécédents familiaux', question: 'Avez-vous des antécédents dans votre famille ?', add: 'Ajouter un antécédent familial' },
-  surgery: { title: 'Opérations chirurgicales', question: 'Avez-vous eu des opérations ?', add: 'Ajouter une opération' },
-  vaccine: { title: 'Vaccins', question: 'Avez-vous reçu des vaccins ?', add: 'Ajouter un vaccin' },
+export const HEALTH_ENTRY_LABELS: Record<
+  HealthEntryKindValue,
+  { title: string; question: string; add: string }
+> = {
+  condition: {
+    title: "Antécédents médicaux",
+    question: "Avez-vous des problèmes de santé de longue durée ?",
+    add: "Ajouter un antécédent",
+  },
+  medication: {
+    title: "Traitements réguliers",
+    question: "Prenez-vous un traitement régulièrement ?",
+    add: "Ajouter un traitement",
+  },
+  allergy: {
+    title: "Allergies",
+    question: "Avez-vous des allergies ?",
+    add: "Ajouter une allergie",
+  },
+  family_history: {
+    title: "Antécédents familiaux",
+    question: "Avez-vous des antécédents dans votre famille ?",
+    add: "Ajouter un antécédent familial",
+  },
+  surgery: {
+    title: "Opérations chirurgicales",
+    question: "Avez-vous eu des opérations ?",
+    add: "Ajouter une opération",
+  },
+  vaccine: {
+    title: "Vaccins",
+    question: "Avez-vous reçu des vaccins ?",
+    add: "Ajouter un vaccin",
+  },
 };
 
 /** État actuel d'un antécédent médical. */
-export const CONDITION_STATUSES = ['active', 'remission', 'resolved'] as const;
-export const CONDITION_STATUS_LABELS: Record<(typeof CONDITION_STATUSES)[number], string> = {
-  active: 'En cours',
-  remission: 'En rémission',
-  resolved: 'Terminé',
+export const CONDITION_STATUSES = ["active", "remission", "resolved"] as const;
+export const CONDITION_STATUS_LABELS: Record<
+  (typeof CONDITION_STATUSES)[number],
+  string
+> = {
+  active: "En cours",
+  remission: "En rémission",
+  resolved: "Terminé",
 };
 
 /** Membre de la famille concerné par un antécédent familial. */
-export const FAMILY_RELATIVES = ['mother', 'father', 'sibling', 'grandparent', 'child', 'other'] as const;
-export const FAMILY_RELATIVE_LABELS: Record<(typeof FAMILY_RELATIVES)[number], string> = {
-  mother: 'Mère',
-  father: 'Père',
-  sibling: 'Frère ou sœur',
-  grandparent: 'Grand-parent',
-  child: 'Enfant',
-  other: 'Autre membre de la famille',
+export const FAMILY_RELATIVES = [
+  "mother",
+  "father",
+  "sibling",
+  "grandparent",
+  "child",
+  "other",
+] as const;
+export const FAMILY_RELATIVE_LABELS: Record<
+  (typeof FAMILY_RELATIVES)[number],
+  string
+> = {
+  mother: "Mère",
+  father: "Père",
+  sibling: "Frère ou sœur",
+  grandparent: "Grand-parent",
+  child: "Enfant",
+  other: "Autre membre de la famille",
 };
 
 /** Habitudes de vie. */
-export const TOBACCO_HABITS = ['never', 'former', 'current'] as const;
+export const TOBACCO_HABITS = ["never", "former", "current"] as const;
 export const TOBACCO_LABELS: Record<(typeof TOBACCO_HABITS)[number], string> = {
-  never: 'Jamais',
-  former: 'Ancien fumeur',
-  current: 'Fumeur (tabac ou nicotine)',
+  never: "Jamais",
+  former: "Ancien fumeur",
+  current: "Fumeur (tabac ou nicotine)",
 };
-export const ALCOHOL_HABITS = ['never', 'occasional', 'regular'] as const;
+export const ALCOHOL_HABITS = ["never", "occasional", "regular"] as const;
 export const ALCOHOL_LABELS: Record<(typeof ALCOHOL_HABITS)[number], string> = {
-  never: 'Jamais',
-  occasional: 'Occasionnellement',
-  regular: 'Régulièrement',
+  never: "Jamais",
+  occasional: "Occasionnellement",
+  regular: "Régulièrement",
 };
-export const ACTIVITY_LEVELS = ['never', 'weekly_1_2', 'weekly_3_4', 'weekly_5_plus'] as const;
-export const ACTIVITY_LABELS: Record<(typeof ACTIVITY_LEVELS)[number], string> = {
-  never: 'Jamais',
-  weekly_1_2: '1 à 2 fois par semaine',
-  weekly_3_4: '3 à 4 fois par semaine',
-  weekly_5_plus: '5 fois par semaine ou plus',
-};
+export const ACTIVITY_LEVELS = [
+  "never",
+  "weekly_1_2",
+  "weekly_3_4",
+  "weekly_5_plus",
+] as const;
+export const ACTIVITY_LABELS: Record<(typeof ACTIVITY_LEVELS)[number], string> =
+  {
+    never: "Jamais",
+    weekly_1_2: "1 à 2 fois par semaine",
+    weekly_3_4: "3 à 4 fois par semaine",
+    weekly_5_plus: "5 fois par semaine ou plus",
+  };
 
-export const FAMILY_RELATIONSHIPS = ['child', 'parent', 'spouse', 'sibling', 'other'] as const;
+export const FAMILY_RELATIONSHIPS = [
+  "child",
+  "parent",
+  "spouse",
+  "sibling",
+  "other",
+] as const;
 /** « X est ___ du titulaire » : libellés partagés par le cabinet et l'application. */
-export const RELATIONSHIP_LABELS: Record<(typeof FAMILY_RELATIONSHIPS)[number], string> = {
-  child: 'Enfant',
-  parent: 'Parent',
-  spouse: 'Conjoint(e)',
-  sibling: 'Frère ou sœur',
-  other: 'Autre proche',
+export const RELATIONSHIP_LABELS: Record<
+  (typeof FAMILY_RELATIONSHIPS)[number],
+  string
+> = {
+  child: "Enfant",
+  parent: "Parent",
+  spouse: "Conjoint(e)",
+  sibling: "Frère ou sœur",
+  other: "Autre proche",
 };
-export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
+export const BLOOD_TYPES = [
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-",
+] as const;
 
 /**
  * Expressions régulières : la forme JS (Zod) et la forme PostgreSQL (CHECK) sont
@@ -128,12 +199,12 @@ export const PATTERNS = {
   /** Nom de personne : pas de chiffre, pas de chevron, pas de caractère de contrôle. */
   personName: {
     js: /^[^0-9<>\p{Cc}]+$/u,
-    sql: '^[^0-9<>[:cntrl:]]+$',
+    sql: "^[^0-9<>[:cntrl:]]+$",
   },
   /** Anti-XSS pour le texte libre : refuse tout ce qui ressemble à une balise HTML (`<a`, `</`, `<!`, `<?`), mais accepte « tension < 12 ». */
   noHtmlTag: {
     js: /<[a-zA-Z/!?]/,
-    sql: '<[a-zA-Z/!?]',
+    sql: "<[a-zA-Z/!?]",
   },
   email: {
     js: /^[^@\s]+@[^@\s]+\.[^@\s]+$/,
@@ -141,115 +212,166 @@ export const PATTERNS = {
   },
   nationalId: {
     js: /^[A-Za-z0-9-]+$/,
-    sql: '^[A-Za-z0-9-]+$',
+    sql: "^[A-Za-z0-9-]+$",
   },
   registrationNumber: {
     js: /^[A-Za-z0-9/-]+$/,
-    sql: '^[A-Za-z0-9/-]+$',
+    sql: "^[A-Za-z0-9/-]+$",
   },
   appointmentTypeCode: {
     js: /^[A-Z0-9_]{2,32}$/,
-    sql: '^[A-Z0-9_]{2,32}$',
+    sql: "^[A-Z0-9_]{2,32}$",
   },
   hexColor: {
     js: /^#[0-9A-Fa-f]{6}$/,
-    sql: '^#[0-9A-Fa-f]{6}$',
+    sql: "^#[0-9A-Fa-f]{6}$",
   },
   currency: {
     js: /^[A-Z]{3}$/,
-    sql: '^[A-Z]{3}$',
+    sql: "^[A-Z]{3}$",
   },
   /** Heure locale HH:MM (génération de créneaux). */
   localTime: {
     js: /^([01][0-9]|2[0-3]):[0-5][0-9]$/,
-    sql: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+    sql: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
   },
 } as const;
 
 /** intern : stagiaire, accès temporaire en LECTURE SEULE (agenda, file, dossiers). */
-export const USER_ROLES = ['admin', 'doctor', 'secretary', 'patient', 'intern'] as const;
+export const USER_ROLES = [
+  "admin",
+  "doctor",
+  "secretary",
+  "patient",
+  "intern",
+] as const;
 export type Role = (typeof USER_ROLES)[number];
 /** Personnel qui AGIT (crée, modifie, réserve). */
-export const STAFF_ROLES = ['admin', 'doctor', 'secretary'] as const satisfies readonly Role[];
+export const STAFF_ROLES = [
+  "admin",
+  "doctor",
+  "secretary",
+] as const satisfies readonly Role[];
 /** Tout le personnel du cabinet, stagiaire compris : CONSULTATION (agenda, file, dossiers). */
-export const CABINET_ROLES = [...STAFF_ROLES, 'intern'] as const satisfies readonly Role[];
+export const CABINET_ROLES = [
+  ...STAFF_ROLES,
+  "intern",
+] as const satisfies readonly Role[];
 
 export const APPOINTMENT_STATUSES = [
-  'scheduled', 'confirmed', 'checked_in', 'in_consultation', 'completed', 'cancelled', 'no_show',
+  "scheduled",
+  "confirmed",
+  "checked_in",
+  "in_consultation",
+  "completed",
+  "cancelled",
+  "no_show",
 ] as const;
 export type AppointmentStatusValue = (typeof APPOINTMENT_STATUSES)[number];
 
-export const BOOKING_SOURCES = ['mobile', 'desk', 'phone'] as const;
-export const EVENT_ACTORS = ['patient', 'cabinet'] as const;
+export const BOOKING_SOURCES = ["mobile", "desk", "phone"] as const;
+export const EVENT_ACTORS = ["patient", "cabinet"] as const;
 
 /**
  * Notifications (miroir de ck_notifications_kind). Le cabinet est prévenu des actions des patients,
  * le patient (et ses proches qui gèrent son dossier) des actions du cabinet.
  */
-export const CABINET_NOTIFICATION_KINDS = ['booked_online', 'cancelled_by_patient', 'confirmed_by_patient'] as const;
-export const PATIENT_NOTIFICATION_KINDS = ['booked_by_cabinet', 'follow_up_scheduled', 'cancelled_by_cabinet', 'confirmed_by_cabinet'] as const;
-export const NOTIFICATION_KINDS = [...CABINET_NOTIFICATION_KINDS, ...PATIENT_NOTIFICATION_KINDS] as const;
+export const CABINET_NOTIFICATION_KINDS = [
+  "booked_online",
+  "cancelled_by_patient",
+  "confirmed_by_patient",
+] as const;
+export const PATIENT_NOTIFICATION_KINDS = [
+  "booked_by_cabinet",
+  "follow_up_scheduled",
+  "cancelled_by_cabinet",
+  "confirmed_by_cabinet",
+] as const;
+export const NOTIFICATION_KINDS = [
+  ...CABINET_NOTIFICATION_KINDS,
+  ...PATIENT_NOTIFICATION_KINDS,
+] as const;
 export type NotificationKindValue = (typeof NOTIFICATION_KINDS)[number];
-export const SEXES = ['F', 'M'] as const;
+export const SEXES = ["F", "M"] as const;
 export type SexValue = (typeof SEXES)[number];
 /** Libellés affichés partout (cabinet et application) : une seule source. */
-export const SEX_LABELS: Record<SexValue, string> = { F: 'Femme', M: 'Homme' };
-export const SEX_OPTIONS = SEXES.map((value) => ({ value, label: SEX_LABELS[value] }));
+export const SEX_LABELS: Record<SexValue, string> = { F: "Femme", M: "Homme" };
+export const SEX_OPTIONS = SEXES.map((value) => ({
+  value,
+  label: SEX_LABELS[value],
+}));
 
 /**
  * Documents du dossier (ordonnances, analyses, imagerie…). Miroir de ck_patient_documents_* en SQL.
  * Formats : PDF, JPEG, PNG uniquement, vérifiés sur le CONTENU du fichier (pas seulement l'extension).
  */
-export const DOCUMENT_CATEGORIES = ['prescription', 'lab_result', 'imaging', 'report', 'certificate', 'other'] as const;
-export const DOCUMENT_CATEGORY_LABELS: Record<(typeof DOCUMENT_CATEGORIES)[number], string> = {
-  prescription: 'Ordonnance',
-  lab_result: 'Analyses',
-  imaging: 'Imagerie',
-  report: 'Compte rendu',
-  certificate: 'Certificat',
-  other: 'Autre',
+export const DOCUMENT_CATEGORIES = [
+  "prescription",
+  "lab_result",
+  "imaging",
+  "report",
+  "certificate",
+  "other",
+] as const;
+export const DOCUMENT_CATEGORY_LABELS: Record<
+  (typeof DOCUMENT_CATEGORIES)[number],
+  string
+> = {
+  prescription: "Ordonnance",
+  lab_result: "Analyses",
+  imaging: "Imagerie",
+  report: "Compte rendu",
+  certificate: "Certificat",
+  other: "Autre",
 };
-export const DOCUMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export const DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+] as const;
 
 /**
  * Journal d'activité du cabinet : actions du personnel (jamais les valeurs saisies).
  * Miroir de la contrainte ck_activity_log_action (migration 0015).
  */
 export const ACTIVITY_ACTIONS = [
-  'patient.created',
-  'patient.updated',
-  'medical.updated',
-  'health.updated',
-  'document.added',
-  'document.updated',
-  'document.deleted',
-  'appointment.booked',
-  'appointment.cancelled',
-  'appointment.checked_in',
-  'appointment.started',
-  'appointment.completed',
-  'appointment.no_show',
-  'appointment.confirmed',
-  'appointment.walk_in',
-  'care.created',
-  'care.updated',
+  "patient.created",
+  "patient.updated",
+  "medical.updated",
+  "health.updated",
+  "document.added",
+  "document.updated",
+  "document.deleted",
+  "appointment.booked",
+  "appointment.cancelled",
+  "appointment.checked_in",
+  "appointment.started",
+  "appointment.completed",
+  "appointment.no_show",
+  "appointment.confirmed",
+  "appointment.walk_in",
+  "care.created",
+  "care.updated",
 ] as const;
-export const ACTIVITY_ACTION_LABELS: Record<(typeof ACTIVITY_ACTIONS)[number], string> = {
-  'patient.created': 'Dossier créé',
-  'patient.updated': 'Identité ou coordonnées modifiées',
-  'medical.updated': 'Profil médical modifié',
-  'health.updated': 'Profil santé modifié',
-  'document.added': 'Document ajouté',
-  'document.updated': 'Document renommé ou reclassé',
-  'document.deleted': 'Document supprimé',
-  'appointment.booked': 'Rendez-vous pris',
-  'appointment.cancelled': 'Rendez-vous annulé',
-  'appointment.checked_in': 'Arrivée enregistrée',
-  'appointment.started': 'Consultation commencée',
-  'appointment.completed': 'Consultation terminée',
-  'appointment.no_show': 'Patient déclaré absent',
-  'appointment.confirmed': 'Présence confirmée',
-  'appointment.walk_in': 'Patient sans rendez-vous enregistré',
-  'care.created': 'Soin ajouté',
-  'care.updated': 'Soin ou tarif modifié',
+export const ACTIVITY_ACTION_LABELS: Record<
+  (typeof ACTIVITY_ACTIONS)[number],
+  string
+> = {
+  "patient.created": "Dossier créé",
+  "patient.updated": "Identité ou coordonnées modifiées",
+  "medical.updated": "Profil médical modifié",
+  "health.updated": "Profil santé modifié",
+  "document.added": "Document ajouté",
+  "document.updated": "Document renommé ou reclassé",
+  "document.deleted": "Document supprimé",
+  "appointment.booked": "Rendez-vous pris",
+  "appointment.cancelled": "Rendez-vous annulé",
+  "appointment.checked_in": "Arrivée enregistrée",
+  "appointment.started": "Consultation commencée",
+  "appointment.completed": "Consultation terminée",
+  "appointment.no_show": "Patient déclaré absent",
+  "appointment.confirmed": "Présence confirmée",
+  "appointment.walk_in": "Patient sans rendez-vous enregistré",
+  "care.created": "Soin ajouté",
+  "care.updated": "Soin ou tarif modifié",
 };

@@ -5,14 +5,19 @@
  * antivirus de messagerie « cliquent » sur les liens pour les analyser). La page affiche
  * le récapitulatif (GET), puis l'action n'est appliquée qu'au clic sur le bouton (POST).
  */
-import { z } from 'zod';
-import { IsoDateTime, Uuid } from '../primitives';
-import { AppointmentStatus } from './appointments';
+import { z } from "zod";
+import { IsoDateTime, Uuid } from "../primitives";
+import { AppointmentStatus } from "./appointments";
 
-export const AppointmentAction = z.enum(['confirm', 'cancel']);
+export const AppointmentAction = z.enum(["confirm", "cancel"]);
 export type AppointmentAction = z.infer<typeof AppointmentAction>;
 
-const Token = z.string().trim().min(20).max(2048).regex(/^[A-Za-z0-9._-]+$/, 'Lien invalide');
+const Token = z
+  .string()
+  .trim()
+  .min(20)
+  .max(2048)
+  .regex(/^[A-Za-z0-9._-]+$/, "Lien invalide");
 
 /** Le jeton passe en query string pour la lecture : les logs n'enregistrent jamais la query string. */
 export const AppointmentActionQuery = z.object({ token: Token });
@@ -43,8 +48,15 @@ export const AppointmentActionResult = z.object({
 });
 export type AppointmentActionResult = z.infer<typeof AppointmentActionResult>;
 
-export const ReminderKind = z.enum(['day_before', 'two_hours_before']);
-export const ReminderStatus = z.enum(['pending', 'sending', 'sent', 'failed', 'cancelled', 'skipped']);
+export const ReminderKind = z.enum(["day_before", "two_hours_before"]);
+export const ReminderStatus = z.enum([
+  "pending",
+  "sending",
+  "sent",
+  "failed",
+  "cancelled",
+  "skipped",
+]);
 
 /** Suivi d'envoi, pour le secrétariat (« le patient a-t-il été prévenu ? »). */
 export const ReminderDto = z.object({
@@ -56,7 +68,9 @@ export const ReminderDto = z.object({
   attempts: z.number().int(),
   emailRecipients: z.number().int().nullable(),
   pushRecipients: z.number().int().nullable(),
-  skipReason: z.enum(['no_recipient', 'appointment_inactive', 'too_late']).nullable(),
+  skipReason: z
+    .enum(["no_recipient", "appointment_inactive", "too_late"])
+    .nullable(),
 });
 export type ReminderDto = z.infer<typeof ReminderDto>;
 

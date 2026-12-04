@@ -1,8 +1,18 @@
-import { z } from 'zod';
-import { LIMITS, SEXES } from '../constraints';
-import { BirthDate, Email, IsoDateTime, NationalId, page, PaginationQuery, PersonName, PhoneE164, Uuid } from '../primitives';
+import { z } from "zod";
+import { LIMITS, SEXES } from "../constraints";
+import {
+  BirthDate,
+  Email,
+  IsoDateTime,
+  NationalId,
+  page,
+  PaginationQuery,
+  PersonName,
+  PhoneE164,
+  Uuid,
+} from "../primitives";
 
-export const Sex = z.enum(SEXES, { error: 'Choisissez Femme ou Homme' });
+export const Sex = z.enum(SEXES, { error: "Choisissez Femme ou Homme" });
 
 export const CreatePatientRequest = z.object({
   firstName: PersonName,
@@ -27,18 +37,27 @@ export const UpdatePatientRequest = z
     nationalId: NationalId.nullable(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { error: 'Aucun champ à modifier' });
+  .refine((v) => Object.keys(v).length > 0, {
+    error: "Aucun champ à modifier",
+  });
 export type UpdatePatientRequest = z.infer<typeof UpdatePatientRequest>;
 
 /** Ce qu'un patient peut modifier lui-même depuis l'app. */
 export const UpdateMyProfileRequest = z
   .object({ phone: PhoneE164, email: Email.nullable() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { error: 'Aucun champ à modifier' });
+  .refine((v) => Object.keys(v).length > 0, {
+    error: "Aucun champ à modifier",
+  });
 export type UpdateMyProfileRequest = z.infer<typeof UpdateMyProfileRequest>;
 
 export const ListPatientsQuery = PaginationQuery.extend({
-  q: z.string().trim().min(LIMITS.searchQuery.min).max(LIMITS.searchQuery.max).optional(),
+  q: z
+    .string()
+    .trim()
+    .min(LIMITS.searchQuery.min)
+    .max(LIMITS.searchQuery.max)
+    .optional(),
 });
 export type ListPatientsQuery = z.infer<typeof ListPatientsQuery>;
 

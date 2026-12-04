@@ -1,8 +1,8 @@
-import type { NotificationKindValue } from '../constraints';
-import type { AppointmentEventData } from '../schemas/realtime';
+import type { NotificationKindValue } from "../constraints";
+import type { AppointmentEventData } from "../schemas/realtime";
 
 export interface DerivedNotification {
-  audience: 'cabinet' | 'patient';
+  audience: "cabinet" | "patient";
   kind: NotificationKindValue;
 }
 
@@ -13,20 +13,30 @@ export interface DerivedNotification {
  * Personne n'est prévenu de sa propre action. Un patient venu sans rendez-vous (sans créneau)
  * est déjà au cabinet : rien à signaler.
  */
-export function deriveNotification(eventType: string, data: AppointmentEventData): DerivedNotification | null {
-  const confirmed = eventType === 'appointment.status_changed' && data.status === 'confirmed';
-  if (data.actor === 'patient') {
-    if (eventType === 'appointment.booked') return { audience: 'cabinet', kind: 'booked_online' };
-    if (eventType === 'appointment.cancelled') return { audience: 'cabinet', kind: 'cancelled_by_patient' };
-    if (confirmed) return { audience: 'cabinet', kind: 'confirmed_by_patient' };
+export function deriveNotification(
+  eventType: string,
+  data: AppointmentEventData,
+): DerivedNotification | null {
+  const confirmed =
+    eventType === "appointment.status_changed" && data.status === "confirmed";
+  if (data.actor === "patient") {
+    if (eventType === "appointment.booked")
+      return { audience: "cabinet", kind: "booked_online" };
+    if (eventType === "appointment.cancelled")
+      return { audience: "cabinet", kind: "cancelled_by_patient" };
+    if (confirmed) return { audience: "cabinet", kind: "confirmed_by_patient" };
     return null;
   }
-  if (data.actor === 'cabinet') {
-    if (eventType === 'appointment.booked' && data.slotId) {
-      return { audience: 'patient', kind: data.followUpOfId ? 'follow_up_scheduled' : 'booked_by_cabinet' };
+  if (data.actor === "cabinet") {
+    if (eventType === "appointment.booked" && data.slotId) {
+      return {
+        audience: "patient",
+        kind: data.followUpOfId ? "follow_up_scheduled" : "booked_by_cabinet",
+      };
     }
-    if (eventType === 'appointment.cancelled') return { audience: 'patient', kind: 'cancelled_by_cabinet' };
-    if (confirmed) return { audience: 'patient', kind: 'confirmed_by_cabinet' };
+    if (eventType === "appointment.cancelled")
+      return { audience: "patient", kind: "cancelled_by_cabinet" };
+    if (confirmed) return { audience: "patient", kind: "confirmed_by_cabinet" };
   }
   return null;
 }

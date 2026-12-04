@@ -1,7 +1,13 @@
-import { z } from 'zod';
-import { APPOINTMENT_STATUSES, BOOKING_SOURCES, LIMITS } from '../constraints';
-import { IsoDateTime, page, PaginationQuery, safeText, Uuid } from '../primitives';
-import { SlotDto } from './slots';
+import { z } from "zod";
+import { APPOINTMENT_STATUSES, BOOKING_SOURCES, LIMITS } from "../constraints";
+import {
+  IsoDateTime,
+  page,
+  PaginationQuery,
+  safeText,
+  Uuid,
+} from "../primitives";
+import { SlotDto } from "./slots";
 
 export const AppointmentStatus = z.enum(APPOINTMENT_STATUSES);
 export type AppointmentStatus = z.infer<typeof AppointmentStatus>;
@@ -64,7 +70,9 @@ export const AppointmentTransitionRequest = z.object({
   /** Si fourni, la transition échoue (409 STALE_VERSION) quand le RDV a changé entre-temps. */
   expectedVersion: z.number().int().min(1).optional(),
 });
-export type AppointmentTransitionRequest = z.infer<typeof AppointmentTransitionRequest>;
+export type AppointmentTransitionRequest = z.infer<
+  typeof AppointmentTransitionRequest
+>;
 
 export const AppointmentPage = page(AppointmentDto);
 
@@ -78,7 +86,7 @@ export type AgendaEntryDto = z.infer<typeof AgendaEntryDto>;
 export const AgendaPage = page(AgendaEntryDto);
 
 export const ListMyAppointmentsQuery = PaginationQuery.extend({
-  scope: z.enum(['upcoming', 'past']).default('upcoming'),
+  scope: z.enum(["upcoming", "past"]).default("upcoming"),
   /** Filtrer sur un membre de la famille ; par défaut : soi-même ET tous ses proches. */
   patientId: Uuid.optional(),
 });
@@ -86,30 +94,35 @@ export type ListMyAppointmentsQuery = z.infer<typeof ListMyAppointmentsQuery>;
 
 /** Historique des visites d'un patient (cabinet). */
 export const ListPatientAppointmentsQuery = PaginationQuery.extend({
-  scope: z.enum(['upcoming', 'past']).default('past'),
+  scope: z.enum(["upcoming", "past"]).default("past"),
 });
-export type ListPatientAppointmentsQuery = z.infer<typeof ListPatientAppointmentsQuery>;
+export type ListPatientAppointmentsQuery = z.infer<
+  typeof ListPatientAppointmentsQuery
+>;
 
-export const ListAgendaQuery =PaginationQuery.extend({
+export const ListAgendaQuery = PaginationQuery.extend({
   doctorId: Uuid,
   from: IsoDateTime,
   to: IsoDateTime,
-}).refine((q) => q.from < q.to, { error: '`from` doit précéder `to`', path: ['to'] });
+}).refine((q) => q.from < q.to, {
+  error: "`from` doit précéder `to`",
+  path: ["to"],
+});
 export type ListAgendaQuery = z.infer<typeof ListAgendaQuery>;
 
 export const SlotUnavailableReason = z.enum([
-  'ALREADY_BOOKED',
-  'HELD_BY_OTHER',
-  'LOCK_CONTENTION',
-  'BLOCKED',
-  'NOT_ONLINE_BOOKABLE',
-  'TOO_LATE',
+  "ALREADY_BOOKED",
+  "HELD_BY_OTHER",
+  "LOCK_CONTENTION",
+  "BLOCKED",
+  "NOT_ONLINE_BOOKABLE",
+  "TOO_LATE",
 ]);
 export type SlotUnavailableReason = z.infer<typeof SlotUnavailableReason>;
 
 /** Corps d'une réponse 409 : l'UX enchaîne directement sur les alternatives. */
 export const SlotUnavailableResponse = z.object({
-  code: z.literal('SLOT_UNAVAILABLE'),
+  code: z.literal("SLOT_UNAVAILABLE"),
   reason: SlotUnavailableReason,
   message: z.string(),
   requestId: z.string().optional(),

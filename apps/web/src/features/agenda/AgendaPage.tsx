@@ -10,6 +10,8 @@ import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useDoctorLive } from '@/lib/realtime';
 import { cn } from '@/lib/cn';
+import { useText } from '@/i18n';
+import { agendaText } from './text';
 import { useDayAgenda, weekStart } from './api';
 import { DayView } from './DayView';
 import { FreeSlotsView } from './FreeSlotsView';
@@ -18,10 +20,10 @@ import { WeekGrid, WeekList } from './WeekViews';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const VIEWS = [
-  { id: 'jour', label: 'Jour', icon: CalendarDays },
-  { id: 'semaine', label: 'Semaine', icon: Columns3 },
-  { id: 'liste', label: 'Liste', icon: List },
-  { id: 'libres', label: 'Créneaux libres', icon: CalendarSearch },
+  { id: 'jour', icon: CalendarDays },
+  { id: 'semaine', icon: Columns3 },
+  { id: 'liste', icon: List },
+  { id: 'libres', icon: CalendarSearch },
 ] as const;
 export type AgendaView = (typeof VIEWS)[number]['id'];
 const isView = (v: string | null): v is AgendaView => VIEWS.some((x) => x.id === v);
@@ -39,14 +41,16 @@ function rememberedView(userId: string): AgendaView {
 
 export function AgendaPage() {
   const { doctor, isLoading } = useDoctorContext();
+  const t = useText(agendaText);
   if (isLoading) return <Spinner />;
-  if (!doctor) return <EmptyState title="Aucun médecin actif" />;
+  if (!doctor) return <EmptyState title={t.noDoctor} />;
   return <Agenda doctor={doctor} />;
 }
 
 function Agenda({ doctor }: { doctor: DoctorDto }) {
   const tz = doctor.timezone;
   const user = useCurrentUser();
+  const t = useText(agendaText);
   const today = localDate(new Date(), tz);
   const [params, setParams] = useSearchParams();
   const requested = params.get('jour');
@@ -92,20 +96,20 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
     <div className={cn('mx-auto space-y-6', view === 'jour' ? 'max-w-4xl' : 'max-w-7xl')}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Agenda</h1>
+          <h1 className="text-xl font-semibold">{t.title}</h1>
           {view === 'jour' ? (
             <DaySummary doctor={doctor} date={date} />
           ) : view === 'libres' ? (
-            <p className="mt-0.5 text-ink-muted">À partir du {formatDayLong(`${searchFrom}T12:00:00Z`, 'UTC')}</p>
+            <p className="mt-0.5 text-ink-muted">{t.from(formatDayLong(`${searchFrom}T12:00:00Z`, 'UTC'))}</p>
           ) : (
             <p className="mt-0.5 text-ink-muted first-letter:uppercase">
-              Semaine du {formatDayLong(`${start}T12:00:00Z`, 'UTC')} au {formatDayLong(`${addDays(start, 6)}T12:00:00Z`, 'UTC')}
+              {t.week(formatDayLong(`${start}T12:00:00Z`, 'UTC'), formatDayLong(`${addDays(start, 6)}T12:00:00Z`, 'UTC'))}
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Affichage" className="flex rounded-md bg-surface-muted p-0.5">
-            {VIEWS.map(({ id, label, icon: Icon }) => (
+          <div role="tablist" aria-label={t.display} className="flex rounded-md bg-surface-muted p-0.5">
+            {VIEWS.map(({ id, icon: Icon }) => (
               <button
                 key={id}
                 role="tab"
@@ -118,31 +122,21 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
                 )}
               >
                 <Icon className="size-3.5" aria-hidden />
-                {label}
+                {t.views[id]}
               </button>
             ))}
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={view === 'jour' ? 'Jour précédent' : 'Semaine précédente'}
-            onClick={() => go({ date: addDays(date, -step) })}
-          >
-            <ChevronLeft className="size-4" />
+          <Button variant="secondary" size="sm" aria-label={t.previous(view === 'jour')} onClick={() => go({ date: addDays(date, -step) })}>
+            <ChevronLeft className="size-4 rtl:rotate-180" />
           </Button>
           <Button variant="secondary" size="sm" onClick={() => go({ date: today })} disabled={isCurrent}>
-            {view === 'jour' ? 'Aujourd’hui' : 'Cette semaine'}
+            {t.current(view === 'jour')}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={view === 'jour' ? 'Jour suivant' : 'Semaine suivante'}
-            onClick={() => go({ date: addDays(date, step) })}
-          >
-            <ChevronRight className="size-4" />
+          <Button variant="secondary" size="sm" aria-label={t.next(view === 'jour')} onClick={() => go({ date: addDays(date, step) })}>
+            <ChevronRight className="size-4 rtl:rotate-180" />
           </Button>
           <label className="sr-only" htmlFor="agenda-date">
-            Aller au
+            {t.goTo}
           </label>
           <Input
             id="agenda-date"
@@ -169,10 +163,11 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
 /** « Mardi 20 juin 2030 · 4 rendez-vous · 6 créneau(x) libre(s) » (mêmes requêtes que la vue, en cache). */
 function DaySummary({ doctor, date }: { doctor: DoctorDto; date: string }) {
   const { appointments, slots } = useDayAgenda(doctor, date);
+  const t = useText(agendaText);
   const active = (appointments.data ?? []).filter((a) => ACTIVE_STATUSES.has(a.status)).length;
   return (
     <p className="mt-0.5 text-ink-muted first-letter:uppercase">
-      {formatDayLong(`${date}T12:00:00Z`, 'UTC')} · {active} rendez-vous · {slots.data?.length ?? 0} créneau(x) libre(s)
+      {formatDayLong(`${date}T12:00:00Z`, 'UTC')} · {t.daySummary(active, slots.data?.length ?? 0)}
     </p>
   );
 }

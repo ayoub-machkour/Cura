@@ -10,19 +10,14 @@ import { canDo, useAppointmentTypes } from '@/features/appointments/api';
 import { useCurrentUser } from '@/features/auth/session';
 import { byDay, useFreeSlots } from './api';
 import { BookingDialog } from './BookingDialog';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { agendaText } from './text';
 
 /** Périodes de recherche usuelles au guichet (« un rendez-vous dans les 15 jours ? »). */
-export const PERIODS = [
-  { label: '7 jours', days: 7 },
-  { label: '2 semaines', days: 14 },
-  { label: '1 mois', days: 31 },
-] as const;
+export const PERIODS = [{ days: 7 }, { days: 14 }, { days: 31 }] as const;
 
-export const MOMENTS = [
-  { id: 'all', label: 'Toute la journée' },
-  { id: 'morning', label: 'Matin' },
-  { id: 'afternoon', label: 'Après-midi' },
-] as const;
+export const MOMENTS = [{ id: 'all' }, { id: 'morning' }, { id: 'afternoon' }] as const;
 export type Moment = (typeof MOMENTS)[number]['id'];
 
 const minutes = (s: SlotDto) => (new Date(s.endsAt).getTime() - new Date(s.startsAt).getTime()) / 60_000;
@@ -44,6 +39,8 @@ export function filterSlots(slots: readonly SlotDto[], tz: string, moment: Momen
 export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: string }) {
   const tz = doctor.timezone;
   const user = useCurrentUser();
+  const t = useText(agendaText);
+  const tc = useText(commonText);
   const [days, setDays] = useState<number>(PERIODS[1].days);
   const [moment, setMoment] = useState<Moment>('all');
   const [typeId, setTypeId] = useState('');
@@ -60,7 +57,7 @@ export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: strin
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="Période" className="flex gap-1.5">
+        <div role="group" aria-label={t.period} className="flex gap-1.5">
           {PERIODS.map((p) => (
             <Button
               key={p.days}
@@ -69,11 +66,11 @@ export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: strin
               aria-pressed={days === p.days}
               onClick={() => setDays(p.days)}
             >
-              {p.label}
+              {t.periods[p.days]}
             </Button>
           ))}
         </div>
-        <div role="group" aria-label="Moment de la journée" className="flex gap-1.5">
+        <div role="group" aria-label={t.moment} className="flex gap-1.5">
           {MOMENTS.map((m) => (
             <Button
               key={m.id}
@@ -82,17 +79,17 @@ export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: strin
               aria-pressed={moment === m.id}
               onClick={() => setMoment(m.id)}
             >
-              {m.label}
+              {t.moments[m.id]}
             </Button>
           ))}
         </div>
         <label className="flex items-center gap-2 text-sm text-ink-muted">
-          Soin
+          {t.service}
           <Select className="h-8 w-56" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-            <option value="">Tous les soins</option>
-            {active.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label} ({t.durationMinutes} min)
+            <option value="">{t.allServices}</option>
+            {active.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label} ({tc.minutes(s.durationMinutes)})
               </option>
             ))}
           </Select>
@@ -105,18 +102,15 @@ export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: strin
         <Spinner />
       ) : groups.length === 0 ? (
         <Card>
-          <EmptyState icon={<CalendarX />} title="Aucun créneau libre sur cette période">
-            Élargissez la période ou le moment de la journée.
+          <EmptyState icon={<CalendarX />} title={t.noFreeSlot}>
+            {t.widen}
           </EmptyState>
         </Card>
       ) : (
         <>
-          <p className="text-ink-muted" role="status" aria-label="Résultat de la recherche">
-            {found.length} créneau{found.length > 1 ? 'x' : ''} libre{found.length > 1 ? 's' : ''} du{' '}
-            {formatDayLong(`${from}T12:00:00Z`, 'UTC')} au {formatDayLong(`${addDays(from, days - 1)}T12:00:00Z`, 'UTC')}. Premier :{' '}
-            <strong className="text-ink">
-              {formatDayLong(found[0]!.startsAt, tz)} à {formatTime(found[0]!.startsAt, tz)}
-            </strong>
+          <p className="text-ink-muted" role="status" aria-label={t.searchResult}>
+            {t.found(found.length, formatDayLong(`${from}T12:00:00Z`, 'UTC'), formatDayLong(`${addDays(from, days - 1)}T12:00:00Z`, 'UTC'))}{' '}
+            <strong className="text-ink">{tc.at(formatDayLong(found[0]!.startsAt, tz), formatTime(found[0]!.startsAt, tz))}</strong>
           </p>
           <Card className="divide-y divide-border">
             {groups.map(([day, list]) => (
@@ -129,7 +123,7 @@ export function FreeSlotsView({ doctor, from }: { doctor: DoctorDto; from: strin
                         key={s.id}
                         size="sm"
                         variant="secondary"
-                        aria-label={`Réserver ${formatDayLong(s.startsAt, tz)} à ${formatTime(s.startsAt, tz)}`}
+                        aria-label={t.bookAt(tc.at(formatDayLong(s.startsAt, tz), formatTime(s.startsAt, tz)))}
                         onClick={() => setBooking(s)}
                       >
                         {formatTime(s.startsAt, tz)}

@@ -2,8 +2,8 @@
  * Consultation SANS compte : un patient (même éloigné) découvre les médecins, leurs soins,
  * les prix et les créneaux libres avant de s'inscrire. Aucune donnée personnelle exposée.
  */
-import { z } from 'zod';
-import { page, PaginationQuery, Uuid } from '../primitives';
+import { z } from "zod";
+import { page, PaginationQuery, Uuid } from "../primitives";
 
 export const PublicDoctorDto = z.object({
   id: Uuid,

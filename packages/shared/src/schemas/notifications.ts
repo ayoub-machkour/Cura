@@ -2,9 +2,9 @@
  * Centre de notifications : historique paginé, lu / non lu par utilisateur.
  * Une notification ne contient aucune donnée médicale : qui, quand, quel rendez-vous.
  */
-import { z } from 'zod';
-import { NOTIFICATION_KINDS } from '../constraints';
-import { IsoDateTime, page, PaginationQuery, Uuid } from '../primitives';
+import { z } from "zod";
+import { NOTIFICATION_KINDS } from "../constraints";
+import { IsoDateTime, page, PaginationQuery, Uuid } from "../primitives";
 
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -34,4 +34,6 @@ export type ListNotificationsQuery = z.infer<typeof ListNotificationsQuery>;
 export const UnreadCountDto = z.object({ count: z.number().int().min(0) });
 export type UnreadCountDto = z.infer<typeof UnreadCountDto>;
 
-export const NotificationParams = z.object({ id: z.string().regex(/^[1-9][0-9]{0,18}$/, 'Identifiant invalide') });
+export const NotificationParams = z.object({
+  id: z.string().regex(/^[1-9][0-9]{0,18}$/, "Identifiant invalide"),
+});

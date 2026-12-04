@@ -1,6 +1,6 @@
-import type { NotificationKindValue } from '../constraints';
-import { arCount, getDisplayLocale, type Locale } from '../i18n/locale';
-import { formatDateShort, formatDayLong, formatTime } from './dates';
+import type { NotificationKindValue } from "../constraints";
+import { arCount, getDisplayLocale, type Locale } from "../i18n/locale";
+import { formatDateShort, formatDayLong, formatTime } from "./dates";
 
 export interface NotificationView {
   title: string;
@@ -9,28 +9,28 @@ export interface NotificationView {
 
 const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
   fr: {
-    booked_online: 'Nouveau rendez-vous en ligne',
-    cancelled_by_patient: 'Rendez-vous annulé par le patient',
-    confirmed_by_patient: 'Présence confirmée par le patient',
-    booked_by_cabinet: 'Nouveau rendez-vous',
-    follow_up_scheduled: 'Rendez-vous de contrôle fixé par le médecin',
-    cancelled_by_cabinet: 'Rendez-vous annulé par le cabinet',
-    confirmed_by_cabinet: 'Rendez-vous confirmé par le cabinet',
+    booked_online: "Nouveau rendez-vous en ligne",
+    cancelled_by_patient: "Rendez-vous annulé par le patient",
+    confirmed_by_patient: "Présence confirmée par le patient",
+    booked_by_cabinet: "Nouveau rendez-vous",
+    follow_up_scheduled: "Rendez-vous de contrôle fixé par le médecin",
+    cancelled_by_cabinet: "Rendez-vous annulé par le cabinet",
+    confirmed_by_cabinet: "Rendez-vous confirmé par le cabinet",
   },
   ar: {
-    booked_online: 'موعد جديد من التطبيق',
-    cancelled_by_patient: 'المريض لغى الموعد',
-    confirmed_by_patient: 'المريض أكد بلي غادي يجي',
-    booked_by_cabinet: 'موعد جديد',
-    follow_up_scheduled: 'الطبيب حدد موعد ديال المراقبة',
-    cancelled_by_cabinet: 'العيادة لغات الموعد',
-    confirmed_by_cabinet: 'العيادة أكدات الموعد',
+    booked_online: "موعد جديد من التطبيق",
+    cancelled_by_patient: "المريض لغى الموعد",
+    confirmed_by_patient: "المريض أكد بلي غادي يجي",
+    booked_by_cabinet: "موعد جديد",
+    follow_up_scheduled: "الطبيب حدد موعد ديال المراقبة",
+    cancelled_by_cabinet: "العيادة لغات الموعد",
+    confirmed_by_cabinet: "العيادة أكدات الموعد",
   },
 };
 
 /** « Le 4 décembre à 09:05 », dans la langue d'affichage. */
 export function formatWhen(iso: string, tz: string): string {
-  return `${formatDayLong(iso, tz)} ${getDisplayLocale() === 'ar' ? 'على' : 'à'} ${formatTime(iso, tz)}`;
+  return `${formatDayLong(iso, tz)} ${getDisplayLocale() === "ar" ? "على" : "à"} ${formatTime(iso, tz)}`;
 }
 
 /**
@@ -40,17 +40,33 @@ export function formatWhen(iso: string, tz: string): string {
  */
 export function describeNotification(
   n: { kind: NotificationKindValue; startsAt: string | null },
-  ctx: { who: string; tz: string; service?: string; doctor?: string; forSelf?: boolean },
+  ctx: {
+    who: string;
+    tz: string;
+    service?: string;
+    doctor?: string;
+    forSelf?: boolean;
+  },
 ): NotificationView {
   const locale = getDisplayLocale();
-  const when = n.startsAt ? formatWhen(n.startsAt, ctx.tz) : '';
-  const detail = [when, ctx.service, ctx.doctor].filter(Boolean).join(' · ');
-  const line = (subject: string) => [subject, detail].filter(Boolean).join(' · ');
+  const when = n.startsAt ? formatWhen(n.startsAt, ctx.tz) : "";
+  const detail = [when, ctx.service, ctx.doctor].filter(Boolean).join(" · ");
+  const line = (subject: string) =>
+    [subject, detail].filter(Boolean).join(" · ");
   const title = TITLES[locale][n.kind];
-  const toCabinet = n.kind === 'booked_online' || n.kind === 'cancelled_by_patient' || n.kind === 'confirmed_by_patient';
+  const toCabinet =
+    n.kind === "booked_online" ||
+    n.kind === "cancelled_by_patient" ||
+    n.kind === "confirmed_by_patient";
   if (toCabinet) return { title, body: line(ctx.who) };
   const subject =
-    locale === 'ar' ? (ctx.forSelf ? 'ليك نتا' : `ديال ${ctx.who}`) : ctx.forSelf ? 'Pour vous' : `Pour ${ctx.who}`;
+    locale === "ar"
+      ? ctx.forSelf
+        ? "ليك نتا"
+        : `ديال ${ctx.who}`
+      : ctx.forSelf
+        ? "Pour vous"
+        : `Pour ${ctx.who}`;
   return { title, body: line(subject) };
 }
 
@@ -58,21 +74,33 @@ export function describeNotification(
  * Ancienneté d'une notification, façon fil d'actualité : « à l’instant », « il y a 5 min »,
  * « il y a 3 h », « hier à 14:05 », puis la date (dans le fuseau du cabinet).
  */
-export function formatTimeAgo(iso: string, tz: string, now: Date = new Date()): string {
-  const ar = getDisplayLocale() === 'ar';
-  const at = ar ? 'على' : 'à';
-  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return ar ? 'دابا' : 'à l’instant';
-  if (minutes < 60) return ar ? `هادي ${minutes} ${arCount(minutes, 'دقيقة', 'دقايق')}` : `il y a ${minutes} min`;
+export function formatTimeAgo(
+  iso: string,
+  tz: string,
+  now: Date = new Date(),
+): string {
+  const ar = getDisplayLocale() === "ar";
+  const at = ar ? "على" : "à";
+  const minutes = Math.floor(
+    (now.getTime() - new Date(iso).getTime()) / 60_000,
+  );
+  if (minutes < 1) return ar ? "دابا" : "à l’instant";
+  if (minutes < 60)
+    return ar
+      ? `هادي ${minutes} ${arCount(minutes, "دقيقة", "دقايق")}`
+      : `il y a ${minutes} min`;
   if (minutes < 6 * 60) {
     const h = Math.floor(minutes / 60);
-    return ar ? `هادي ${h} ${arCount(h, 'ساعة', 'سوايع')}` : `il y a ${h} h`;
+    return ar ? `هادي ${h} ${arCount(h, "ساعة", "سوايع")}` : `il y a ${h} h`;
   }
   const day = (d: string | Date) => formatDateShort(d, tz);
-  if (day(iso) === day(now)) return `${ar ? 'اليوم' : 'aujourd’hui'} ${at} ${formatTime(iso, tz)}`;
-  if (day(iso) === day(new Date(now.getTime() - 86_400_000))) return `${ar ? 'البارح' : 'hier'} ${at} ${formatTime(iso, tz)}`;
+  if (day(iso) === day(now))
+    return `${ar ? "اليوم" : "aujourd’hui"} ${at} ${formatTime(iso, tz)}`;
+  if (day(iso) === day(new Date(now.getTime() - 86_400_000)))
+    return `${ar ? "البارح" : "hier"} ${at} ${formatTime(iso, tz)}`;
   return `${day(iso)} ${at} ${formatTime(iso, tz)}`;
 }
 
 /** Pastille des non lues : « 99+ » au-delà (le serveur plafonne le décompte à 100). */
-export const unreadBadge = (count: number) => (count > 99 ? '99+' : String(count));
+export const unreadBadge = (count: number) =>
+  count > 99 ? "99+" : String(count);

@@ -1,7 +1,7 @@
-import { z } from 'zod';
-import { LIMITS } from '../constraints';
-import { IsoDate, IsoDateTime, safeText, Uuid } from '../primitives';
-import { AppointmentStatus } from './appointments';
+import { z } from "zod";
+import { LIMITS } from "../constraints";
+import { IsoDate, IsoDateTime, safeText, Uuid } from "../primitives";
+import { AppointmentStatus } from "./appointments";
 
 export const QueueQuery = z.object({ doctorId: Uuid });
 export type QueueQuery = z.infer<typeof QueueQuery>;
@@ -38,7 +38,7 @@ export const QueueEntryDto = z.object({
    *  - `walk_in` : sans RDV, passent dans les trous (absences, avance), par ordre d'arrivée ;
    *  - `early`   : arrivés en avance, attendent leur heure.
    */
-  group: z.enum(['due', 'walk_in', 'early']).nullable(),
+  group: z.enum(["due", "walk_in", "early"]).nullable(),
 });
 export type QueueEntryDto = z.infer<typeof QueueEntryDto>;
 

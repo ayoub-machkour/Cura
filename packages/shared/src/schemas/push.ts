@@ -6,16 +6,20 @@
  * Données jointes : { type, appointmentId, kind } ; les boutons « Confirmer / Annuler »
  * de la notification appellent l'API authentifiée (aucun secret dans la notification).
  */
-import { z } from 'zod';
-import { IsoDateTime, Uuid } from '../primitives';
+import { z } from "zod";
+import { IsoDateTime, Uuid } from "../primitives";
 
-export const EXPO_PUSH_TOKEN_PATTERN = /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{8,200}\]$/;
+export const EXPO_PUSH_TOKEN_PATTERN =
+  /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{8,200}\]$/;
 
-export const PushToken = z.string().trim().regex(EXPO_PUSH_TOKEN_PATTERN, 'Jeton de notification Expo invalide');
+export const PushToken = z
+  .string()
+  .trim()
+  .regex(EXPO_PUSH_TOKEN_PATTERN, "Jeton de notification Expo invalide");
 
 export const RegisterPushTokenRequest = z.object({
   token: PushToken,
-  platform: z.enum(['ios', 'android']),
+  platform: z.enum(["ios", "android"]),
 });
 export type RegisterPushTokenRequest = z.infer<typeof RegisterPushTokenRequest>;
 
@@ -23,7 +27,7 @@ export const UnregisterPushTokenRequest = z.object({ token: PushToken });
 
 export const PushTokenDto = z.object({
   id: Uuid,
-  platform: z.enum(['ios', 'android']),
+  platform: z.enum(["ios", "android"]),
   createdAt: IsoDateTime,
   lastSeenAt: IsoDateTime,
 });
@@ -31,13 +35,15 @@ export type PushTokenDto = z.infer<typeof PushTokenDto>;
 
 /** Au plus MAX_PUSH_DEVICES appareils par compte : liste bornée par construction. */
 export const MAX_PUSH_DEVICES = 10;
-export const PushTokenList = z.object({ data: z.array(PushTokenDto).max(MAX_PUSH_DEVICES) });
+export const PushTokenList = z.object({
+  data: z.array(PushTokenDto).max(MAX_PUSH_DEVICES),
+});
 
 /** Données jointes à une notification de rappel (lues par l'application mobile). */
 export const ReminderPushData = z.object({
-  type: z.literal('appointment_reminder'),
+  type: z.literal("appointment_reminder"),
   appointmentId: Uuid,
-  kind: z.enum(['day_before', 'two_hours_before']),
+  kind: z.enum(["day_before", "two_hours_before"]),
   /** Le RDV peut encore être confirmé (l'app affiche alors le bouton « Confirmer »). */
   canConfirm: z.boolean(),
 });

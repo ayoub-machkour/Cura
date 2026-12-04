@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useCancelAppointment } from '@/features/appointments/api';
 import { formatDayLong, formatTime } from '@cura/shared';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { agendaText } from './text';
 
 /** Annulation avec motif facultatif ; le créneau redevient aussitôt réservable (visible en direct). */
 export function CancelDialog({
@@ -15,15 +18,17 @@ export function CancelDialog({
   appointment: AgendaEntryDto | null;
   onClose: () => void;
 }) {
+  const t = useText(agendaText);
+  const tc = useText(commonText);
   return (
     <Dialog
       open={appointment !== null}
       onOpenChange={(open) => !open && onClose()}
-      title="Annuler le rendez-vous"
+      title={t.cancelTitle}
       size="sm"
       description={
         appointment
-          ? `${appointment.patientFirstName} ${appointment.patientLastName} · ${formatDayLong(appointment.startsAt, doctor.timezone)} à ${formatTime(appointment.startsAt, doctor.timezone)}`
+          ? `${appointment.patientFirstName} ${appointment.patientLastName} · ${tc.at(formatDayLong(appointment.startsAt, doctor.timezone), formatTime(appointment.startsAt, doctor.timezone))}`
           : undefined
       }
     >
@@ -34,6 +39,7 @@ export function CancelDialog({
 
 function CancelForm({ doctorId, appointmentId, onDone }: { doctorId: string; appointmentId: string; onDone: () => void }) {
   const cancel = useCancelAppointment(doctorId);
+  const t = useText(agendaText);
   const form = useZodForm(CancelAppointmentRequest, { defaultValues: { reason: '' } });
   return (
     <Form
@@ -43,13 +49,13 @@ function CancelForm({ doctorId, appointmentId, onDone }: { doctorId: string; app
         onDone();
       }}
     >
-      <TextareaField name="reason" label="Motif" hint="Facultatif, ex. « Empêchement, rappellera »" rows={2} />
+      <TextareaField name="reason" label={t.reason} hint={t.reasonHint} rows={2} />
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>
-          Retour
+          {t.back}
         </Button>
         <Button type="submit" variant="danger" loading={form.formState.isSubmitting}>
-          Annuler le rendez-vous
+          {t.cancelTitle}
         </Button>
       </div>
     </Form>

@@ -1,6 +1,13 @@
-import { z } from 'zod';
-import { LIMITS, PATTERNS } from '../constraints';
-import { HexColor, page, PaginationQuery, PriceCents, safeText, Uuid } from '../primitives';
+import { z } from "zod";
+import { LIMITS, PATTERNS } from "../constraints";
+import {
+  HexColor,
+  page,
+  PaginationQuery,
+  PriceCents,
+  safeText,
+  Uuid,
+} from "../primitives";
 
 const Duration = z
   .number()
@@ -12,8 +19,14 @@ const Duration = z
   });
 
 export const CreateAppointmentTypeRequest = z.object({
-  code: z.string().trim().toUpperCase().regex(PATTERNS.appointmentTypeCode.js, 'Code en MAJUSCULES, chiffres, _'),
-  label: safeText(LIMITS.appointmentTypeLabel.max).pipe(z.string().min(LIMITS.appointmentTypeLabel.min)),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(PATTERNS.appointmentTypeCode.js, "Code en MAJUSCULES, chiffres, _"),
+  label: safeText(LIMITS.appointmentTypeLabel.max).pipe(
+    z.string().min(LIMITS.appointmentTypeLabel.min),
+  ),
   durationMinutes: Duration,
   colorHex: HexColor,
   bookableOnline: z.boolean().default(true),
@@ -21,11 +34,15 @@ export const CreateAppointmentTypeRequest = z.object({
   /** Soin propre à un médecin (son prix). Absent = motif commun au cabinet. Imposé pour un médecin connecté. */
   doctorId: Uuid.optional(),
 });
-export type CreateAppointmentTypeRequest = z.infer<typeof CreateAppointmentTypeRequest>;
+export type CreateAppointmentTypeRequest = z.infer<
+  typeof CreateAppointmentTypeRequest
+>;
 
 export const UpdateAppointmentTypeRequest = z
   .object({
-    label: safeText(LIMITS.appointmentTypeLabel.max).pipe(z.string().min(LIMITS.appointmentTypeLabel.min)),
+    label: safeText(LIMITS.appointmentTypeLabel.max).pipe(
+      z.string().min(LIMITS.appointmentTypeLabel.min),
+    ),
     durationMinutes: Duration,
     colorHex: HexColor,
     bookableOnline: z.boolean(),
@@ -33,8 +50,12 @@ export const UpdateAppointmentTypeRequest = z
     isActive: z.boolean(),
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, { error: 'Aucun champ à modifier' });
-export type UpdateAppointmentTypeRequest = z.infer<typeof UpdateAppointmentTypeRequest>;
+  .refine((v) => Object.keys(v).length > 0, {
+    error: "Aucun champ à modifier",
+  });
+export type UpdateAppointmentTypeRequest = z.infer<
+  typeof UpdateAppointmentTypeRequest
+>;
 
 export const AppointmentTypeDto = z.object({
   id: Uuid,
@@ -54,5 +75,9 @@ export type AppointmentTypeDto = z.infer<typeof AppointmentTypeDto>;
 export const AppointmentTypePage = page(AppointmentTypeDto);
 
 /** Soins proposés par un médecin (ses soins + les motifs communs). */
-export const ListAppointmentTypesQuery = PaginationQuery.extend({ doctorId: Uuid.optional() });
-export type ListAppointmentTypesQuery = z.infer<typeof ListAppointmentTypesQuery>;
+export const ListAppointmentTypesQuery = PaginationQuery.extend({
+  doctorId: Uuid.optional(),
+});
+export type ListAppointmentTypesQuery = z.infer<
+  typeof ListAppointmentTypesQuery
+>;

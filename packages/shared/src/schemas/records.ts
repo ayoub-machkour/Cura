@@ -3,11 +3,11 @@
  * s'il était déjà suivi au cabinet, le secrétariat valide le rapprochement et le compte est
  * rattaché au dossier historique (son historique devient visible dans l'app).
  */
-import { z } from 'zod';
-import { IsoDateTime, page, PaginationQuery, Uuid } from '../primitives';
-import { PatientDto } from './patients';
+import { z } from "zod";
+import { IsoDateTime, page, PaginationQuery, Uuid } from "../primitives";
+import { PatientDto } from "./patients";
 
-export const LinkRequestReason = z.enum(['auto_match', 'staff']);
+export const LinkRequestReason = z.enum(["auto_match", "staff"]);
 
 export const LinkRequestDto = z.object({
   id: Uuid,

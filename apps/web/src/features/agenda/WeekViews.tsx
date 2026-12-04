@@ -1,5 +1,5 @@
 import type { AgendaEntryDto, DoctorDto, SlotDto } from '@cura/shared';
-import { formatPhone, formatTime, localDate } from '@cura/shared';
+import { formatDate, formatPhone, formatTime, localDate } from '@cura/shared';
 import { CalendarX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -10,11 +10,14 @@ import { cn } from '@/lib/cn';
 import { byDay, daysFrom, useRangeAgenda } from './api';
 import type { FilterProps } from './DayView';
 import { StatusFilterBar } from './StatusFilterBar';
+import { useText } from '@/i18n';
+import { appointmentText } from '@/features/appointments/text';
+import { agendaText } from './text';
 
 const WEEK = 7;
-const dayHeader = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const dayShort = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
-const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+const noon = (day: string) => `${day}T12:00:00Z`;
+const dayHeader = (day: string) => formatDate(noon(day), 'UTC', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayShort = (day: string) => formatDate(noon(day), 'UTC', { weekday: 'short', day: '2-digit', month: '2-digit' });
 
 interface WeekProps {
   doctor: DoctorDto;
@@ -40,6 +43,7 @@ export function WeekGrid({ doctor, start, today, onOpenDay, filter }: WeekProps)
   const tz = doctor.timezone;
   const week = useWeek(doctor, start);
   const types = useAppointmentTypeMap(doctor.id);
+  const t = useText(agendaText);
   if (week.error) return <ErrorState error={week.error} onRetry={week.retry} />;
   if (week.pending) return <Spinner />;
 
@@ -62,19 +66,19 @@ export function WeekGrid({ doctor, start, today, onOpenDay, filter }: WeekProps)
           return (
             <section
               key={day}
-              aria-label={dayHeader.format(noon(day))}
+              aria-label={dayHeader(day)}
               className={cn('flex min-h-32 flex-col rounded-lg border border-border bg-surface', day === today && 'border-primary')}
             >
               <button
                 type="button"
                 onClick={() => onOpenDay(day)}
-                aria-label={`Ouvrir la journée du ${dayHeader.format(noon(day))}`}
+                aria-label={t.openDay(dayHeader(day))}
                 className={cn(
-                  'cursor-pointer rounded-t-lg border-b border-border px-3 py-2 text-left text-sm font-semibold capitalize hover:bg-surface-muted',
+                  'cursor-pointer rounded-t-lg border-b border-border px-3 py-2 text-start text-sm font-semibold capitalize hover:bg-surface-muted',
                   day === today && 'bg-primary-soft text-primary',
                 )}
               >
-                {dayHeader.format(noon(day))}
+                {dayHeader(day)}
               </button>
               <ul className="flex-1 space-y-1 p-2">
                 {list.map((a) => (
@@ -82,7 +86,7 @@ export function WeekGrid({ doctor, start, today, onOpenDay, filter }: WeekProps)
                     <button
                       type="button"
                       onClick={() => onOpenDay(day)}
-                      className="flex w-full cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-surface-muted"
+                      className="flex w-full cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-start text-xs hover:bg-surface-muted"
                     >
                       <span
                         className="mt-0.5 h-3.5 w-1 shrink-0 rounded-full"
@@ -90,19 +94,17 @@ export function WeekGrid({ doctor, start, today, onOpenDay, filter }: WeekProps)
                         aria-hidden
                       />
                       <span className="min-w-0">
-                        <span className="font-semibold tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : 'Sans RDV'}</span>{' '}
+                        <span className="font-semibold tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : t.walkIn}</span>{' '}
                         <span className="block truncate">
                           {a.patientFirstName} {a.patientLastName}
                         </span>
-                        {a.status === 'scheduled' && <span className="text-warning">À confirmer</span>}
+                        {a.status === 'scheduled' && <span className="text-warning">{t.toConfirm}</span>}
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="border-t border-border px-3 py-1.5 text-xs text-ink-muted">
-                {list.length} RDV{freeCount > 0 ? ` · ${freeCount} libre${freeCount > 1 ? 's' : ''}` : ''}
-              </p>
+              <p className="border-t border-border px-3 py-1.5 text-xs text-ink-muted">{t.weekCount(list.length, freeCount)}</p>
             </section>
           );
         })}
@@ -116,6 +118,8 @@ export function WeekList({ doctor, start, onOpenDay, filter }: WeekProps) {
   const tz = doctor.timezone;
   const week = useWeek(doctor, start);
   const types = useAppointmentTypeMap(doctor.id);
+  const t = useText(agendaText);
+  const ta = useText(appointmentText);
   if (week.error) return <ErrorState error={week.error} onRetry={week.retry} />;
   if (week.pending) return <Spinner />;
 
@@ -127,31 +131,28 @@ export function WeekList({ doctor, start, onOpenDay, filter }: WeekProps) {
       <StatusFilterBar value={filter.value} onChange={filter.onChange} appointments={week.appointments} />
       <Card className="overflow-x-auto">
         {rows.length === 0 ? (
-          <EmptyState
-            icon={<CalendarX />}
-            title={filter.value === 'all' ? 'Aucun rendez-vous cette semaine' : 'Aucun rendez-vous pour ce filtre cette semaine'}
-          />
+          <EmptyState icon={<CalendarX />} title={filter.value === 'all' ? t.noneWeek : t.noneForFilterWeek} />
         ) : (
-          <table className="w-full text-left">
+          <table className="w-full text-start">
             <thead className="border-b border-border text-xs text-ink-muted">
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Jour
+                  {t.columns.day}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Heure
+                  {t.columns.time}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Patient
+                  {t.columns.patient}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Téléphone
+                  {t.columns.phone}
                 </th>
                 <th scope="col" className="hidden px-4 py-2.5 font-medium md:table-cell">
-                  Soin
+                  {t.columns.service}
                 </th>
                 <th scope="col" className="px-4 py-2.5 font-medium">
-                  Statut
+                  {t.columns.status}
                 </th>
               </tr>
             </thead>
@@ -168,19 +169,19 @@ export function WeekList({ doctor, start, onOpenDay, filter }: WeekProps) {
                         type="button"
                         onClick={() => onOpenDay(day)}
                         className="cursor-pointer font-medium text-primary capitalize hover:underline"
-                        aria-label={`Ouvrir la journée du ${dayHeader.format(noon(day))}`}
+                        aria-label={t.openDay(dayHeader(day))}
                       >
-                        {dayShort.format(noon(day))}
+                        {dayShort(day)}
                       </button>
                     </td>
-                    <td className="px-4 py-2.5 tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : 'Sans RDV'}</td>
+                    <td className="px-4 py-2.5 tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : t.walkIn}</td>
                     <td className={cn('px-4 py-2.5', a.status === 'cancelled' && 'line-through')}>
                       {a.patientFirstName} {a.patientLastName}
                     </td>
                     <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{formatPhone(a.patientPhone)}</td>
                     <td className="hidden px-4 py-2.5 text-ink-muted md:table-cell">{types.get(a.appointmentTypeId)?.label ?? ''}</td>
                     <td className="px-4 py-2.5">
-                      <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                      <Badge tone={STATUS[a.status].tone}>{ta.status[a.status]}</Badge>
                     </td>
                   </tr>
                 );

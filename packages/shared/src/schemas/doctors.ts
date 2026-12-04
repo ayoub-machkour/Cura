@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { LIMITS, PATTERNS } from '../constraints';
-import { page, PaginationQuery, PersonName, Uuid } from '../primitives';
+import { z } from "zod";
+import { LIMITS, PATTERNS } from "../constraints";
+import { page, PaginationQuery, PersonName, Uuid } from "../primitives";
 
 /** Fuseau IANA (ex. Africa/Casablanca), vérifié par le runtime JS. */
 export const Timezone = z
@@ -9,13 +9,13 @@ export const Timezone = z
   .refine(
     (tz) => {
       try {
-        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        new Intl.DateTimeFormat("en-US", { timeZone: tz });
         return true;
       } catch {
         return false;
       }
     },
-    { error: 'Fuseau horaire IANA invalide' },
+    { error: "Fuseau horaire IANA invalide" },
   );
 
 export const CreateDoctorRequest = z.object({
@@ -26,14 +26,14 @@ export const CreateDoctorRequest = z.object({
     .trim()
     .min(LIMITS.specialty.min)
     .max(LIMITS.specialty.max)
-    .regex(PATTERNS.personName.js, 'Caractères non autorisés'),
+    .regex(PATTERNS.personName.js, "Caractères non autorisés"),
   registrationNumber: z
     .string()
     .trim()
     .min(LIMITS.registrationNumber.min)
     .max(LIMITS.registrationNumber.max)
     .regex(PATTERNS.registrationNumber.js),
-  timezone: Timezone.default('UTC'),
+  timezone: Timezone.default("UTC"),
 });
 export type CreateDoctorRequest = z.infer<typeof CreateDoctorRequest>;
 

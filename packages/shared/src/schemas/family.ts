@@ -2,11 +2,18 @@
  * Comptes famille : un titulaire (parent, enfant adulte…) gère les dossiers de ses proches.
  * Chaque personne garde SON dossier ; le titulaire réserve pour elle et reçoit les notifications.
  */
-import { z } from 'zod';
-import { FAMILY_RELATIONSHIPS } from '../constraints';
-import { BirthDate, Email, IsoDate, IsoDateTime, PersonName, Uuid } from '../primitives';
-import { InvitationCode } from './invitations';
-import { PatientDto, Sex } from './patients';
+import { z } from "zod";
+import { FAMILY_RELATIONSHIPS } from "../constraints";
+import {
+  BirthDate,
+  Email,
+  IsoDate,
+  IsoDateTime,
+  PersonName,
+  Uuid,
+} from "../primitives";
+import { InvitationCode } from "./invitations";
+import { PatientDto, Sex } from "./patients";
 
 export const FamilyRelationship = z.enum(FAMILY_RELATIONSHIPS);
 export type FamilyRelationship = z.infer<typeof FamilyRelationship>;
@@ -45,7 +52,12 @@ export type FamilyMemberDto = z.infer<typeof FamilyMemberDto>;
 export const FamilyList = z.object({ data: z.array(FamilyMemberDto) });
 
 /** Identité minimale d'un proche affichée au cabinet. */
-export const FamilyPersonDto = z.object({ id: Uuid, firstName: z.string(), lastName: z.string(), birthDate: IsoDate });
+export const FamilyPersonDto = z.object({
+  id: Uuid,
+  firstName: z.string(),
+  lastName: z.string(),
+  birthDate: IsoDate,
+});
 export type FamilyPersonDto = z.infer<typeof FamilyPersonDto>;
 
 /**
@@ -65,7 +77,13 @@ export const RecordFamilyDto = z.object({
     }),
   ),
   /** Proches gérés par le compte de CE patient : chacun est son `relationship`. */
-  manages: z.array(z.object({ patient: FamilyPersonDto, relationship: FamilyRelationship, since: IsoDateTime })),
+  manages: z.array(
+    z.object({
+      patient: FamilyPersonDto,
+      relationship: FamilyRelationship,
+      since: IsoDateTime,
+    }),
+  ),
 });
 export type RecordFamilyDto = z.infer<typeof RecordFamilyDto>;
 

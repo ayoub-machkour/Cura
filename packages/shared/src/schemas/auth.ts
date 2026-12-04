@@ -1,8 +1,20 @@
-import { z } from 'zod';
-import { USER_ROLES } from '../constraints';
-import { BirthDate, Email, IsoDate, IsoDateTime, NationalId, page, PaginationQuery, Password, PersonName, PhoneE164, Uuid } from '../primitives';
-import { Sex } from './patients';
-import { PracticeAccessKind } from './team';
+import { z } from "zod";
+import { USER_ROLES } from "../constraints";
+import {
+  BirthDate,
+  Email,
+  IsoDate,
+  IsoDateTime,
+  NationalId,
+  page,
+  PaginationQuery,
+  Password,
+  PersonName,
+  PhoneE164,
+  Uuid,
+} from "../primitives";
+import { Sex } from "./patients";
+import { PracticeAccessKind } from "./team";
 
 export const UserRole = z.enum(USER_ROLES);
 export type UserRole = z.infer<typeof UserRole>;
@@ -33,12 +45,13 @@ export const CreateStaffUserRequest = z
   .object({
     email: Email,
     password: Password,
-    role: z.enum(['admin', 'doctor', 'secretary']),
+    role: z.enum(["admin", "doctor", "secretary"]),
     doctorId: Uuid.optional(),
   })
-  .refine((v) => (v.role === 'doctor') === (v.doctorId !== undefined), {
-    error: 'Choisissez le médecin lié à ce compte (uniquement pour le rôle Médecin)',
-    path: ['doctorId'],
+  .refine((v) => (v.role === "doctor") === (v.doctorId !== undefined), {
+    error:
+      "Choisissez le médecin lié à ce compte (uniquement pour le rôle Médecin)",
+    path: ["doctorId"],
   });
 export type CreateStaffUserRequest = z.infer<typeof CreateStaffUserRequest>;
 
@@ -49,7 +62,10 @@ export const UserDto = z.object({
   patientId: Uuid.nullable(),
   doctorId: Uuid.nullable(),
   /** Remplaçant ou stagiaire : accès temporaire en cours (jusqu'au …). */
-  access: z.object({ kind: PracticeAccessKind, endsOn: IsoDate }).nullable().optional(),
+  access: z
+    .object({ kind: PracticeAccessKind, endsOn: IsoDate })
+    .nullable()
+    .optional(),
 });
 export type UserDto = z.infer<typeof UserDto>;
 
@@ -84,7 +100,9 @@ export const NativeSessionResponse = z.object({
 });
 export type NativeSessionResponse = z.infer<typeof NativeSessionResponse>;
 
-export const NativeRefreshRequest = z.object({ refreshToken: z.string().min(16).max(256) });
+export const NativeRefreshRequest = z.object({
+  refreshToken: z.string().min(16).max(256),
+});
 export type NativeRefreshRequest = z.infer<typeof NativeRefreshRequest>;
 
 /** Le jeton CSRF est aussi renvoyé dans le corps pour les clients qui ne lisent pas les cookies (Swagger). */
