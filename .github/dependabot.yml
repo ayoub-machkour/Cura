@@ -1,5 +1,12 @@
 # Mises à jour proposées automatiquement (pull requests), regroupées pour rester lisibles.
-# Les correctifs de sécurité arrivent dès leur publication, indépendamment de ce calendrier.
+# Les correctifs de SÉCURITÉ arrivent dès leur publication, quelles que soient ces règles.
+#
+# Volontairement exclus des mises à jour automatiques (à faire à la main, testées) :
+#  - versions majeures (changements cassants : vitest, jsdom, React Native…) ;
+#  - @types/node au-delà de la version de Node utilisée en production (22) ;
+#  - Expo et React Native : versions imposées par le SDK Expo (« npx expo install --fix ») ;
+#  - PostgreSQL : pg_dump doit rester sur la même version majeure que la base (17) ;
+#  - Nginx : branche stable (numéro pair) uniquement, pas la branche « mainline ».
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,6 +15,16 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@react-native-*"
     groups:
       correctifs:
         update-types: [minor, patch]
@@ -21,3 +38,10 @@ updates:
     directories: [/apps/api, /apps/web, /backup]
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "postgres"
+        update-types: [version-update:semver-major]
+      - dependency-name: "nginx"
+        update-types: [version-update:semver-minor]
+      - dependency-name: "node"
+        update-types: [version-update:semver-major]
