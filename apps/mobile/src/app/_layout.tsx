@@ -5,6 +5,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProviders, useSession } from '@/lib/session';
 import { Loading } from '@/ui/components';
+import { LaunchScreen } from '@/ui/LaunchScreen';
 import { colors } from '@/ui/theme';
 
 /**
@@ -13,8 +14,17 @@ import { colors } from '@/ui/theme';
  */
 function RootNavigator() {
   const { state } = useSession();
-  if (state.status === 'loading') return <Loading label="Ouverture de votre espace…" />;
-  const signedIn = state.status === 'signedIn';
+  const loading = state.status === 'loading';
+  return (
+    <>
+      {loading ? <Loading label="Ouverture de votre espace…" /> : <Routes signedIn={state.status === 'signedIn'} />}
+      {/* Logo animé au lancement, par-dessus, jusqu'à ce que la session soit ouverte. */}
+      <LaunchScreen ready={!loading} />
+    </>
+  );
+}
+
+function Routes({ signedIn }: { signedIn: boolean }) {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Protected guard={signedIn}>

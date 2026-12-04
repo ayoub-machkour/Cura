@@ -8,6 +8,13 @@
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));
 // Identifiants aléatoires : le module natif n'existe pas en test, on utilise celui de Node.
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('node:crypto').randomUUID() }));
+// Écran de lancement natif : rien à afficher en test.
+jest.mock('expo-splash-screen', () => ({
+  preventAutoHideAsync: jest.fn(async () => true),
+  hide: jest.fn(),
+  hideAsync: jest.fn(async () => undefined),
+  setOptions: jest.fn(),
+}));
 // Notifications : pas de module natif en test. Double contrôlable : `__respond(response)` simule
 // l'appui sur une notification (vu par useLastNotificationResponse, comme sur le téléphone).
 jest.mock('expo-notifications', () => {
