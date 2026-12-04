@@ -137,7 +137,9 @@ services:
       dockerfile: apps/web/Dockerfile
     image: cura-web:dev
     restart: unless-stopped
-    ports: ["127.0.0.1:8080:80"]
+    # Par défaut joignable depuis ce PC seulement. Pour tester l'application mobile sur un téléphone
+    # du même Wi-Fi : HTTP_BIND=0.0.0.0 dans .env (réseau Windows en profil « Privé » + pare-feu).
+    ports: ["${HTTP_BIND:-127.0.0.1}:8080:80"]
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/snippets:/etc/nginx/snippets:ro

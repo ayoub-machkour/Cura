@@ -34,6 +34,9 @@ export type Query = Record<string, string | number | boolean | null | undefined>
 
 export const NETWORK_ERROR_MESSAGE = 'Connexion impossible. Vérifiez votre connexion Internet puis réessayez.';
 
+/** Délai maximal d'une requête (hors envoi de fichiers) avant d'afficher « Connexion impossible ». */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
 export function buildUrl(path: string, query?: Query): string {
   const qs = Object.entries(query ?? {})
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -190,14 +193,20 @@ export class ApiClient {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
     if (opts.auth && this.accessToken) headers.authorization = `Bearer ${this.accessToken}`;
+    // Serveur injoignable (pare-feu, mauvais réseau) : sans délai, la requête attendrait sans fin.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
     try {
       return await this.fetchImpl(buildUrl(path, opts.query), {
         method,
         headers,
         body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        signal: abort.signal,
       });
     } catch {
       throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

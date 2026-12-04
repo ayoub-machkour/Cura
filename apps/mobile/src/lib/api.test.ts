@@ -1,5 +1,5 @@
 import { fakeApi, nativeSession, PATIENT_USER } from '@/test/fake-api';
-import { ApiClient, ApiError } from './api';
+import { ApiClient, ApiError, REQUEST_TIMEOUT_MS } from './api';
 import { memoryTokenStore } from './token-store';
 
 describe('session de l’application', () => {
@@ -90,6 +90,22 @@ describe('session de l’application', () => {
       code: 'NETWORK_ERROR',
       message: expect.stringContaining('Vérifiez votre connexion'),
     });
+  });
+
+  it('serveur qui ne répond jamais (pare-feu) : abandon après le délai, erreur claire au lieu d’attendre sans fin', async () => {
+    jest.useFakeTimers();
+    try {
+      const silent = ((_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        })) as typeof fetch;
+      const pending = new ApiClient(memoryTokenStore(), silent).get('/public/doctors');
+      const check = expect(pending).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await check;
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('déconnexion : déconnecté localement même si le serveur est injoignable', async () => {
