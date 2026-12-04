@@ -199,6 +199,57 @@ describe('gestion', () => {
   });
 });
 
+describe('notifications de documents', () => {
+  const notes = async (s: Session) => (await call(s, 'GET', '/notifications')).json().data as Record<string, unknown>[];
+
+  it('document du médecin → le patient est prévenu (catégorie, jamais le titre ni le fichier) ; pas le médecin lui-même', async () => {
+    const doctor = await doctorSession();
+    const doc = (await upload(ctx, doctor, pid, PDF, 'application/pdf', { ...META, category: 'report', title: 'Compte rendu' })).json();
+    const list = await notes(patient);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      kind: 'document_added_by_cabinet',
+      read: false,
+      doctorId: null,
+      appointmentId: null,
+      document: { id: doc.id, category: 'report' },
+      patient: { id: pid, firstName: 'Amina' },
+    });
+    expect(JSON.stringify(list)).not.toContain('Compte rendu');
+    expect(JSON.stringify(list)).not.toContain(META.fileName);
+    expect(await notes(doctor)).toEqual([]);
+  });
+
+  it('document du patient → les soignants sont prévenus, jamais le secrétariat ni l’administration (donnée de santé)', async () => {
+    const doctor = await doctorSession();
+    const doc = (await upload(ctx, patient, pid, PDF, 'application/pdf', { ...META, category: 'lab_result' })).json();
+    expect(await notes(doctor)).toEqual([expect.objectContaining({ kind: 'document_added_by_patient', document: { id: doc.id, category: 'lab_result' } })]);
+    expect(await notes(patient)).toEqual([]);
+    for (const role of ['secretary', 'admin'] as const) {
+      const staff = await staffSession(ctx, role);
+      expect(await notes(staff)).toEqual([]);
+      expect((await call(staff, 'GET', '/notifications/unread-count')).json()).toEqual({ count: 0 });
+    }
+  });
+
+  it('document supprimé : sa notification disparaît aussi', async () => {
+    const doctor = await doctorSession();
+    const doc = (await upload(ctx, doctor, pid, PDF)).json();
+    expect(await notes(patient)).toHaveLength(1);
+    expect((await call(doctor, 'DELETE', `/patients/${pid}/documents/${doc.id}`)).statusCode).toBe(204);
+    expect(await notes(patient)).toEqual([]);
+  });
+
+  it('événement temps réel : catégorie et rôle seulement, au patient si le médecin dépose', async () => {
+    const doctor = await doctorSession();
+    await upload(ctx, doctor, pid, PDF);
+    const { rows } = await ctx.c.pool.query(`SELECT event_type, payload FROM outbox_events WHERE aggregate_type = 'document'`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].event_type).toBe('document.added');
+    expect(Object.keys(rows[0].payload).sort()).toEqual(['category', 'documentId', 'patientId', 'uploadedByRole']);
+  });
+});
+
 describe('accès', () => {
   it('le parent dépose pour son enfant ; un autre patient ne voit rien (404), même avec l’identifiant', async () => {
     const child = (

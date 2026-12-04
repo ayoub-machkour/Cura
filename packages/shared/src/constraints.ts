@@ -286,12 +286,22 @@ export const CABINET_NOTIFICATION_KINDS = [
   "booked_online",
   "cancelled_by_patient",
   "confirmed_by_patient",
+  "document_added_by_patient",
 ] as const;
 export const PATIENT_NOTIFICATION_KINDS = [
   "booked_by_cabinet",
   "follow_up_scheduled",
   "cancelled_by_cabinet",
   "confirmed_by_cabinet",
+  "document_added_by_cabinet",
+] as const;
+/**
+ * Notifications de documents : une donnée de SANTÉ (la catégorie du document). Au cabinet, seuls
+ * les soignants (médecin, stagiaire) les voient, jamais le secrétariat ni l'administration.
+ */
+export const DOCUMENT_NOTIFICATION_KINDS = [
+  "document_added_by_patient",
+  "document_added_by_cabinet",
 ] as const;
 export const NOTIFICATION_KINDS = [
   ...CABINET_NOTIFICATION_KINDS,

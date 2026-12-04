@@ -217,6 +217,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       repo: documentsRepo,
       medical: medicalRepo,
       activity,
+      notifications: notificationsRepo,
       access,
       storage: documentStorage,
       logger: logger.child({ module: 'documents' }),

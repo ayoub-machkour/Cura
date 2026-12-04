@@ -1,15 +1,17 @@
 import type { Pool } from 'pg';
-import type { NotificationKindValue } from '@cura/shared';
+import type { DocumentCategory, NotificationKindValue } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 
 export interface NewNotification {
   audience: 'cabinet' | 'patient';
   kind: NotificationKindValue;
-  doctorId: string;
+  doctorId: string | null;
   patientId: string;
   appointmentId: string | null;
   appointmentTypeId: string | null;
   startsAt: string | null;
+  documentId?: string | null;
+  documentCategory?: DocumentCategory | null;
   sourceEventId: string;
 }
 
@@ -21,17 +23,22 @@ export interface NotificationRow {
   patientId: string;
   patientFirstName: string;
   patientLastName: string;
-  doctorId: string;
+  doctorId: string | null;
   appointmentId: string | null;
   appointmentTypeId: string | null;
   startsAt: Date | null;
+  documentId: string | null;
+  documentCategory: DocumentCategory | null;
 }
 
-/** Ce qu'un utilisateur voit : tout le cabinet, ou les dossiers qu'il gère (patient). */
-export type NotificationScope = { audience: 'cabinet' } | { audience: 'patient'; patientIds: readonly string[] };
+/**
+ * Ce qu'un utilisateur voit : tout le cabinet, ou les dossiers qu'il gère (patient).
+ * Au cabinet, les notifications de documents (donnée de santé) sont réservées aux soignants.
+ */
+export type NotificationScope = { audience: 'cabinet'; clinician: boolean } | { audience: 'patient'; patientIds: readonly string[] };
 
 function where(scope: NotificationScope, values: unknown[]): string {
-  if (scope.audience === 'cabinet') return `n.audience = 'cabinet'`;
+  if (scope.audience === 'cabinet') return scope.clinician ? `n.audience = 'cabinet'` : `n.audience = 'cabinet' AND n.document_id IS NULL`;
   values.push(scope.patientIds);
   return `n.audience = 'patient' AND n.patient_id = ANY($${values.length}::uuid[])`;
 }
@@ -46,10 +53,22 @@ export class NotificationsRepository {
   /** Même transaction que l'action : idempotent si l'événement est rejoué. */
   async insert(n: NewNotification, db: Db): Promise<void> {
     await db.query(
-      `INSERT INTO notifications (audience, kind, doctor_id, patient_id, appointment_id, appointment_type_id, starts_at, source_event_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO notifications (audience, kind, doctor_id, patient_id, appointment_id, appointment_type_id, starts_at,
+                                  document_id, document_category, source_event_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT ON CONSTRAINT uq_notifications_event DO NOTHING`,
-      [n.audience, n.kind, n.doctorId, n.patientId, n.appointmentId, n.appointmentTypeId, n.startsAt, n.sourceEventId],
+      [
+        n.audience,
+        n.kind,
+        n.doctorId,
+        n.patientId,
+        n.appointmentId,
+        n.appointmentTypeId,
+        n.startsAt,
+        n.documentId ?? null,
+        n.documentCategory ?? null,
+        n.sourceEventId,
+      ],
     );
   }
 
@@ -66,7 +85,8 @@ export class NotificationsRepository {
       `SELECT n.id::text AS id, n.kind, n.created_at AS "createdAt", ${READ} AS read,
               n.patient_id AS "patientId", p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
               n.doctor_id AS "doctorId", n.appointment_id AS "appointmentId",
-              n.appointment_type_id AS "appointmentTypeId", n.starts_at AS "startsAt"
+              n.appointment_type_id AS "appointmentTypeId", n.starts_at AS "startsAt",
+              n.document_id AS "documentId", n.document_category AS "documentCategory"
          FROM notifications n
          JOIN users u ON u.id = $1
          JOIN patients p ON p.id = n.patient_id

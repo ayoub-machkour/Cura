@@ -30,6 +30,7 @@ import type { ActivityRepository } from '../activity/activity.repository';
 import type { PatientAccess } from '../family/patient-access';
 import { assertHealthDataAccess } from '../medical/health-data-access';
 import type { MedicalRepository } from '../medical/medical.repository';
+import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { DocumentRecord, DocumentsRepository } from './documents.repository';
 import { detectMime, stripMetadata, UnreadableFileError } from './file-sanitizer';
 
@@ -54,6 +55,7 @@ interface Deps {
   repo: DocumentsRepository;
   medical: MedicalRepository;
   activity: ActivityRepository;
+  notifications: NotificationsRepository;
   access: PatientAccess;
   storage: DiskDocumentStorage;
   logger: AppLogger;
@@ -163,6 +165,7 @@ export class DocumentsService {
           db,
         );
         await this.trace(patientId, 'document.added', doc.id, principal, db);
+        await this.notifyAdded(doc, principal, db);
         return doc;
       });
       this.log('document.uploaded', saved, principal);
@@ -211,6 +214,34 @@ export class DocumentsService {
       this.deps.logger.error({ err, event: 'document.file_not_removed', documentId }, 'document file not removed'),
     );
     this.log('document.deleted', removed, principal);
+  }
+
+  /**
+   * Prévient l'autre partie, dans la transaction du dépôt : document du médecin → le patient (et les
+   * proches qui gèrent son dossier) ; document du patient → les soignants. Jamais soi-même.
+   */
+  private async notifyAdded(doc: DocumentRecord, principal: AuthPrincipal, db: Parameters<MedicalRepository['recordChange']>[1]) {
+    if (principal.role !== 'patient' && principal.role !== 'doctor') return;
+    const fromPatient = principal.role === 'patient';
+    const sourceEventId = await this.deps.repo.insertAddedEvent(
+      { documentId: doc.id, patientId: doc.patientId, category: doc.category, uploadedByRole: principal.role },
+      db,
+    );
+    await this.deps.notifications.insert(
+      {
+        audience: fromPatient ? 'cabinet' : 'patient',
+        kind: fromPatient ? 'document_added_by_patient' : 'document_added_by_cabinet',
+        doctorId: null,
+        patientId: doc.patientId,
+        appointmentId: null,
+        appointmentTypeId: null,
+        startsAt: null,
+        documentId: doc.id,
+        documentCategory: doc.category,
+        sourceEventId,
+      },
+      db,
+    );
   }
 
   /** Une pièce déposée par le médecin reste sous sa responsabilité. */

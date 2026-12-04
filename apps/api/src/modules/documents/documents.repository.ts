@@ -130,4 +130,20 @@ export class DocumentsRepository {
     const { rowCount } = await db.query(`UPDATE patient_documents SET patient_id = $2 WHERE patient_id = $1`, [source, target]);
     return rowCount ?? 0;
   }
+
+  /**
+   * Événement « document ajouté » (diffusion temps réel) : jamais le titre ni le nom du fichier.
+   * Retourne son identifiant, qui sert de clé à la notification (une seule par événement).
+   */
+  async insertAddedEvent(
+    data: { documentId: string; patientId: string; category: DocumentCategory; uploadedByRole: 'patient' | 'doctor' },
+    db: Db,
+  ): Promise<string> {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
+       VALUES ('document', $1, 'document.added', $2) RETURNING id::text AS id`,
+      [data.documentId, JSON.stringify(data)],
+    );
+    return rows[0]!.id;
+  }
 }

@@ -1,4 +1,4 @@
-import { AVAILABILITY_EVENT, RealtimeEnvelope } from '@cura/shared';
+import { AVAILABILITY_EVENT, DOCUMENT_ADDED_EVENT, DocumentAddedEvent, RealtimeEnvelope } from '@cura/shared';
 import type { AppLogger } from '../../infra/logger';
 import type { EventPublisher } from './outbox.relay';
 import type { OutboxRecord } from './outbox.repository';
@@ -16,6 +16,7 @@ export class SocketIoPublisher implements EventPublisher {
   ) {}
 
   publish(event: OutboxRecord): boolean {
+    if (event.eventType === DOCUMENT_ADDED_EVENT) return this.publishDocument(event);
     const parsed = RealtimeEnvelope.safeParse({
       id: event.id,
       type: event.eventType,
@@ -39,6 +40,24 @@ export class SocketIoPublisher implements EventPublisher {
         available: envelope.type === 'appointment.cancelled',
       });
     }
+    return true;
+  }
+
+  /** Document du médecin → le patient ; document du patient → les soignants. Jamais le secrétariat. */
+  private publishDocument(event: OutboxRecord): boolean {
+    const parsed = DocumentAddedEvent.safeParse({
+      id: event.id,
+      type: event.eventType,
+      occurredAt: event.createdAt.toISOString(),
+      data: event.payload,
+    });
+    if (!parsed.success) {
+      this.logger.error({ eventId: event.id, eventType: event.eventType, issues: parsed.error.issues }, 'invalid outbox event');
+      return false;
+    }
+    const { data } = parsed.data;
+    const room = data.uploadedByRole === 'patient' ? rooms.clinicians : rooms.patient(data.patientId);
+    this.io.to(room).emit(DOCUMENT_ADDED_EVENT, parsed.data);
     return true;
   }
 }

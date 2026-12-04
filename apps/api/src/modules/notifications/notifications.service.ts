@@ -19,6 +19,7 @@ export function toNotificationDto(r: NotificationRow): NotificationDto {
     appointmentId: r.appointmentId,
     appointmentTypeId: r.appointmentTypeId,
     startsAt: r.startsAt ? r.startsAt.toISOString() : null,
+    document: r.documentId && r.documentCategory ? { id: r.documentId, category: r.documentCategory } : null,
   };
 }
 
@@ -27,7 +28,7 @@ export class NotificationsService {
 
   /** Personnel : les notifications du cabinet. Patient : celles de son dossier et des proches qu'il gère. */
   private async scope(principal: AuthPrincipal): Promise<NotificationScope> {
-    if (principal.role !== 'patient') return { audience: 'cabinet' };
+    if (principal.role !== 'patient') return { audience: 'cabinet', clinician: principal.role === 'doctor' || principal.role === 'intern' };
     return { audience: 'patient', patientIds: await this.deps.access.managedPatientIds(principal) };
   }
 

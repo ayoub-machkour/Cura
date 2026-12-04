@@ -228,6 +228,41 @@ describe('diffusion des événements', () => {
   });
 });
 
+describe('documents ajoutés au dossier', () => {
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(512, 0x41), Buffer.from('\n%%EOF\n')]);
+  const upload = (s: Session, patientId: string) =>
+    ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/patients/${patientId}/documents?${new URLSearchParams({ category: 'lab_result', title: 'Bilan', fileName: 'bilan.pdf' })}`,
+      headers: { ...as(s), 'content-type': 'application/pdf' },
+      payload: PDF,
+    });
+
+  it('document du patient : les soignants le reçoivent en direct, jamais le secrétariat ; rien de lisible sur le contenu', async () => {
+    const patient = await registerPatient(ctx.app);
+    const doctor = collect(await connect({ session: await staffSession(ctx, 'doctor', doctorId) }));
+    const desk = await connect({ session: await staffSession(ctx, 'secretary') });
+    expect(await emitWithAck(desk, 'subscribe', { doctorId })).toEqual({ ok: true });
+    const secretary = collect(desk);
+
+    expect((await upload(patient, patient.user.patientId!)).statusCode).toBe(201);
+    await flush();
+    expect(doctor).toEqual([expect.objectContaining({ type: 'document.added', data: expect.objectContaining({ category: 'lab_result', uploadedByRole: 'patient' }) })]);
+    expect(JSON.stringify(doctor)).not.toContain('Bilan');
+    expect(secretary).toEqual([]);
+  });
+
+  it('document du médecin : le patient le reçoit, pas un autre patient', async () => {
+    const patient = await registerPatient(ctx.app);
+    const mine = collect(await connect({ session: patient }));
+    const other = collect(await connect({ session: await registerPatient(ctx.app) }));
+    expect((await upload(await staffSession(ctx, 'doctor', doctorId), patient.user.patientId!)).statusCode).toBe(201);
+    await flush();
+    expect(mine).toEqual([expect.objectContaining({ type: 'document.added', data: expect.objectContaining({ uploadedByRole: 'doctor' }) })]);
+    expect(other).toEqual([]);
+  });
+});
+
 describe('famille et disponibilités en direct', () => {
   it('le papa reçoit les événements des RDV de son enfant', async () => {
     const papa = await registerPatient(ctx.app);

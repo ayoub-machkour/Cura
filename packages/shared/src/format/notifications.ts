@@ -1,4 +1,7 @@
-import type { NotificationKindValue } from "../constraints";
+import {
+  CABINET_NOTIFICATION_KINDS,
+  type NotificationKindValue,
+} from "../constraints";
 import { arCount, getDisplayLocale, type Locale } from "../i18n/locale";
 import { formatDateShort, formatDayLong, formatTime } from "./dates";
 
@@ -16,6 +19,8 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     follow_up_scheduled: "Rendez-vous de contrôle fixé par le médecin",
     cancelled_by_cabinet: "Rendez-vous annulé par le cabinet",
     confirmed_by_cabinet: "Rendez-vous confirmé par le cabinet",
+    document_added_by_patient: "Nouveau document du patient",
+    document_added_by_cabinet: "Nouveau document de votre médecin",
   },
   ar: {
     booked_online: "موعد جديد من التطبيق",
@@ -25,6 +30,8 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     follow_up_scheduled: "الطبيب حدد موعد ديال المراقبة",
     cancelled_by_cabinet: "العيادة لغات الموعد",
     confirmed_by_cabinet: "العيادة أكدات الموعد",
+    document_added_by_patient: "وثيقة جديدة من المريض",
+    document_added_by_cabinet: "وثيقة جديدة من الطبيب ديالك",
   },
 };
 
@@ -44,20 +51,23 @@ export function describeNotification(
     who: string;
     tz: string;
     service?: string;
+    /** Notifications de documents : catégorie affichée (« Ordonnance », « Analyses »…). */
+    category?: string;
     doctor?: string;
     forSelf?: boolean;
   },
 ): NotificationView {
   const locale = getDisplayLocale();
   const when = n.startsAt ? formatWhen(n.startsAt, ctx.tz) : "";
-  const detail = [when, ctx.service, ctx.doctor].filter(Boolean).join(" · ");
+  const detail = [when, ctx.category, ctx.service, ctx.doctor]
+    .filter(Boolean)
+    .join(" · ");
   const line = (subject: string) =>
     [subject, detail].filter(Boolean).join(" · ");
   const title = TITLES[locale][n.kind];
-  const toCabinet =
-    n.kind === "booked_online" ||
-    n.kind === "cancelled_by_patient" ||
-    n.kind === "confirmed_by_patient";
+  const toCabinet = (CABINET_NOTIFICATION_KINDS as readonly string[]).includes(
+    n.kind,
+  );
   if (toCabinet) return { title, body: line(ctx.who) };
   const subject =
     locale === "ar"

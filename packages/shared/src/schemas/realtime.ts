@@ -18,6 +18,7 @@ import { z } from "zod";
 import { EVENT_ACTORS } from "../constraints";
 import { IsoDateTime, Uuid } from "../primitives";
 import { AppointmentDto, AppointmentStatus } from "./appointments";
+import { DocumentCategory } from "./documents";
 
 /**
  * Sous /api : le cookie de session (httpOnly, chemin /api) est envoyé par le navigateur à la
@@ -54,6 +55,24 @@ export const RealtimeEnvelope = z.object({
   data: AppointmentEventData,
 });
 export type RealtimeEnvelope = z.infer<typeof RealtimeEnvelope>;
+
+/**
+ * Document ajouté au dossier : au patient (salle `patient:<id>`) s'il vient du médecin, aux
+ * soignants (salle `clinicians`) s'il vient du patient. Ni titre ni nom de fichier.
+ */
+export const DOCUMENT_ADDED_EVENT = "document.added";
+export const DocumentAddedEvent = z.object({
+  id: z.string(),
+  type: z.literal(DOCUMENT_ADDED_EVENT),
+  occurredAt: IsoDateTime,
+  data: z.object({
+    documentId: Uuid,
+    patientId: Uuid,
+    category: DocumentCategory,
+    uploadedByRole: z.enum(["patient", "doctor"]),
+  }),
+});
+export type DocumentAddedEvent = z.infer<typeof DocumentAddedEvent>;
 
 export const SubscribeRequest = z.object({ doctorId: Uuid });
 export type SubscribeRequest = z.infer<typeof SubscribeRequest>;

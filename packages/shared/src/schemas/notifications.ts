@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { NOTIFICATION_KINDS } from "../constraints";
 import { IsoDateTime, page, PaginationQuery, Uuid } from "../primitives";
+import { DocumentCategory } from "./documents";
 
 export const NotificationKind = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKind>;
@@ -16,11 +17,14 @@ export const NotificationDto = z.object({
   createdAt: IsoDateTime,
   read: z.boolean(),
   patient: z.object({ id: Uuid, firstName: z.string(), lastName: z.string() }),
-  doctorId: Uuid,
+  /** Médecin du rendez-vous ; null pour un document (il appartient au dossier, pas à un médecin). */
+  doctorId: Uuid.nullable(),
   appointmentId: Uuid.nullable(),
   appointmentTypeId: Uuid.nullable(),
   /** Début du rendez-vous concerné. */
   startsAt: IsoDateTime.nullable(),
+  /** Document ajouté au dossier (notifications de documents) ; jamais son titre ni son fichier. */
+  document: z.object({ id: Uuid, category: DocumentCategory }).nullable(),
 });
 export type NotificationDto = z.infer<typeof NotificationDto>;
 export const NotificationPage = page(NotificationDto);
