@@ -83,6 +83,8 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   const { inConsultation, waiting, expected } = queue.data;
   const tz = doctor.timezone;
   const typeLabel = (id: string) => types.get(id)?.label;
+  // Un patient ne peut être qu'une fois en salle d'attente : son autre RDV du jour attend la fin de la visite.
+  const present = new Set([...waiting, ...(inConsultation ? [inConsultation] : [])].map((e) => e.patientId));
 
   const action = (
     entry: QueueEntryDto,
@@ -216,12 +218,18 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                   badge={
                     <>
                       <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
-                      {e.isLate && <Badge tone="danger">{t.late}</Badge>}
+                      {present.has(e.patientId) ? (
+                        <Badge tone="primary" title={t.alreadyHereDetail}>
+                          {t.alreadyHere}
+                        </Badge>
+                      ) : (
+                        e.isLate && <Badge tone="danger">{t.late}</Badge>
+                      )}
                     </>
                   }
                   actions={
                     <>
-                      {action(e, 'check-in', t.arrived, 'primary')}
+                      {action(e, 'check-in', t.arrived, 'primary', present.has(e.patientId))}
                       {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
                     </>
                   }

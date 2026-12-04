@@ -28,6 +28,8 @@ export const queueText = localized(
     late: 'En retard',
     arrived: 'Arrivé',
     absent: 'Absent',
+    alreadyHere: 'Déjà en salle d’attente',
+    alreadyHereDetail: 'Ce patient attend déjà pour un autre RDV. Son arrivée pour celui-ci se note après sa première visite.',
     // Patient sans rendez-vous
     walkInDescription: (doctor: string) => `Entrée directe en salle d’attente · ${doctor}`,
     service: 'Soin',
@@ -62,6 +64,8 @@ export const queueText = localized(
     late: 'معطّل',
     arrived: 'وصل',
     absent: 'ماجاش',
+    alreadyHere: 'راه ديجا فقاعة الانتظار',
+    alreadyHereDetail: 'هاد المريض كيتسنى ديجا على موعد آخر. الوصول ديال هاد الموعد كيتسجل من بعد الزيارة اللولة.',
     walkInDescription: (doctor) => `دخول نيشان لقاعة الانتظار · ${doctor}`,
     service: 'الخدمة',
     noteForDoctor: 'ملاحظة للطبيب',

@@ -108,6 +108,20 @@ describe('file d’attente', () => {
     expect(screen.queryByRole('button', { name: 'Terminer la consultation' })).not.toBeInTheDocument();
   });
 
+  it('deuxième RDV du jour d’un patient déjà en salle d’attente : « Arrivé » bloqué, raison affichée', async () => {
+    const amina = QUEUE.waiting[0]!;
+    const queue = {
+      ...QUEUE,
+      expected: [...QUEUE.expected, entry({ patientId: amina.patientId, patientFirstName: 'Amina', patientLastName: 'Amrani', status: 'scheduled' })],
+    };
+    renderApp('/file', { user: USERS.secretary, handlers: queueHandlers(() => queue) });
+    const expected = await screen.findByRole('list', { name: 'Patients attendus' });
+    const second = within(expected).getByRole('listitem', { name: 'Amina Amrani' });
+    expect(within(second).getByText('Déjà en salle d’attente')).toBeInTheDocument();
+    expect(within(second).getByRole('button', { name: 'Arrivé' })).toBeDisabled();
+    expect(within(await row('Leila Berrada')).getByRole('button', { name: 'Arrivé' })).toBeEnabled();
+  });
+
   it('médecin : « Appeler » bloqué tant qu’un patient est en consultation, puis disponible', async () => {
     let queue = QUEUE;
     const { socket } = renderApp('/file', { user: USERS.doctor, handlers: queueHandlers(() => queue) });
