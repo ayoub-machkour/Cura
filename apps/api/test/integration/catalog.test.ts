@@ -142,7 +142,7 @@ describe('appointment-types', () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.json()).toMatchObject({ label: 'Consultation longue', durationMinutes: 40, code: 'CONSULT' });
     expect((await patch(`/api/v1/appointment-types/${id}`, admin, {})).statusCode).toBe(400);
-    expect((await patch(`/api/v1/appointment-types/${UNKNOWN}`, admin, { label: 'X' })).statusCode).toBe(404);
-    expect((await patch(`/api/v1/appointment-types/${id}`, secretary, { label: 'X' })).statusCode).toBe(403);
+    expect((await patch(`/api/v1/appointment-types/${UNKNOWN}`, admin, { label: 'Autre soin' })).statusCode).toBe(404);
+    expect((await patch(`/api/v1/appointment-types/${id}`, secretary, { label: 'Autre soin' })).statusCode).toBe(403);
   });
 });

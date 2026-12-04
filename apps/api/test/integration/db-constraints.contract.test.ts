@@ -83,7 +83,7 @@ describe('texte libre anti-XSS (domaine safe_text)', () => {
   const insertNote = async (note: string) => {
     const doctorId = await seedDoctor(pool);
     const { rows } = await pool.query(
-      `INSERT INTO appointment_types (code, label, duration_minutes, color_hex) VALUES ('NOTE_' || upper(substr(md5(random()::text), 1, 6)), 'X', 20, '#000000') RETURNING id`,
+      `INSERT INTO appointment_types (code, label, duration_minutes, color_hex) VALUES ('NOTE_' || upper(substr(md5(random()::text), 1, 6)), 'Note', 20, '#000000') RETURNING id`,
     );
     const { rows: p } = await pool.query(`INSERT INTO patients (first_name, last_name, birth_date, phone) VALUES ('A','B','1990-01-01','+212600000000') RETURNING id`);
     return dbAccepts(
@@ -133,6 +133,13 @@ describe('médecins et motifs', () => {
     ['durée 245 min', { ...type, code: 'D245', durationMinutes: 245 }, false],
     ['couleur invalide', { ...type, code: 'COL', colorHex: 'blue' }, false],
     ['code minuscule', { ...type, code: 'consult_x' }, true], // Zod normalise en majuscules ; la base n'accepte que la forme normalisée
+    ['nom de 60 caractères', { ...type, code: 'L60', label: 'C'.repeat(60) }, true],
+    ['nom de 61 caractères', { ...type, code: 'L61', label: 'C'.repeat(61) }, false],
+    ['nom d’une seule lettre', { ...type, code: 'L1', label: 'C' }, false],
+    ['nom sans lettre (chiffres)', { ...type, code: 'L0', label: '0000000000' }, false],
+    ['nom sans lettre (ponctuation)', { ...type, code: 'LP', label: '--- ...' }, false],
+    ['nom en darija', { ...type, code: 'LAR', label: 'فحص عام' }, true],
+    ['nom accentué avec chiffres', { ...type, code: 'LFR', label: 'Échographie 3D' }, true],
   ])('motif · %s', async (_label, t, expected) => {
     expect(zodAccepts(CreateAppointmentTypeRequest, t)).toBe(expected);
     const normalized = expected ? CreateAppointmentTypeRequest.parse(t) : t;

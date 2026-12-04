@@ -17,7 +17,8 @@ export const LIMITS = {
   nationalId: { min: 4, max: 32 },
   registrationNumber: { min: 3, max: 32 },
   specialty: { min: 2, max: 100 },
-  appointmentTypeLabel: { min: 1, max: 120 },
+  /** Nom d'un soin : court, il s'affiche dans l'agenda, la file et les listes. */
+  appointmentTypeLabel: { min: 2, max: 60 },
   appointmentDurationMinutes: { min: 5, max: 240, step: 5 },
   slotDurationMinutes: { min: 5, max: 240 },
   priceCents: { min: 0, max: 100_000_000 },
@@ -205,6 +206,11 @@ export const PATTERNS = {
   noHtmlTag: {
     js: /<[a-zA-Z/!?]/,
     sql: "<[a-zA-Z/!?]",
+  },
+  /** Au moins une lettre (latine ou arabe) : refuse « 0000… » ou « --- » comme nom. */
+  hasLetter: {
+    js: /\p{L}/u,
+    sql: "[[:alpha:]]",
   },
   email: {
     js: /^[^@\s]+@[^@\s]+\.[^@\s]+$/,

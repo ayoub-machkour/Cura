@@ -18,15 +18,21 @@ const Duration = z
     error: `Durée multiple de ${LIMITS.appointmentDurationMinutes.step} minutes attendue`,
   });
 
+/** Nom d'un soin : 2 à 60 caractères, au moins une lettre. */
+const CareLabel = safeText(LIMITS.appointmentTypeLabel.max).pipe(
+  z
+    .string()
+    .min(LIMITS.appointmentTypeLabel.min)
+    .regex(PATTERNS.hasLetter.js, "Le nom doit contenir des lettres"),
+);
+
 export const CreateAppointmentTypeRequest = z.object({
   code: z
     .string()
     .trim()
     .toUpperCase()
     .regex(PATTERNS.appointmentTypeCode.js, "Code en MAJUSCULES, chiffres, _"),
-  label: safeText(LIMITS.appointmentTypeLabel.max).pipe(
-    z.string().min(LIMITS.appointmentTypeLabel.min),
-  ),
+  label: CareLabel,
   durationMinutes: Duration,
   colorHex: HexColor,
   bookableOnline: z.boolean().default(true),
@@ -40,9 +46,7 @@ export type CreateAppointmentTypeRequest = z.infer<
 
 export const UpdateAppointmentTypeRequest = z
   .object({
-    label: safeText(LIMITS.appointmentTypeLabel.max).pipe(
-      z.string().min(LIMITS.appointmentTypeLabel.min),
-    ),
+    label: CareLabel,
     durationMinutes: Duration,
     colorHex: HexColor,
     bookableOnline: z.boolean(),

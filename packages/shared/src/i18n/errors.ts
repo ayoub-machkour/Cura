@@ -123,6 +123,7 @@ const VALIDATION_AR: Record<string, string> = {
   "Caractères non autorisés": "كاينين حروف مامسموحينش",
   "Code d’activation invalide": "الكود ديال التفعيل ماشي صحيح",
   "Code en MAJUSCULES, chiffres, _": "الكود: حروف كبار، أرقام ولا _",
+  "Le nom doit contenir des lettres": "السمية خاصها يكون فيها حروف",
   "Format HH:MM attendu": "كتب الساعة هكا: 09:30",
   "Identifiant invalide": "المعرّف ماشي صحيح",
   "La date ne peut pas être dans le futur": "التاريخ مايمكنش يكون فالمستقبل",
