@@ -64,6 +64,7 @@ export const ar: Messages = {
     phoneHint: 'نمرة مغربية: فيكس ولا بورطابل',
     datePlaceholder: 'مثلا 31/12/1990',
     dateHint: 'كتب غير الأرقام، و « / » كيتزادو بوحدهم',
+    codeHint: 'كتب 8 ديال الحروف ديال الكود، و « - » كتزاد بوحدها',
   },
   home: {
     upcoming: 'الجايين',

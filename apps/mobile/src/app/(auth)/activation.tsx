@@ -2,7 +2,7 @@ import { ClaimAccountRequest } from '@cura/shared';
 import { useT } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { Banner, Screen } from '@/ui/components';
-import { DateField, Form, PasswordField, SubmitButton, TextField, useZodForm } from '@/ui/form';
+import { DateField, Form, InvitationCodeField, PasswordField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 
 /** Activation avec le code remis au cabinet : le patient retrouve aussitôt tout son historique. */
 export default function Activation() {
@@ -13,7 +13,7 @@ export default function Activation() {
     <Screen>
       <Banner message={t.auth.activationBanner} />
       <Form form={form}>
-        <TextField name="code" label={t.auth.activationCode} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} />
+        <InvitationCodeField name="code" label={t.auth.activationCode} />
         <DateField name="birthDate" label={t.auth.birthDate} />
         <TextField
           name="email"

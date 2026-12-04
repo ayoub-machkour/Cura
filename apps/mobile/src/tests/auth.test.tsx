@@ -126,7 +126,7 @@ describe('accès à l’application patient', () => {
     expect(await screen.findByText('Bonjour Amina')).toBeOnTheScreen();
   });
 
-  it('activation avec le code du cabinet : code normalisé (minuscules, tiret)', async () => {
+  it('activation avec le code du cabinet : code mis en forme pendant la frappe (majuscules, tiret ajouté seul)', async () => {
     const user = userEvent.setup();
     let sent: unknown;
     const api = fakeApi().on('POST /auth/native/claim', ({ body }) => {
@@ -134,7 +134,9 @@ describe('accès à l’application patient', () => {
       return { status: 201, body: nativeSession(1) };
     });
     await renderApp({ api, initialUrl: '/activation' });
-    await user.type(await screen.findByLabelText('Code d’activation'), 'k7qm-4xrp');
+    // Tapé sans tiret ni majuscules : affiché « K7QM-4XRP » pendant la frappe.
+    await user.type(await screen.findByLabelText('Code d’activation'), 'k7qm4xrp');
+    expect(screen.getByLabelText('Code d’activation')).toHaveDisplayValue('K7QM-4XRP');
     await user.type(screen.getByLabelText('Date de naissance'), '30011960');
     await user.type(screen.getByLabelText('Email'), 'omar@mail.ma');
     await user.type(screen.getByLabelText('Mot de passe'), 'mot-de-passe-solide');

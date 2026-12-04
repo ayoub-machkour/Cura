@@ -13,6 +13,21 @@ const CODE_PATTERN = new RegExp(
   `^[${INVITATION_ALPHABET}]{${INVITATION_CODE_LENGTH}}$`,
 );
 
+/**
+ * Saisie du code au fil de la frappe : majuscules, caractères hors alphabet retirés, tiret ajouté
+ * tout seul après 4 caractères (« k7qm4x » → « K7QM-4X »). Le patient n'a jamais à taper le tiret.
+ */
+export function maskInvitationCode(raw: string): string {
+  const half = INVITATION_CODE_LENGTH / 2;
+  const chars = raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, INVITATION_CODE_LENGTH);
+  return chars.length > half
+    ? `${chars.slice(0, half)}-${chars.slice(half)}`
+    : chars;
+}
+
 /** Accepte « k7qm-4xrp », « K7QM 4XRP »… et normalise en « K7QM4XRP ». */
 export const InvitationCode = z
   .string()

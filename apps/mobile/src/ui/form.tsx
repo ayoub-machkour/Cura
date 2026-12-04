@@ -4,7 +4,7 @@
  */
 import { zodResolver } from '@hookform/resolvers/zod';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { formatBirthDate, frDateToIso, maskDateInput, maxLengthOf, normalizePhone, stripEmpty } from '@cura/shared';
+import { formatBirthDate, frDateToIso, maskDateInput, maskInvitationCode, maxLengthOf, normalizePhone, stripEmpty } from '@cura/shared';
 import { type ReactNode, useState } from 'react';
 import {
   Controller,
@@ -306,6 +306,25 @@ export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
       {...props}
       toValue={normalizePhone}
       toText={(v: string) => v}
+    />
+  );
+}
+
+/** Code d'activation remis au cabinet : majuscules et tiret ajoutés pendant la frappe. */
+export function InvitationCodeField(props: Omit<FieldProps, 'keyboardType'>) {
+  const t = useT();
+  return (
+    <TransformedField
+      placeholder="XXXX-XXXX"
+      hint={t.form.codeHint}
+      autoCapitalize="characters"
+      autoCorrect={false}
+      autoComplete="off"
+      maxLength={9}
+      {...props}
+      mask={maskInvitationCode}
+      toValue={(v) => v}
+      toText={(v: string) => maskInvitationCode(v)}
     />
   );
 }

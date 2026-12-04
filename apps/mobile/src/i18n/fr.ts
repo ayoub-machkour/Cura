@@ -67,6 +67,7 @@ export const fr = {
     phoneHint: 'Numéro marocain : fixe ou mobile',
     datePlaceholder: 'JJ/MM/AAAA',
     dateHint: 'Tapez les chiffres, les « / » s’ajoutent seuls',
+    codeHint: 'Les 8 caractères du code, le tiret s’ajoute seul',
   },
   home: {
     upcoming: 'À venir',
