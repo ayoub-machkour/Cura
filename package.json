@@ -13,7 +13,8 @@
     "db:up": "docker compose up -d postgres postgres-test redis redis-test",
     "db:migrate": "pnpm --filter @cura/api migrate up",
     "db:migrate:test": "pnpm --filter @cura/api migrate:test up",
-    "lint:typography": "node scripts/check-typography.mjs"
+    "lint:typography": "node scripts/check-typography.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

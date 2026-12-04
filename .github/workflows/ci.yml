@@ -121,25 +121,15 @@ jobs:
       - name: Installation (lockfile figé)
         run: pnpm install --frozen-lockfile
 
-      # Valeurs d'exemple uniquement (aucun secret réel) : la stack complète tourne sur le runner.
-      - name: Démarrage de la stack complète (API, Nginx + application, bases)
-        run: |
-          cp .env.example .env
-          docker compose up -d --build --wait
-
-      - name: Compte admin et données de démonstration
-        run: |
-          docker compose exec -T \
-            -e ADMIN_EMAIL="$(grep '^ADMIN_EMAIL=' .env | cut -d= -f2-)" \
-            -e ADMIN_PASSWORD="$(grep '^ADMIN_PASSWORD=' .env | cut -d= -f2-)" \
-            api node dist/create-admin.js
-          pnpm --filter @cura/api seed:demo
-
       - name: Navigateur Chromium
         run: pnpm --filter @cura/web exec playwright install --with-deps --no-shell chromium
 
+      # Pile isolée (docker-compose.e2e.yml) : images construites, base vide, admin et démo, tests.
+      # Le fichier .env (valeurs d'exemple, aucun secret réel) sert seulement au script de démo.
       - name: Tests de bout en bout
-        run: pnpm --filter @cura/web e2e
+        run: |
+          cp .env.example .env
+          pnpm e2e --keep
 
       - name: Rapport et traces (en cas d'échec)
         if: failure()
@@ -153,4 +143,4 @@ jobs:
 
       - name: Journaux de la stack (en cas d'échec)
         if: failure()
-        run: docker compose logs --no-color api nginx
+        run: docker compose -f docker-compose.e2e.yml logs --no-color api nginx
