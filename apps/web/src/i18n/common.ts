@@ -24,6 +24,8 @@ export const commonText = localized(
     doctor: 'Médecin',
     staleVersion: 'Ce rendez-vous vient d’être modifié par un collègue. La liste a été actualisée : vérifiez puis recommencez.',
     actionFailed: 'Action impossible',
+    restricted: 'Accès réservé',
+    restrictedDetail: 'Votre rôle ou votre accès ne permet pas d’ouvrir cette page.',
     // Cadre
     mainNavigation: 'Navigation principale',
     signOut: 'Se déconnecter',
@@ -68,6 +70,8 @@ export const commonText = localized(
     doctor: 'الطبيب',
     staleVersion: 'شي حد من الزملاء يالاه بدّل هاد الموعد. اللائحة تحدّثات: شوف وعاود.',
     actionFailed: 'ماقدرناش ندير هاد العملية',
+    restricted: 'الدخول ممنوع',
+    restrictedDetail: 'الدور ديالك ماكيسمحش ليك تحل هاد الصفحة.',
     mainNavigation: 'القائمة الرئيسية',
     signOut: 'خروج',
     access: (replacement, until) => `ولوج ${replacement ? 'طبيب معوّض' : 'متدرب'} حتى ${until}`,

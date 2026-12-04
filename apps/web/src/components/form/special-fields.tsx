@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { useController, useFormContext } from 'react-hook-form';
 import { Input } from '@/components/ui/input';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
 import { Field } from './form';
 
 /** Centimes (valeur du formulaire, contrat de l'API) ↔ texte saisi en dirhams (« 250 », « 250,50 »). */
@@ -36,7 +38,8 @@ export function MoneyField({
     if (!Object.is(inputToCents(text), field.value)) setText(centsToInput(field.value as number | undefined));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seule une valeur externe doit resynchroniser
   }, [field.value]);
-  const error = Number.isNaN(field.value) ? 'Montant invalide (ex. 250 ou 250,50)' : fieldState.error?.message;
+  const t = useText(commonText);
+  const error = Number.isNaN(field.value) ? t.invalidAmount : fieldState.error?.message;
   return (
     <Field label={label} hint={hint} error={error} required={required}>
       {({ id, describedBy, invalid }) => (
@@ -52,9 +55,9 @@ export function MoneyField({
               field.onChange(inputToCents(e.target.value));
             }}
             onBlur={field.onBlur}
-            className="pr-14"
+            className="pe-14"
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-muted">{currency}</span>
+          <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-muted">{currency}</span>
         </div>
       )}
     </Field>

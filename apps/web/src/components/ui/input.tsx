@@ -17,6 +17,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 Textarea.displayName = 'Textarea';
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, ...props }, ref) => (
-  <select ref={ref} className={cn(control, 'h-9 pr-8', className)} {...props} />
+  <select ref={ref} className={cn(control, 'h-9 pe-8', className)} {...props} />
 ));
 Select.displayName = 'Select';

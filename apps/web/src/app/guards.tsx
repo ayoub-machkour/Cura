@@ -4,6 +4,8 @@ import { Navigate, useLocation } from 'react-router';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { CurrentUserContext, isStaff, useSession } from '@/features/auth/session';
 import { canSee, type NavItem } from './navigation';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
 
 /** Sans session du personnel → écran de connexion, en mémorisant la page demandée. */
 export function RequireSession({ children }: { children: ReactNode }) {
@@ -20,10 +22,11 @@ export function RequireSession({ children }: { children: ReactNode }) {
 /** Page réservée à certains rôles (l'API refuse de toute façon : ici, on évite une page vide). */
 export function RequireRole({ item, children }: { item: NavItem; children: ReactNode }) {
   const { data } = useSession();
+  const t = useText(commonText);
   if (!isStaff(data) || !canSee(item, data)) {
     return (
-      <EmptyState icon={<ShieldX />} title="Accès réservé">
-        Votre rôle ou votre accès ne permet pas d’ouvrir cette page.
+      <EmptyState icon={<ShieldX />} title={t.restricted}>
+        {t.restrictedDetail}
       </EmptyState>
     );
   }

@@ -33,6 +33,8 @@ import { cn } from '@/lib/cn';
 import { useRealtimeEvents } from '@/lib/realtime';
 import { useInvalidateNotifications, useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from './api';
 import { type ChimeKind, playChime } from './chime';
+import { textNow, useText } from '@/i18n';
+import { notificationText } from './text';
 
 export interface NotificationSettings {
   /** Alertes dans l'application. */
@@ -127,7 +129,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       void api
         .get<PatientDto>(`/patients/${event.data.patientId}`)
         .then((p) => `${p.firstName} ${p.lastName}`)
-        .catch(() => 'Un patient')
+        .catch(() => textNow(notificationText).somePatient)
         .then((who) => {
           const text = describeNotification({ kind: derived.kind, startsAt: event.data.startsAt }, { who, tz, service });
           const toast: Toast = { id: event.id, kind: derived.kind, ...text, date: localDate(new Date(event.data.startsAt), tz) };
@@ -170,31 +172,32 @@ function KindIcon({ kind, className }: { kind: NotificationKindValue; className?
 
 function Toaster() {
   const { toasts, dismiss } = useNotifications();
+  const t = useText(notificationText);
   return (
     <div
       aria-live="polite"
-      aria-label="Alertes en direct"
-      className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
+      aria-label={t.live}
+      className="pointer-events-none fixed end-4 bottom-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2"
     >
-      {toasts.map((t) => (
-        <div key={t.id} role="status" className="pointer-events-auto rounded-lg border border-border bg-surface p-4 shadow-overlay">
+      {toasts.map((toast) => (
+        <div key={toast.id} role="status" className="pointer-events-auto rounded-lg border border-border bg-surface p-4 shadow-overlay">
           <div className="flex items-start gap-3">
-            <KindIcon kind={t.kind} className="mt-0.5" />
+            <KindIcon kind={toast.kind} className="mt-0.5" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{t.title}</p>
-              <p className="mt-0.5 text-ink-muted">{t.body}</p>
+              <p className="font-semibold">{toast.title}</p>
+              <p className="mt-0.5 text-ink-muted">{toast.body}</p>
               <Link
-                to={`/agenda?jour=${t.date}`}
-                onClick={() => dismiss(t.id)}
+                to={`/agenda?jour=${toast.date}`}
+                onClick={() => dismiss(toast.id)}
                 className="mt-2 inline-block font-medium text-primary hover:underline"
               >
-                Voir dans l’agenda
+                {t.seeInAgenda}
               </Link>
             </div>
             <button
               type="button"
-              aria-label="Fermer la notification"
-              onClick={() => dismiss(t.id)}
+              aria-label={t.dismiss}
+              onClick={() => dismiss(toast.id)}
               className="cursor-pointer rounded p-1 text-ink-muted hover:bg-surface-muted"
             >
               <X className="size-4" />
@@ -216,6 +219,7 @@ export function NotificationsMenu() {
   const [showSettings, setShowSettings] = useState(false);
   const count = useUnreadCount().data?.count ?? 0;
   const markAll = useMarkAllRead();
+  const t = useText(notificationText);
 
   return (
     <Popover.Root
@@ -226,14 +230,14 @@ export function NotificationsMenu() {
       }}
     >
       <Popover.Trigger
-        aria-label={count > 0 ? `Notifications, ${unreadBadge(count)} non lue${count > 1 ? 's' : ''}` : 'Notifications'}
+        aria-label={t.bell(count, unreadBadge(count))}
         className="relative cursor-pointer rounded-md p-2 text-ink-muted hover:bg-surface-muted hover:text-ink"
       >
         {settings.enabled ? <Bell className="size-5" /> : <BellOff className="size-5" />}
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-semibold text-danger-ink tabular-nums"
+            className="absolute -end-0.5 -top-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-[11px] leading-5 font-semibold text-danger-ink tabular-nums"
           >
             {unreadBadge(count)}
           </span>
@@ -243,20 +247,20 @@ export function NotificationsMenu() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          aria-label="Centre de notifications"
+          aria-label={t.center}
           className="z-50 flex max-h-[min(36rem,calc(100vh-5rem))] w-96 flex-col rounded-lg border border-border bg-surface shadow-overlay"
         >
           <div className="flex items-center gap-1 border-b border-border px-4 py-3">
-            <p className="mr-auto font-semibold">{showSettings ? 'Réglages des notifications' : 'Notifications'}</p>
+            <p className="me-auto font-semibold">{showSettings ? t.settings : t.title}</p>
             {!showSettings && (
               <Button size="sm" variant="ghost" disabled={count === 0 || markAll.isPending} onClick={() => markAll.mutate()}>
                 <CheckCheck className="size-4" aria-hidden />
-                Tout marquer comme lu
+                {t.markAll}
               </Button>
             )}
             <button
               type="button"
-              aria-label={showSettings ? 'Retour aux notifications' : 'Réglages des notifications'}
+              aria-label={showSettings ? t.back : t.settings}
               aria-pressed={showSettings}
               onClick={() => setShowSettings((s) => !s)}
               className="cursor-pointer rounded p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
@@ -273,16 +277,17 @@ export function NotificationsMenu() {
 
 function History({ onNavigate }: { onNavigate: () => void }) {
   const history = useNotificationHistory(true);
+  const t = useText(notificationText);
   const items = history.data?.pages.flatMap((p) => p.data) ?? [];
 
   if (history.isError) return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
   if (history.isPending) return <Spinner />;
   if (items.length === 0) {
-    return <p className="px-4 py-10 text-center text-ink-muted">Aucune notification pour le moment.</p>;
+    return <p className="px-4 py-10 text-center text-ink-muted">{t.none}</p>;
   }
   return (
     <div className="overflow-y-auto">
-      <ul aria-label="Historique des notifications" className="divide-y divide-border">
+      <ul aria-label={t.history} className="divide-y divide-border">
         {items.map((n) => (
           <NotificationItem key={n.id} n={n} onNavigate={onNavigate} />
         ))}
@@ -296,7 +301,7 @@ function History({ onNavigate }: { onNavigate: () => void }) {
             loading={history.isFetchingNextPage}
             onClick={() => void history.fetchNextPage()}
           >
-            Voir plus
+            {t.more}
           </Button>
         </div>
       )}
@@ -309,6 +314,7 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
   const types = useAppointmentTypeMap(doctor?.id ?? null);
   const navigate = useNavigate();
   const markRead = useMarkRead();
+  const t = useText(notificationText);
   const tz = doctor?.timezone ?? DEFAULT_TZ;
   const service = n.appointmentTypeId ? types.get(n.appointmentTypeId)?.label : undefined;
   const { title, body } = describeNotification(n, { who: `${n.patient.firstName} ${n.patient.lastName}`, tz, service });
@@ -326,7 +332,7 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
         type="button"
         onClick={open}
         className={cn(
-          'flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left hover:bg-surface-muted',
+          'flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-start hover:bg-surface-muted',
           !n.read && 'bg-primary-soft/40',
         )}
       >
@@ -340,7 +346,7 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
         </span>
         {!n.read && (
           <span className="mt-2 size-2.5 shrink-0 rounded-full bg-primary">
-            <span className="sr-only">Non lue</span>
+            <span className="sr-only">{t.unread}</span>
           </span>
         )}
       </button>
@@ -350,6 +356,7 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
 
 function SettingsPanel() {
   const { settings, update } = useNotifications();
+  const t = useText(notificationText);
   const [denied, setDenied] = useState(() => desktopSupported() && Notification.permission === 'denied');
 
   const toggleDesktop = async (on: boolean) => {
@@ -366,13 +373,11 @@ function SettingsPanel() {
 
   return (
     <div className="p-4">
-      <p className="text-ink-muted">
-        Alertes en direct quand un patient réserve, confirme ou annule. L’historique reste toujours disponible.
-      </p>
+      <p className="text-ink-muted">{t.intro}</p>
       <div className="mt-4 space-y-3">
-        <Toggle label="Alertes dans l’application" checked={settings.enabled} onChange={(on) => update({ enabled: on })} />
+        <Toggle label={t.inApp} checked={settings.enabled} onChange={(on) => update({ enabled: on })} />
         <Toggle
-          label="Son"
+          label={t.sound}
           checked={settings.sound}
           disabled={!settings.enabled}
           onChange={(on) => {
@@ -382,16 +387,12 @@ function SettingsPanel() {
           }}
         />
         <Toggle
-          label="Notifications de Windows (onglet en arrière-plan)"
+          label={t.desktop}
           checked={settings.desktop}
           disabled={!settings.enabled || !desktopSupported()}
           onChange={(on) => void toggleDesktop(on)}
         />
-        {denied && (
-          <p className="text-xs text-warning">
-            Bloquées par le navigateur : autorisez-les dans les réglages du site (icône à gauche de l’adresse).
-          </p>
-        )}
+        {denied && <p className="text-xs text-warning">{t.blocked}</p>}
       </div>
     </div>
   );
@@ -424,7 +425,10 @@ function Toggle({
         )}
       >
         <span
-          className={cn('absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform', checked && 'translate-x-5')}
+          className={cn(
+            'absolute start-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform',
+            checked && 'translate-x-5 rtl:-translate-x-5',
+          )}
         />
       </button>
     </label>

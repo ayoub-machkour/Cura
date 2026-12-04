@@ -215,7 +215,7 @@ function UploadForm({ patientId, maxFileBytes, onDone }: { patientId: string; ma
           aria-describedby="document-file-hint"
           aria-invalid={fileError ? true : undefined}
           onChange={(e) => pick(e.target.files?.[0])}
-          className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5"
+          className="block w-full text-sm file:me-3 file:rounded-md file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5"
         />
         <p id="document-file-hint" className={cn('text-xs', fileError ? 'text-danger' : 'text-ink-muted')}>
           {fileError ??
