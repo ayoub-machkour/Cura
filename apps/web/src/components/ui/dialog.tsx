@@ -2,6 +2,8 @@ import { X } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
 
 /**
  * Fenêtre modale accessible (focus piégé, Échap, retour du focus) basée sur Radix.
@@ -24,6 +26,7 @@ export function Dialog({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const t = useText(commonText);
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
@@ -41,7 +44,7 @@ export function Dialog({
               <D.Title className="text-base font-semibold">{title}</D.Title>
               {description && <D.Description className="mt-0.5 text-ink-muted">{description}</D.Description>}
             </div>
-            <D.Close className="rounded-md p-1 text-ink-muted hover:bg-surface-muted hover:text-ink" aria-label="Fermer">
+            <D.Close className="rounded-md p-1 text-ink-muted hover:bg-surface-muted hover:text-ink" aria-label={t.close}>
               <X className="size-4" />
             </D.Close>
           </div>

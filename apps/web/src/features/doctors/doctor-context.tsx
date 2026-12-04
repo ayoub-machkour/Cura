@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 import { useCurrentUser } from '@/features/auth/session';
 import { useApi } from '@/lib/api/provider';
+import { getLocale } from '@/i18n';
 
 const STORAGE_KEY = 'cura.selectedDoctorId';
 
@@ -82,4 +83,5 @@ export function useDoctorContext(): DoctorContextValue {
   return ctx;
 }
 
-export const doctorName = (d: Pick<DoctorDto, 'lastName'>) => `Dr ${d.lastName}`;
+/** « Dr Benali », ou « الدكتور Benali » en darija. */
+export const doctorName = (d: Pick<DoctorDto, 'lastName'>) => (getLocale() === 'ar' ? `الدكتور ${d.lastName}` : `Dr ${d.lastName}`);

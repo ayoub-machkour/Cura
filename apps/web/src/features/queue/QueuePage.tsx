@@ -10,6 +10,10 @@ import { Alert } from '@/components/ui/alert';
 import { useCurrentUser } from '@/features/auth/session';
 import { canDo, useAppointmentTypeMap, useCancelAppointment, useVisitTransition, type VisitAction } from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
+import { appointmentText } from '@/features/appointments/text';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { queueText } from './text';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
 import { ApiError } from '@/lib/api/client';
@@ -18,8 +22,6 @@ import { durationSince, formatDayLong, formatTime } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
 import { WalkInDialog } from './WalkInDialog';
-
-const GROUP_LABEL = { due: 'À l’heure', walk_in: 'Sans RDV', early: 'En avance' } as const;
 
 /** Rafraîchit l'affichage des durées (« attend depuis 12 min ») chaque minute. */
 function useNow(intervalMs = 60_000): Date {
@@ -33,14 +35,18 @@ function useNow(intervalMs = 60_000): Date {
 
 export function QueuePage() {
   const { doctor, isLoading } = useDoctorContext();
+  const t = useText(queueText);
   if (isLoading) return <Spinner />;
-  if (!doctor) return <EmptyState title="Aucun médecin actif">Ajoutez un médecin pour ouvrir la file d’attente.</EmptyState>;
+  if (!doctor) return <EmptyState title={t.noDoctor}>{t.addDoctor}</EmptyState>;
   return <Queue doctor={doctor} />;
 }
 
 function Queue({ doctor }: { doctor: DoctorDto }) {
   const api = useApi();
   const user = useCurrentUser();
+  const t = useText(queueText);
+  const tc = useText(commonText);
+  const ta = useText(appointmentText);
   const now = useNow();
   const live = useLiveStatus();
   useDoctorLive(doctor.id);
@@ -65,11 +71,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
       if (action === 'cancel') await cancel.mutateAsync({ id: entry.appointmentId, reason: 'Patient reparti sans consulter' });
       else await transition.mutateAsync({ id: entry.appointmentId, action, version: entry.version });
     } catch (err) {
-      setActionError(
-        err instanceof ApiError && err.code === 'STALE_VERSION'
-          ? 'Ce rendez-vous vient d’être modifié par un collègue. La file a été actualisée : vérifiez puis recommencez.'
-          : errorMessage(err),
-      );
+      setActionError(err instanceof ApiError && err.code === 'STALE_VERSION' ? tc.staleVersion : errorMessage(err));
     }
   };
   const pending = (entry: QueueEntryDto) =>
@@ -99,7 +101,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">File d’attente</h1>
+          <h1 className="text-xl font-semibold">{t.title}</h1>
           <p className="mt-0.5 text-ink-muted first-letter:uppercase">{formatDayLong(new Date(), tz)}</p>
         </div>
         <div className="flex items-center gap-3">
@@ -107,25 +109,25 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
           {can('walk-in') && (
             <Button onClick={() => setWalkIn(true)}>
               <UserPlus className="size-4" aria-hidden />
-              Patient sans rendez-vous
+              {t.walkIn}
             </Button>
           )}
         </div>
       </div>
 
       {actionError && (
-        <Alert tone="danger" title="Action impossible">
+        <Alert tone="danger" title={tc.actionFailed}>
           {actionError}
         </Alert>
       )}
 
       <Card>
-        <CardHeader title="En consultation" />
+        <CardHeader title={t.inConsultation} />
         {inConsultation ? (
           <Row
             entry={inConsultation}
             icon={<Stethoscope className="size-5 text-primary" aria-hidden />}
-            detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · depuis ${durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now)}`}
+            detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · ${t.since(durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now))}`}
             actions={
               <>
                 {can('book') && (
@@ -140,28 +142,25 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                       })
                     }
                   >
-                    Planifier un contrôle
+                    {t.planFollowUp}
                   </Button>
                 )}
-                {action(inConsultation, 'complete', 'Terminer la consultation', 'primary')}
+                {action(inConsultation, 'complete', t.finish, 'primary')}
               </>
             }
           />
         ) : (
-          <p className="px-5 py-4 text-ink-muted">Personne en consultation.</p>
+          <p className="px-5 py-4 text-ink-muted">{t.nobody}</p>
         )}
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader
-            title={`Salle d’attente (${waiting.length})`}
-            description="Ordre d’appel : RDV à l’heure, puis sans RDV, puis en avance."
-          />
+          <CardHeader title={t.waitingRoom(waiting.length)} description={t.callOrder} />
           {waiting.length === 0 ? (
-            <EmptyState icon={<DoorOpen />} title="Salle d’attente vide" />
+            <EmptyState icon={<DoorOpen />} title={t.emptyWaiting} />
           ) : (
-            <ol aria-label="Salle d’attente" className="divide-y divide-border">
+            <ol aria-label={t.waitingRoomLabel} className="divide-y divide-border">
               {waiting.map((e) => (
                 <Row
                   key={e.appointmentId}
@@ -172,28 +171,28 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                     </span>
                   }
                   detail={[
-                    e.isWalkIn ? 'Sans RDV' : `RDV ${formatTime(e.startsAt, tz)}`,
+                    e.isWalkIn ? t.walkInShort : t.appointmentAt(formatTime(e.startsAt, tz)),
                     typeLabel(e.appointmentTypeId),
-                    e.checkedInAt && `attend depuis ${durationSince(e.checkedInAt, now)}`,
+                    e.checkedInAt && t.waitingSince(durationSince(e.checkedInAt, now)),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                   badge={
                     e.group && (
                       <Badge tone={e.group === 'due' ? 'primary' : e.group === 'walk_in' ? 'warning' : 'neutral'}>
-                        {GROUP_LABEL[e.group]}
+                        {t.groups[e.group]}
                       </Badge>
                     )
                   }
                   actions={
                     <>
                       {can('start') ? (
-                        action(e, 'start', 'Appeler', 'primary', inConsultation !== null)
+                        action(e, 'start', t.call, 'primary', inConsultation !== null)
                       ) : (
                         // Le secrétariat installe le patient ; c'est le médecin qui l'appelle depuis son poste.
-                        <span className="text-xs text-ink-muted">Appel par le médecin</span>
+                        <span className="text-xs text-ink-muted">{t.calledByDoctor}</span>
                       )}
-                      {action(e, 'cancel', 'Reparti', 'ghost')}
+                      {action(e, 'cancel', t.left, 'ghost')}
                     </>
                   }
                 />
@@ -203,11 +202,11 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </Card>
 
         <Card>
-          <CardHeader title={`Attendus aujourd’hui (${expected.length})`} />
+          <CardHeader title={t.expected(expected.length)} />
           {expected.length === 0 ? (
-            <EmptyState icon={<Clock />} title="Plus aucun patient attendu" />
+            <EmptyState icon={<Clock />} title={t.noneExpected} />
           ) : (
-            <ul aria-label="Patients attendus" className="divide-y divide-border">
+            <ul aria-label={t.expectedLabel} className="divide-y divide-border">
               {expected.map((e) => (
                 <Row
                   key={e.appointmentId}
@@ -216,14 +215,14 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                   detail={typeLabel(e.appointmentTypeId) ?? ''}
                   badge={
                     <>
-                      <Badge tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Badge>
-                      {e.isLate && <Badge tone="danger">En retard</Badge>}
+                      <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
+                      {e.isLate && <Badge tone="danger">{t.late}</Badge>}
                     </>
                   }
                   actions={
                     <>
-                      {action(e, 'check-in', 'Arrivé', 'primary')}
-                      {e.isLate && action(e, 'no-show', 'Absent', 'ghost')}
+                      {action(e, 'check-in', t.arrived, 'primary')}
+                      {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
                     </>
                   }
                 />
@@ -270,11 +269,9 @@ function Row({
 }
 
 function LiveIndicator({ status }: { status: ReturnType<typeof useLiveStatus> }) {
-  const { label, dot } = {
-    live: { label: 'En direct', dot: 'bg-success' },
-    connecting: { label: 'Reconnexion…', dot: 'bg-warning' },
-    offline: { label: 'Hors ligne : actualisation périodique', dot: 'bg-danger' },
-  }[status];
+  const t = useText(commonText);
+  const label = t.live[status];
+  const dot = { live: 'bg-success', connecting: 'bg-warning', offline: 'bg-danger' }[status];
   return (
     <span className="flex items-center gap-2 text-xs text-ink-muted" role="status">
       <span className={`size-2 rounded-full ${dot}`} aria-hidden />

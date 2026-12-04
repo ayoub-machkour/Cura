@@ -25,9 +25,11 @@ import type { z } from 'zod';
 import { Alert } from '@/components/ui/alert';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
-import { UserFacingError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
-import { normalizePhone, stripEmpty } from '@cura/shared';
+import { normalizePhone, stripEmpty, validationText } from '@cura/shared';
+import { errorMessage } from '@/components/ui/feedback';
+import { useLocale, useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
 
@@ -49,11 +51,10 @@ export function applyServerErrors<T extends FieldValues>(form: UseFormReturn<T, 
   if (error instanceof ApiError) {
     const fields = Object.entries(error.fieldErrors).filter(([path]) => path in f.getValues());
     for (const [path, message] of fields) f.setError(path as Path<T>, { type: 'server', message });
-    if (fields.length === 0) f.setError('root.server', { type: 'server', message: error.message });
+    if (fields.length === 0) f.setError('root.server', { type: 'server', message: errorMessage(error) });
     return;
   }
-  const message = error instanceof UserFacingError ? error.message : 'Une erreur inattendue est survenue.';
-  f.setError('root.server', { type: 'server', message });
+  f.setError('root.server', { type: 'server', message: errorMessage(error) });
 }
 
 export function Form<TIn extends FieldValues, TOut>({
@@ -114,6 +115,7 @@ export function Field({
   className?: string;
 }) {
   const id = useId();
+  const locale = useLocale();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
@@ -131,7 +133,7 @@ export function Field({
       {children({ id, describedBy, invalid: Boolean(error) })}
       {error && (
         <p id={errorId} className="text-xs text-danger">
-          {error}
+          {validationText(error, locale)}
         </p>
       )}
       {hint && !error && (
@@ -196,12 +198,13 @@ export function NumberField(props: BoundProps & Omit<ComponentProps<typeof Input
 
 /** Téléphone : accepte « 06 12 34 56 78 », envoie +212612345678 (validé par PhoneE164). */
 export function PhoneField(props: BoundProps & Omit<ComponentProps<typeof Input>, 'name' | 'type'>) {
+  const t = useText(commonText);
   return (
     <TextField
       type="tel"
       autoComplete="tel"
       placeholder="06 12 34 56 78"
-      hint="Numéro marocain : fixe ou mobile"
+      hint={t.phoneHint}
       {...props}
       rules={{ ...props.rules, setValueAs: (v: string) => (typeof v === 'string' ? normalizePhone(v) : v) }}
     />

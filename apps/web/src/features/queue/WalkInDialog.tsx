@@ -9,16 +9,15 @@ import { doctorName } from '@/features/doctors/doctor-context';
 import { PatientIdentity, PatientPicker } from '@/features/patients/PatientPicker';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { queueText } from './text';
 
 /** Patient venu sans rendez-vous : 1) qui ? 2) pour quel soin ? → directement en salle d'attente. */
 export function WalkInDialog({ doctor, open, onOpenChange }: { doctor: DoctorDto; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useText(queueText);
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Patient sans rendez-vous"
-      description={`Entrée directe en salle d’attente · ${doctorName(doctor)}`}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange} title={t.walkIn} description={t.walkInDescription(doctorName(doctor))}>
       <WalkInFlow doctor={doctor} onDone={() => onOpenChange(false)} />
     </Dialog>
   );
@@ -43,8 +42,10 @@ function WalkInForm({
 }) {
   const api = useApi();
   const qc = useQueryClient();
+  const t = useText(queueText);
+  const tc = useText(commonText);
   const { data: types = [] } = useAppointmentTypes(doctor.id);
-  const options = types.filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.label} (${t.durationMinutes} min)` }));
+  const options = types.filter((s) => s.isActive).map((s) => ({ value: s.id, label: `${s.label} (${tc.minutes(s.durationMinutes)})` }));
   const form = useZodForm(CreateWalkInRequest, {
     defaultValues: { patientId: patient.id, doctorId: doctor.id, appointmentTypeId: '', note: '' },
   });
@@ -64,14 +65,14 @@ function WalkInForm({
       <div className="flex items-center justify-between gap-3 rounded-md bg-surface-muted px-3 py-2">
         <PatientIdentity patient={patient} />
         <Button variant="ghost" size="sm" onClick={onChangePatient}>
-          Changer
+          {tc.change}
         </Button>
       </div>
-      <SelectField name="appointmentTypeId" label="Soin" options={options} placeholder="Choisir…" required />
-      <TextareaField name="note" label="Note pour le médecin" hint="Facultatif, 500 caractères maximum" rows={2} />
+      <SelectField name="appointmentTypeId" label={t.service} options={options} placeholder={tc.choose} required />
+      <TextareaField name="note" label={t.noteForDoctor} hint={t.noteHint} rows={2} />
       <div className="flex justify-end gap-2">
         <Button type="submit" loading={form.formState.isSubmitting}>
-          Ajouter à la salle d’attente
+          {t.addToWaiting}
         </Button>
       </div>
     </Form>
