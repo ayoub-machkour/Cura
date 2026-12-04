@@ -14,19 +14,27 @@ import {
 } from "../constraints";
 import { IsoDateTime, PhoneE164, safeText, Uuid } from "../primitives";
 
-const Year = z
-  .number({ error: "Saisissez une année" })
-  .int("Année invalide")
-  .min(LIMITS.credentialYear.min, "Année invalide")
-  .max(LIMITS.credentialYear.max, "Année invalide");
+/** Champ facultatif : vide ou absent (formulaire) → null, comme l'API le renvoie. */
+const orNull = <T extends z.ZodType>(schema: T) =>
+  schema
+    .nullish()
+    .transform((v): z.output<T> | null => (v === undefined ? null : v));
 
-/** Texte facultatif : vide → null. */
-const optionalText = (max: number) =>
+const Year = orNull(
   z
-    .string()
-    .pipe(safeText(max))
-    .transform((v) => (v === "" ? null : v))
-    .nullable();
+    .number({ error: "Saisissez une année" })
+    .int("Année invalide")
+    .min(LIMITS.credentialYear.min, "Année invalide")
+    .max(LIMITS.credentialYear.max, "Année invalide"),
+);
+
+const optionalText = (max: number) =>
+  orNull(
+    z
+      .string()
+      .pipe(safeText(max))
+      .transform((v) => (v === "" ? null : v)),
+  );
 
 const requiredText = (min: number, max: number) =>
   z
@@ -41,9 +49,9 @@ export const DoctorCredential = z
     title: requiredText(LIMITS.credentialTitle.min, LIMITS.credentialTitle.max),
     /** « Faculté de médecine de Rabat », « CHU Ibn Rochd »… */
     institution: optionalText(LIMITS.credentialInstitution.max),
-    startYear: Year.nullable(),
+    startYear: Year,
     /** Expérience en cours : null. Diplôme : l'année d'obtention est startYear. */
-    endYear: Year.nullable(),
+    endYear: Year,
   })
   .refine(
     (c) =>
@@ -71,8 +79,8 @@ export const CabinetInfo = z
     ),
     /** « 3e étage, porte de gauche », « parking dans la cour »… */
     accessInfo: optionalText(LIMITS.cabinetAccessInfo.max),
-    phone: PhoneE164.nullable(),
-    location: GeoPoint.nullable(),
+    phone: orNull(PhoneE164),
+    location: orNull(GeoPoint),
   })
   .strict();
 export type CabinetInfo = z.infer<typeof CabinetInfo>;

@@ -1,4 +1,15 @@
-import { CalendarClock, CalendarDays, GitMerge, ListOrdered, type LucideIcon, Stethoscope, UserCog, Users, UsersRound } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarDays,
+  GitMerge,
+  IdCard,
+  ListOrdered,
+  type LucideIcon,
+  Stethoscope,
+  UserCog,
+  Users,
+  UsersRound,
+} from 'lucide-react';
 import type { StaffRole, StaffUser } from '@/features/auth/session';
 
 export interface NavItem {
@@ -20,6 +31,7 @@ export const NAVIGATION = [
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
   { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
+  { path: '/profil-medecin', label: 'Profil et cabinet', icon: IdCard, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
   { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },

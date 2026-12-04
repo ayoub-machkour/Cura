@@ -100,7 +100,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   it('médecin titulaire : ses soins et tarifs et son équipe, pas les créneaux ni le personnel', async () => {
     renderApp('/file', { user: USERS.doctor });
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs', 'Équipe']);
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs', 'Profil et cabinet', 'Équipe']);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
