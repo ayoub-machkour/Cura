@@ -1,25 +1,32 @@
+import { getDisplayLocale, INTL_LOCALE } from '../i18n/locale';
+
 /**
  * Dates et heures : toujours affichées dans le FUSEAU DU CABINET (celui du médecin),
  * jamais celui du poste, un poste mal réglé ne doit pas décaler l'agenda.
  */
 const cache = new Map<string, Intl.DateTimeFormat>();
-function formatter(timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = timeZone + JSON.stringify(options);
+/** Calculs (dates locales, minuit) : toujours en fr-FR. Affichage : `locale`, langue de l'utilisateur. */
+function formatter(timeZone: string, options: Intl.DateTimeFormatOptions, locale = 'fr-FR'): Intl.DateTimeFormat {
+  const key = locale + timeZone + JSON.stringify(options);
   let f = cache.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat('fr-FR', { timeZone, ...options });
+    f = new Intl.DateTimeFormat(locale, { timeZone, ...options });
     cache.set(key, f);
   }
   return f;
 }
+const display = (tz: string, options: Intl.DateTimeFormatOptions) => formatter(tz, options, INTL_LOCALE[getDisplayLocale()]);
+// Marques de direction (U+200E/U+200F) qu'ICU glisse dans les dates arabes : inutiles dans
+// une interface déjà orientée, et gênantes pour comparer ou copier.
+const clean = (s: string) => s.replace(/[‎‏]/g, '');
 
-export const formatTime = (iso: string | Date, tz: string) => formatter(tz, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+export const formatTime = (iso: string | Date, tz: string) => clean(display(tz, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)));
 
 export const formatDayLong = (iso: string | Date, tz: string) =>
-  formatter(tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+  clean(display(tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso)));
 
 export const formatDateShort = (iso: string | Date, tz: string) =>
-  formatter(tz, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+  clean(display(tz, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso)));
 
 /** Date de naissance (sans heure ni fuseau) : « 12/04/1990 ». */
 export const formatBirthDate = (isoDate: string) => {
@@ -34,12 +41,16 @@ export function ageFrom(isoDate: string, now = new Date()): number {
   return age;
 }
 
-/** « 5 min », « 1 h 20 » : durée lisible depuis un instant. */
+/** « 5 min », « 1 h 20 » (« 5 دقايق », « 1 ساعة و 20 ») : durée lisible depuis un instant. */
 export function durationSince(iso: string, now = new Date()): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
+  if (getDisplayLocale() === 'ar') {
+    if (minutes < 60) return `${minutes} دقيقة`;
+    return m === 0 ? `${h} ساعة` : `${h} ساعة و ${m}`;
+  }
+  if (minutes < 60) return `${minutes} min`;
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
 }
 
@@ -81,7 +92,11 @@ export function addDays(date: string, days: number): string {
 
 /** Prix en centimes → « 250,00 MAD ». */
 export const formatPrice = (cents: number, currency = 'MAD') =>
-  new Intl.NumberFormat('fr-MA', { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100);
+  clean(
+    new Intl.NumberFormat(getDisplayLocale() === 'ar' ? 'ar-MA' : 'fr-MA', { style: 'currency', currency, minimumFractionDigits: 2 }).format(
+      cents / 100,
+    ),
+  );
 
 /**
  * Saisie française d'une date (« 12/04/1990 », « 12-04-1990 », « 12.04.1990 ») → « 1990-04-12 ».
