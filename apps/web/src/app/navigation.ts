@@ -19,7 +19,7 @@ export const NAVIGATION = [
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
-  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'], notForReplacement: true },
+  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
   { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
   { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },

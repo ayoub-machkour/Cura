@@ -1,13 +1,17 @@
 import {
+  ACTIVITY_ACTION_LABELS,
   addDays,
   CreateInternRequest,
   CreateReplacementRequest,
   formatBirthDate,
+  formatDateShort,
+  formatTime,
   localDate,
   type PracticeAccessDto,
   UpdatePracticeAccessRequest,
 } from '@cura/shared';
-import { CalendarRange, GraduationCap, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
+import { CalendarRange, GraduationCap, History, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { Form, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -15,9 +19,10 @@ import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { LoadMore } from '@/components/ui/load-more';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
-import { useAddIntern, useAddReplacement, useEndAccess, useTeam, useUpdatePeriod } from './api';
+import { useActivity, useAddIntern, useAddReplacement, useEndAccess, useTeam, useUpdatePeriod } from './api';
 
 const STATUS: Record<PracticeAccessDto['status'], { label: string; tone: BadgeTone }> = {
   active: { label: 'En cours', tone: 'success' },
@@ -26,8 +31,7 @@ const STATUS: Record<PracticeAccessDto['status'], { label: string; tone: BadgeTo
 };
 const KIND = { replacement: 'Remplaçant', intern: 'Stagiaire' } as const;
 
-type DialogState =
-  { kind: 'replacement' | 'intern' } | { kind: 'period'; access: PracticeAccessDto } | { kind: 'end'; access: PracticeAccessDto } | null;
+type DialogState = { kind: 'replacement' | 'intern' } | { kind: 'period' | 'end' | 'activity'; access: PracticeAccessDto } | null;
 
 /**
  * Équipe du cabinet : le médecin titulaire, et les accès DATÉS des remplaçants et stagiaires.
@@ -110,17 +114,28 @@ export function TeamPage() {
                         {a.revokedAt && ' · arrêté avant la date prévue'}
                       </p>
                     </div>
-                    {a.status !== 'ended' && (
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'period', access: a })}>
-                          <CalendarRange className="size-3.5" aria-hidden />
-                          Modifier les dates
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'end', access: a })}>
-                          Mettre fin
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDialog({ kind: 'activity', access: a })}
+                        aria-label={`Activité de ${a.firstName} ${a.lastName}`}
+                      >
+                        <History className="size-3.5" aria-hidden />
+                        Activité
+                      </Button>
+                      {a.status !== 'ended' && (
+                        <>
+                          <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'period', access: a })}>
+                            <CalendarRange className="size-3.5" aria-hidden />
+                            Modifier les dates
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'end', access: a })}>
+                            Mettre fin
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -141,6 +156,57 @@ export function TeamPage() {
       <Dialog open={dialog?.kind === 'end'} onOpenChange={(o) => !o && close()} title="Mettre fin à l’accès" size="sm">
         {dialog?.kind === 'end' && <EndAccess access={dialog.access} onDone={close} />}
       </Dialog>
+      <Dialog
+        open={dialog?.kind === 'activity'}
+        onOpenChange={(o) => !o && close()}
+        title={
+          dialog?.kind === 'activity'
+            ? `Activité de ${dialog.access.kind === 'replacement' ? 'Dr ' : ''}${dialog.access.firstName} ${dialog.access.lastName}`
+            : ''
+        }
+        size="lg"
+      >
+        {dialog?.kind === 'activity' && <ActivityLog access={dialog.access} />}
+      </Dialog>
+    </div>
+  );
+}
+
+/**
+ * Journal d'un membre de l'équipe : ce qu'il a fait, quand, sur quel dossier (jamais les valeurs
+ * saisies). Un remplaçant agit sur votre agenda : ses actions restent distinctes des vôtres.
+ */
+function ActivityLog({ access }: { access: PracticeAccessDto }) {
+  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
+  const log = useActivity(access.id);
+  if (log.isError) return <ErrorState error={log.error} onRetry={() => void log.refetch()} />;
+  if (log.isPending) return <Spinner />;
+  const items = log.data.pages.flatMap((p) => p.data);
+  if (items.length === 0) {
+    return (
+      <EmptyState icon={<History />} title="Aucune action enregistrée">
+        Les dossiers créés ou modifiés, consultations, rendez-vous et tarifs apparaîtront ici.
+      </EmptyState>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <ul aria-label="Activité" className="max-h-[60vh] divide-y divide-border overflow-y-auto rounded-md border border-border">
+        {items.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5">
+            <span className="w-32 shrink-0 text-xs tabular-nums text-ink-muted">
+              {formatDateShort(a.at, tz)} {formatTime(a.at, tz)}
+            </span>
+            <span className="font-medium">{ACTIVITY_ACTION_LABELS[a.action]}</span>
+            {a.patient && (
+              <Link to={`/patients/${a.patient.id}`} className="text-primary hover:underline">
+                {a.patient.firstName} {a.patient.lastName}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      <LoadMore hasMore={log.hasNextPage} loading={log.isFetchingNextPage} onLoad={() => void log.fetchNextPage()} />
     </div>
   );
 }
@@ -190,7 +256,10 @@ function ReplacementForm({ onDone }: { onDone: () => void }) {
         onDone();
       }}
     >
-      <Alert>Pendant sa période, il consulte sur votre agenda et vos dossiers. Il ne gère ni les tarifs ni l’équipe.</Alert>
+      <Alert>
+        Pendant sa période, il a les mêmes droits que vous sur votre agenda, vos dossiers, vos soins et tarifs (pas sur l’équipe). Tout ce
+        qu’il fait est tracé à son nom (bouton « Activité »).
+      </Alert>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField name="firstName" label="Prénom" required />
         <TextField name="lastName" label="Nom" required />

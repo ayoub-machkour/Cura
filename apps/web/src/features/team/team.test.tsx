@@ -1,4 +1,4 @@
-import type { PatientDto, PracticeAccessDto, TeamDto } from '@cura/shared';
+import type { ActivityDto, PatientDto, PracticeAccessDto, TeamDto } from '@cura/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -114,6 +114,44 @@ describe('équipe', () => {
     expect(ended).toBe(false);
     await user.click(within(dialog).getByRole('button', { name: 'Mettre fin maintenant' }));
     await waitFor(() => expect(within(screen.getByRole('listitem', { name: 'Salma Bennani' })).getByText('Terminé')).toBeInTheDocument());
+  });
+
+  it('activité d’un remplaçant : ce qu’il a fait, quand, sur quel dossier ; page suivante', async () => {
+    const entry = (over: Partial<ActivityDto>): ActivityDto => ({
+      id: 'f0000000-0000-4000-8000-000000000001',
+      at: '2030-08-02T09:30:00Z',
+      action: 'appointment.started',
+      asReplacement: true,
+      patient: { id: 'bbbbbbbb-0000-4000-8000-000000000001', firstName: 'Amina', lastName: 'Tazi' },
+      ...over,
+    });
+    const cursors: (string | null)[] = [];
+    const { user } = renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([access({})]))),
+        http.get(api('/team/:id/activity'), ({ request }) => {
+          const cursor = new URL(request.url).searchParams.get('cursor');
+          cursors.push(cursor);
+          return HttpResponse.json(
+            cursor
+              ? page([entry({ id: 'f2', at: '2030-08-01T15:00:00Z', action: 'care.updated', patient: null })])
+              : { data: [entry({})], page: { limit: 30, nextCursor: 'next', hasMore: true } },
+          );
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Activité de Salma Bennani' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activité de Dr Salma Bennani' });
+    const first = await within(dialog).findByRole('listitem');
+    expect(first).toHaveTextContent('Consultation commencée');
+    expect(within(first).getByRole('link', { name: 'Amina Tazi' })).toHaveAttribute(
+      'href',
+      '/patients/bbbbbbbb-0000-4000-8000-000000000001',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /plus/i }));
+    expect(await within(dialog).findByText('Soin ou tarif modifié')).toBeInTheDocument();
+    expect(cursors).toEqual([null, 'next']);
   });
 
   it('remplaçant : la page Équipe lui est fermée', async () => {

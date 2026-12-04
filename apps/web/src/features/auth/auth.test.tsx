@@ -111,11 +111,11 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     expect(navLinks()).toEqual(expect.arrayContaining(['Équipe', 'Personnel', 'Créneaux', 'Soins et tarifs']));
   });
 
-  it('remplaçant : agenda du titulaire, sans tarifs ni équipe ; date de fin rappelée', async () => {
+  it('remplaçant : agenda du titulaire, soins et tarifs comme lui, pas l’équipe ; date de fin rappelée', async () => {
     renderApp('/file', { user: { ...USERS.doctor, doctorId: DOCTOR_2.id, access: { kind: 'replacement', endsOn: '2030-08-15' } } });
     expect(await screen.findByText('Accès remplaçant jusqu’au 15/08/2030')).toBeInTheDocument();
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument(); // l'agenda du titulaire, pas le sien
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher']);
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs']);
   });
 
   it('stagiaire : file, agenda et dossiers seulement', async () => {

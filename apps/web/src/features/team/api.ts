@@ -1,5 +1,13 @@
-import type { CreateInternRequest, CreateReplacementRequest, PracticeAccessDto, TeamDto, UpdatePracticeAccessRequest } from '@cura/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  ActivityDto,
+  CreateInternRequest,
+  CreateReplacementRequest,
+  Page,
+  PracticeAccessDto,
+  TeamDto,
+  UpdatePracticeAccessRequest,
+} from '@cura/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '@/lib/api/provider';
 
 const TEAM = ['team'] as const;
@@ -7,6 +15,18 @@ const TEAM = ['team'] as const;
 export function useTeam() {
   const api = useApi();
   return useQuery({ queryKey: TEAM, queryFn: ({ signal }) => api.get<TeamDto>('/team', undefined, signal) });
+}
+
+/** Ce qu'un membre de l'équipe a fait au cabinet (journal), plus récent d'abord. */
+export function useActivity(accessId: string) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...TEAM, accessId, 'activity'],
+    queryFn: ({ pageParam, signal }) => api.get<Page<ActivityDto>>(`/team/${accessId}/activity`, { cursor: pageParam, limit: 30 }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
+    gcTime: 0,
+  });
 }
 
 function useTeamMutation<T>(fn: (body: T) => Promise<PracticeAccessDto>) {
