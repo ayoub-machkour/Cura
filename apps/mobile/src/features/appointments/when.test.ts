@@ -1,3 +1,4 @@
+import { fr } from '@/i18n/fr';
 import { dateBlock, relativeDay } from './when';
 
 describe('dates des cartes', () => {
@@ -14,6 +15,6 @@ describe('dates des cartes', () => {
     ['2030-06-19T08:00:00.000Z', 'Hier'],
     ['2030-06-15T08:00:00.000Z', 'Il y a 5 jours'],
   ])('%s → %s', (iso, expected) => {
-    expect(relativeDay(iso, 'UTC', new Date('2030-06-20T09:00:00.000Z'))).toBe(expected);
+    expect(relativeDay(iso, 'UTC', fr.appointment, new Date('2030-06-20T09:00:00.000Z'))).toBe(expected);
   });
 });

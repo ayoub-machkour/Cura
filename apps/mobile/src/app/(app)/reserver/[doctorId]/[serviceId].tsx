@@ -5,6 +5,7 @@ import { BOOKING_DAYS, useDoctor, useLiveSlots, useServices } from '@/features/b
 import { buildDays, firstAvailableDay, type Period, slotsOfDay } from '@/features/booking/calendar';
 import { DateStrip, PeriodFilter, SlotGrid, Steps } from '@/features/booking/components';
 import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
+import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 
 /**
@@ -14,6 +15,7 @@ import { errorText } from '@/ui/errors';
 export default function ChooseSlot() {
   const { doctorId, serviceId } = useLocalSearchParams<{ doctorId: string; serviceId: string }>();
   const doctor = useDoctor(doctorId);
+  const t = useT();
   const service = useServices(doctorId).data?.find((s) => s.id === serviceId);
   const slots = useLiveSlots(doctor.data, serviceId);
   const [day, setDay] = useState<string | null>(null);
@@ -27,14 +29,16 @@ export default function ChooseSlot() {
   // Créneau choisi puis pris par quelqu'un d'autre (temps réel) : la sélection disparaît.
   const stillFree = selected && slots.data?.some((s) => s.id === selected.id) ? selected : null;
 
-  if (doctor.isPending || slots.isPending) return <Loading label="Recherche des créneaux libres…" />;
+  if (doctor.isPending || slots.isPending) return <Loading label={t.booking.searching} />;
 
   return (
     <Screen
       footer={
         stillFree && (
           <Button
-            title={`Continuer · ${formatDayLong(stillFree.startsAt, tz).replace(/ \d{4}$/, '')} à ${formatTime(stillFree.startsAt, tz)}`}
+            title={t.booking.continueAt(
+              t.common.at(formatDayLong(stillFree.startsAt, tz).replace(/ \d{4}$/, ''), formatTime(stillFree.startsAt, tz)),
+            )}
             onPress={() =>
               router.push({
                 pathname: '/reserver/confirmer',
@@ -46,9 +50,9 @@ export default function ChooseSlot() {
       }
     >
       <Steps current={3} />
-      <AppText variant="heading">Quand souhaitez-vous venir ?</AppText>
+      <AppText variant="heading">{t.booking.when}</AppText>
       {service && doctor.data && (
-        <AppText variant="muted">{`${service.label} · ${service.durationMinutes} min · Dr ${doctor.data.lastName}`}</AppText>
+        <AppText variant="muted">{`${service.label} · ${t.common.minutes(service.durationMinutes)} · ${t.common.doctor(doctor.data.lastName)}`}</AppText>
       )}
       {slots.isError && <Banner tone="danger" message={errorText(slots.error)} />}
 
@@ -65,17 +69,13 @@ export default function ChooseSlot() {
       {currentDay && <AppText variant="label">{formatDayLong(`${currentDay}T12:00:00Z`, 'UTC')}</AppText>}
       {visible.length === 0 ? (
         <EmptyState
-          title={days.every((d) => d.available === 0) ? 'Aucun créneau libre ces prochaines semaines' : 'Aucun créneau à ce moment'}
-          message={
-            days.every((d) => d.available === 0)
-              ? 'Appelez le cabinet : une place peut se libérer.'
-              : 'Essayez un autre jour ou un autre moment.'
-          }
+          title={days.every((d) => d.available === 0) ? t.booking.noSlotsWeeks : t.booking.noSlotsNow}
+          message={days.every((d) => d.available === 0) ? t.booking.callForPlace : t.booking.tryOther}
         />
       ) : (
         <SlotGrid slots={visible} tz={tz} selected={stillFree?.id ?? null} onSelect={setSelected} />
       )}
-      <AppText variant="small">Les disponibilités se mettent à jour en direct.</AppText>
+      <AppText variant="small">{t.booking.live}</AppText>
     </Screen>
   );
 }

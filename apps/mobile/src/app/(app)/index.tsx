@@ -9,17 +9,14 @@ import { type Scope, useAppointmentLabels, useMyAppointments, useMyRecord } from
 import { groupByPerson, type Person, peopleOf } from '@/features/appointments/people';
 import { useFamily } from '@/features/booking/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { type Messages, useT } from '@/i18n';
 import { useUser } from '@/lib/session';
-import { AppText, Banner, EmptyState, Loading, Screen } from '@/ui/components';
+import { AppText, Banner, EmptyState, Loading, Screen, useForwardChevron } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Chips, Segmented } from '@/ui/segmented';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 
 const ALL = 'all';
-const SCOPES = [
-  { value: 'upcoming', label: 'À venir' },
-  { value: 'past', label: 'Historique' },
-] as const;
 const TZ = 'Africa/Casablanca';
 
 /**
@@ -30,6 +27,7 @@ const TZ = 'Africa/Casablanca';
 export default function Home() {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
   const user = useUser();
   const me = useMyRecord();
   const family = useFamily();
@@ -40,14 +38,17 @@ export default function Home() {
   const label = useAppointmentLabels(appointments.data ?? []);
 
   // Identité connue dès la session : ses propres rendez-vous ne passent jamais pour ceux d'un proche.
-  const self = user.patientId ? { id: user.patientId, firstName: me.data?.firstName ?? 'Moi' } : null;
-  const people = peopleOf(self, family.data ?? []);
+  const self = user.patientId ? { id: user.patientId, firstName: me.data?.firstName ?? t.common.me } : null;
+  const people = peopleOf(self, family.data ?? [], { me: t.common.me, aRelative: t.common.aRelative, relation: t.relation });
   const hasFamily = people.length > 1;
   const selected = people.find((p) => p.id === who);
   const items = (appointments.data ?? []).filter((a) => a.status !== 'cancelled' && (!selected || a.patientId === selected.id));
-  const groups = groupByPerson(items, people);
-  const bellLabel =
-    unread > 0 ? `Ouvrir les notifications (${unreadBadge(unread)} non lue${unread > 1 ? 's' : ''})` : 'Ouvrir les notifications';
+  const groups = groupByPerson(items, people, t.common.aRelative);
+  const bellLabel = t.home.openNotifications(unread > 0 ? unreadBadge(unread) : null, unread);
+  const scopes = [
+    { value: 'upcoming', label: t.home.upcoming },
+    { value: 'past', label: t.home.past },
+  ] as const;
 
   return (
     <Screen>
@@ -56,8 +57,8 @@ export default function Home() {
           <AppText variant="small" style={{ textTransform: 'capitalize' }}>
             {formatDayLong(new Date(), TZ)}
           </AppText>
-          <AppText variant="title">{me.data ? `Bonjour ${me.data.firstName}` : 'Bonjour'}</AppText>
-          <AppText variant="muted">{hasFamily ? 'Vos rendez-vous et ceux de vos proches.' : 'Vos rendez-vous.'}</AppText>
+          <AppText variant="title">{t.home.hello(me.data?.firstName ?? null)}</AppText>
+          <AppText variant="muted">{hasFamily ? t.home.subtitleFamily : t.home.subtitle}</AppText>
         </View>
         {/* Le profil est déjà dans la barre du bas : en haut, la cloche (comme les applications usuelles). */}
         <Pressable
@@ -80,23 +81,20 @@ export default function Home() {
 
       {hasFamily && (
         <Chips
-          label="Afficher les rendez-vous de"
-          options={[{ value: ALL, label: 'Tout le monde' }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+          label={t.home.showFor}
+          options={[{ value: ALL, label: t.home.everyone }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
           value={selected ? who : ALL}
           onChange={setWho}
         />
       )}
-      <Segmented options={SCOPES} value={scope} onChange={setScope} />
+      <Segmented options={scopes} value={scope} onChange={setScope} />
 
       {appointments.isPending ? (
         <Loading />
       ) : appointments.isError ? (
         <Banner tone="danger" message={errorText(appointments.error)} />
       ) : groups.length === 0 ? (
-        <EmptyState
-          title={emptyTitle(scope, selected)}
-          message={scope === 'upcoming' ? 'Réservez en quelques secondes, pour vous ou un proche.' : undefined}
-        />
+        <EmptyState title={emptyTitle(scope, selected, t)} message={scope === 'upcoming' ? t.home.emptyUpcomingHint : undefined} />
       ) : (
         <View style={{ gap: space.xl }}>
           {groups.map((g) => (
@@ -120,11 +118,13 @@ export default function Home() {
 function BookAction({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
+  const chevron = useForwardChevron();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Prendre rendez-vous"
-      accessibilityHint="Vous ou un proche, en quelques secondes"
+      accessibilityLabel={t.home.book}
+      accessibilityHint={t.home.bookHint}
       onPress={onPress}
       style={({ pressed }) => [s.book, pressed && { opacity: 0.9 }]}
     >
@@ -132,10 +132,10 @@ function BookAction({ onPress }: { onPress: () => void }) {
         <Ionicons name="add" size={26} color={colors.onHero} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={s.bookTitle}>Prendre rendez-vous</Text>
-        <Text style={s.bookSubtitle}>Vous ou un proche, en quelques secondes</Text>
+        <Text style={s.bookTitle}>{t.home.book}</Text>
+        <Text style={s.bookSubtitle}>{t.home.bookHint}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={22} color={colors.onHero} />
+      <Ionicons name={chevron} size={22} color={colors.onHero} />
     </Pressable>
   );
 }
@@ -185,9 +185,9 @@ const useS = makeStyles((colors) => ({
   bookSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 13 },
 }));
 
-function emptyTitle(scope: Scope, person: Person | undefined): string {
-  if (!person || person.relation === null) return scope === 'upcoming' ? 'Aucun rendez-vous à venir' : 'Aucune visite pour le moment';
-  return scope === 'upcoming' ? `Aucun rendez-vous à venir pour ${person.firstName}` : `Aucune visite pour ${person.firstName}`;
+function emptyTitle(scope: Scope, person: Person | undefined, t: Messages): string {
+  const firstName = !person || person.relation === null ? null : person.firstName;
+  return scope === 'upcoming' ? t.home.emptyUpcoming(firstName) : t.home.emptyPast(firstName);
 }
 
 function PersonSection({
@@ -204,8 +204,9 @@ function PersonSection({
   label: (a: AppointmentDto) => AppointmentLabels;
 }) {
   const { colors } = useTheme();
+  const t = useT();
   return (
-    <View accessibilityLabel={`Rendez-vous : ${person.name}`} style={{ gap: space.md }}>
+    <View accessibilityLabel={t.home.sectionOf(person.name)} style={{ gap: space.md }}>
       {showHeader && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <View

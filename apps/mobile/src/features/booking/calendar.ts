@@ -2,15 +2,11 @@
  * Calendrier de réservation, fonctions PURES (testées sans écran).
  * Tout est calculé dans le FUSEAU DU CABINET : un patient en voyage voit les heures du cabinet.
  */
-import { addDays, localDate, type SlotDto } from '@cura/shared';
+import { addDays, getDisplayLocale, INTL_LOCALE, localDate, type SlotDto } from '@cura/shared';
 
 export type Period = 'all' | 'morning' | 'afternoon';
 
-export const PERIODS: readonly { value: Period; label: string }[] = [
-  { value: 'all', label: 'Toute la journée' },
-  { value: 'morning', label: 'Matin' },
-  { value: 'afternoon', label: 'Après-midi' },
-];
+export const PERIODS: readonly Period[] = ['all', 'morning', 'afternoon'];
 
 export interface CalendarDay {
   date: string; // YYYY-MM-DD, jour du cabinet
@@ -38,7 +34,9 @@ export function buildDays(slots: readonly SlotDto[], tz: string, from: string, c
     const date = addDays(from, i);
     // Midi UTC : jamais de bascule de jour, quel que soit le fuseau d'affichage.
     const noon = new Date(`${date}T12:00:00Z`);
-    const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...o }).format(noon);
+    // Libellés dans la langue de l'application (« lun. » ou « الاثنين »), sans marques de direction.
+    const part = (o: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(INTL_LOCALE[getDisplayLocale()], { timeZone: 'UTC', ...o }).format(noon).replace(/[‎‏]/g, '');
     return {
       date,
       weekday: part({ weekday: 'short' }),

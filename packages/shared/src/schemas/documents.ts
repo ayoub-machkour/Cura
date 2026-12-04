@@ -1,3 +1,4 @@
+import { getDisplayLocale } from '../i18n/locale';
 /**
  * Documents du dossier patient (ordonnances, analyses, imagerie…), déposés par le patient
  * (pour lui ou un proche) ou par le médecin. Mêmes règles d'accès que les données de santé :
@@ -74,7 +75,7 @@ export const DocumentParams = z.object({ id: Uuid, documentId: Uuid });
 
 /** « 850 Ko », « 2,4 Mo », « 1,2 Go » (unités binaires, comme les téléphones). */
 export function formatFileSize(bytes: number): string {
-  const units = ['octets', 'Ko', 'Mo', 'Go'] as const;
+  const units = getDisplayLocale() === 'ar' ? (['بايت', 'كيلو', 'ميغا', 'جيغا'] as const) : (['octets', 'Ko', 'Mo', 'Go'] as const);
   let value = bytes;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {

@@ -1,5 +1,5 @@
 import type { NotificationKindValue } from '../constraints';
-import { getDisplayLocale, type Locale } from '../i18n/locale';
+import { arCount, getDisplayLocale, type Locale } from '../i18n/locale';
 import { formatDateShort, formatDayLong, formatTime } from './dates';
 
 export interface NotificationView {
@@ -63,8 +63,11 @@ export function formatTimeAgo(iso: string, tz: string, now: Date = new Date()): 
   const at = ar ? 'على' : 'à';
   const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) return ar ? 'دابا' : 'à l’instant';
-  if (minutes < 60) return ar ? `هادي ${minutes} دقيقة` : `il y a ${minutes} min`;
-  if (minutes < 6 * 60) return ar ? `هادي ${Math.floor(minutes / 60)} ساعة` : `il y a ${Math.floor(minutes / 60)} h`;
+  if (minutes < 60) return ar ? `هادي ${minutes} ${arCount(minutes, 'دقيقة', 'دقايق')}` : `il y a ${minutes} min`;
+  if (minutes < 6 * 60) {
+    const h = Math.floor(minutes / 60);
+    return ar ? `هادي ${h} ${arCount(h, 'ساعة', 'سوايع')}` : `il y a ${h} h`;
+  }
   const day = (d: string | Date) => formatDateShort(d, tz);
   if (day(iso) === day(now)) return `${ar ? 'اليوم' : 'aujourd’hui'} ${at} ${formatTime(iso, tz)}`;
   if (day(iso) === day(new Date(now.getTime() - 86_400_000))) return `${ar ? 'البارح' : 'hier'} ${at} ${formatTime(iso, tz)}`;

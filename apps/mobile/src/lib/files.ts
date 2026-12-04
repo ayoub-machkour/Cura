@@ -11,6 +11,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { cacheDirectory, deleteAsync, downloadAsync, FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
+import { UserFacingError } from './errors';
 
 export interface PickedFile {
   uri: string;
@@ -20,18 +21,19 @@ export interface PickedFile {
   size: number | null;
 }
 
-export class UnsupportedPickError extends Error {
+export class UnsupportedPickError extends UserFacingError {
   constructor() {
-    super('Formats acceptés : PDF, JPG ou PNG.');
+    super('Formats acceptés : PDF, JPG ou PNG.', 'fileFormats');
   }
 }
 
-export class PermissionDeniedError extends Error {
+export class PermissionDeniedError extends UserFacingError {
   constructor(what: 'camera' | 'photos') {
     super(
       what === 'camera'
         ? 'Autorisez l’accès à l’appareil photo dans les réglages du téléphone pour photographier un document.'
         : 'Autorisez l’accès aux photos dans les réglages du téléphone pour choisir une image.',
+      what === 'camera' ? 'cameraDenied' : 'photosDenied',
     );
   }
 }

@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { formatTime, type SlotDto } from '@cura/shared';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useT } from '@/i18n';
+import { useForwardChevron } from '@/ui/components';
 import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 import { type CalendarDay, type Period, PERIODS } from './calendar';
 
@@ -8,9 +10,10 @@ import { type CalendarDay, type Period, PERIODS } from './calendar';
 export function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
   const { colors, text } = useTheme();
   const styles = useStyles();
-  const labels = ['Médecin', 'Soin', 'Date', 'Confirmation'];
+  const t = useT();
+  const labels = t.booking.steps;
   return (
-    <View accessibilityLabel={`Étape ${current} sur 4 : ${labels[current - 1]}`} style={styles.steps}>
+    <View accessibilityLabel={t.booking.stepOf(current, labels[current - 1] ?? '')} style={styles.steps}>
       {labels.map((label, i) => (
         <View key={label} style={styles.step}>
           <View style={[styles.stepBar, i < current && styles.stepBarDone]} />
@@ -25,6 +28,7 @@ export function Steps({ current }: { current: 1 | 2 | 3 | 4 }) {
 export function ChoiceCard({ title, subtitle, aside, onPress }: { title: string; subtitle?: string; aside?: string; onPress: () => void }) {
   const { colors, text } = useTheme();
   const styles = useStyles();
+  const chevron = useForwardChevron();
   return (
     <Pressable
       accessibilityRole="button"
@@ -37,7 +41,7 @@ export function ChoiceCard({ title, subtitle, aside, onPress }: { title: string;
         {subtitle && <Text style={text.muted}>{subtitle}</Text>}
       </View>
       {aside && <Text style={[text.label, { color: colors.primary }]}>{aside}</Text>}
-      <Ionicons name="chevron-forward" size={20} color={colors.inkSubtle} />
+      <Ionicons name={chevron} size={20} color={colors.inkSubtle} />
     </Pressable>
   );
 }
@@ -54,6 +58,7 @@ export function DateStrip({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const t = useT();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: space.xs }}>
       {days.map((d) => {
@@ -63,7 +68,7 @@ export function DateStrip({
           <Pressable
             key={d.date}
             accessibilityRole="button"
-            accessibilityLabel={`${d.weekday} ${d.dayOfMonth} ${d.month}, ${full ? 'complet' : `${d.available} créneau${d.available > 1 ? 'x' : ''} libre${d.available > 1 ? 's' : ''}`}`}
+            accessibilityLabel={t.booking.dayA11y(`${d.weekday} ${d.dayOfMonth} ${d.month}`, d.available)}
             accessibilityState={{ selected: isSelected, disabled: full }}
             disabled={full}
             onPress={() => onSelect(d.date)}
@@ -73,7 +78,7 @@ export function DateStrip({
             <Text style={[styles.dayNum, isSelected && styles.onSelected]}>{d.dayOfMonth}</Text>
             <Text style={[styles.dayMonth, isSelected && styles.onSelected]}>{d.month}</Text>
             <Text style={[styles.dayCount, isSelected && styles.onSelected, full && { color: colors.inkSubtle }]}>
-              {full ? 'Complet' : `${d.available} libre${d.available > 1 ? 's' : ''}`}
+              {full ? t.booking.full : t.booking.free(d.available)}
             </Text>
           </Pressable>
         );
@@ -86,20 +91,22 @@ export function DateStrip({
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const { colors, text } = useTheme();
   const styles = useStyles();
+  const t = useT();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Moment de la journée" style={styles.segments}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t.booking.periodLabel} style={styles.segments}>
       {PERIODS.map((p) => {
-        const selected = p.value === value;
+        const selected = p === value;
+        const label = t.booking.periods[p];
         return (
           <Pressable
-            key={p.value}
+            key={p}
             accessibilityRole="radio"
-            accessibilityLabel={p.label}
+            accessibilityLabel={label}
             accessibilityState={{ checked: selected }}
-            onPress={() => onChange(p.value)}
+            onPress={() => onChange(p)}
             style={[styles.segment, selected && styles.segmentSelected]}
           >
-            <Text style={[text.small, { color: selected ? colors.primary : colors.inkMuted, fontWeight: '600' }]}>{p.label}</Text>
+            <Text style={[text.small, { color: selected ? colors.primary : colors.inkMuted, fontWeight: '600' }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -120,6 +127,7 @@ export function SlotGrid({
   onSelect: (slot: SlotDto) => void;
 }) {
   const styles = useStyles();
+  const t = useT();
   return (
     <View style={styles.grid}>
       {slots.map((s) => {
@@ -129,7 +137,7 @@ export function SlotGrid({
           <Pressable
             key={s.id}
             accessibilityRole="button"
-            accessibilityLabel={`Créneau de ${time}`}
+            accessibilityLabel={t.booking.slotA11y(time)}
             accessibilityState={{ selected: isSelected }}
             onPress={() => onSelect(s)}
             style={[styles.slot, isSelected && styles.slotSelected]}

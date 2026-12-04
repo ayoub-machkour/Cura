@@ -1,4 +1,4 @@
-import { getDisplayLocale, INTL_LOCALE } from '../i18n/locale';
+import { arCount, getDisplayLocale, INTL_LOCALE } from '../i18n/locale';
 
 /**
  * Dates et heures : toujours affichées dans le FUSEAU DU CABINET (celui du médecin),
@@ -47,8 +47,9 @@ export function durationSince(iso: string, now = new Date()): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (getDisplayLocale() === 'ar') {
-    if (minutes < 60) return `${minutes} دقيقة`;
-    return m === 0 ? `${h} ساعة` : `${h} ساعة و ${m}`;
+    if (minutes < 60) return `${minutes} ${arCount(minutes, 'دقيقة', 'دقايق')}`;
+    const hours = `${h} ${arCount(h, 'ساعة', 'سوايع')}`;
+    return m === 0 ? hours : `${hours} و ${m}`;
   }
   if (minutes < 60) return `${minutes} min`;
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;

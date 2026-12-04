@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextProps, View, type ViewProps } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRtl, useT } from '@/i18n';
 import { makeStyles, type Palette, radius, space, type TextVariant, TOUCH_MIN, useTheme } from './theme';
 
 /**
@@ -46,6 +47,11 @@ const buttonColors = (colors: Palette) => ({
   outlineLight: { bg: 'transparent', pressed: 'rgba(255,255,255,0.15)', fg: colors.onHero, border: 'rgba(255,255,255,0.6)' },
 });
 export type ButtonVariant = keyof ReturnType<typeof buttonColors>;
+
+/** Flèche « suivant » : vers la gauche en darija (lecture de droite à gauche). */
+export function useForwardChevron(): 'chevron-forward' | 'chevron-back' {
+  return useRtl() ? 'chevron-back' : 'chevron-forward';
+}
 
 /** Bouton : zone tactile ≥ 48, état de chargement qui bloque les doubles appuis. */
 export function Button({
@@ -140,11 +146,12 @@ export function Banner({
   );
 }
 
-export function Loading({ label = 'Chargement…' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   const { colors } = useTheme();
+  const t = useT();
   const styles = useStyles();
   return (
-    <View style={styles.center} accessibilityLabel={label} accessibilityRole="progressbar">
+    <View style={styles.center} accessibilityLabel={label ?? t.common.loading} accessibilityRole="progressbar">
       <ActivityIndicator color={colors.primary} size="large" />
     </View>
   );

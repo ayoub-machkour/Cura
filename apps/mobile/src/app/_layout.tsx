@@ -1,17 +1,18 @@
-import '@/lib/zod-locale';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { restoreLocale, useRtl, useT } from '@/i18n';
 import { restoreAppearance } from '@/lib/appearance';
 import { AppProviders, useSession } from '@/lib/session';
 import { Loading } from '@/ui/components';
 import { LaunchScreen } from '@/ui/LaunchScreen';
 import { useTheme } from '@/ui/theme';
 
-// Apparence choisie dans le Profil, reprise pendant que l'écran de lancement est affiché.
-void restoreAppearance();
+// Apparence et langue choisies dans le Profil, reprises pendant que l'écran de lancement est affiché.
+const preferences = Promise.all([restoreAppearance(), restoreLocale()]);
 
 /**
  * Deux zones : non connecté (accueil, connexion, inscription, activation) et connecté (onglets).
@@ -19,13 +20,20 @@ void restoreAppearance();
  */
 function RootNavigator() {
   const { state } = useSession();
+  const t = useT();
+  const rtl = useRtl();
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    void preferences.finally(() => setRestored(true));
+  }, []);
   const loading = state.status === 'loading';
   return (
-    <>
-      {loading ? <Loading label="Ouverture de votre espace…" /> : <Routes signedIn={state.status === 'signedIn'} />}
-      {/* Logo animé au lancement, par-dessus, jusqu'à ce que la session soit ouverte. */}
-      <LaunchScreen ready={!loading} />
-    </>
+    // Sens de lecture de toute l'application : de droite à gauche en darija (appliqué aussitôt).
+    <View testID="app-root" style={{ flex: 1, direction: rtl ? 'rtl' : 'ltr' }}>
+      {loading ? <Loading label={t.launch.opening} /> : <Routes signedIn={state.status === 'signedIn'} />}
+      {/* Logo animé au lancement, par-dessus, jusqu'à ce que la session et les préférences soient prêtes. */}
+      <LaunchScreen ready={!loading && restored} />
+    </View>
   );
 }
 

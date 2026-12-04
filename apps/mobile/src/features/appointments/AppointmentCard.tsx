@@ -4,23 +4,22 @@ import { formatDayLong, formatTime } from '@cura/shared';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { AppText, Badge, Banner, Button, Card, type Tone } from '@/ui/components';
+import { useRtl, useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 import { useAppointmentAction, useQueuePosition } from './api';
 import { dateBlock, relativeDay } from './when';
 
-/** Statuts vus par le patient (formulés pour lui, pas pour le cabinet). */
-export const PATIENT_STATUS: Record<AppointmentStatus, { label: string; tone: Tone }> = {
-  scheduled: { label: 'À confirmer', tone: 'warning' },
-  confirmed: { label: 'Confirmé', tone: 'success' },
-  checked_in: { label: 'En salle d’attente', tone: 'info' },
-  in_consultation: { label: 'En consultation', tone: 'primary' },
-  completed: { label: 'Terminé', tone: 'neutral' },
-  cancelled: { label: 'Annulé', tone: 'neutral' },
-  no_show: { label: 'Absent', tone: 'danger' },
+/** Statuts vus par le patient (formulés pour lui, pas pour le cabinet) : couleur ; texte dans Messages. */
+export const PATIENT_STATUS_TONE: Record<AppointmentStatus, Tone> = {
+  scheduled: 'warning',
+  confirmed: 'success',
+  checked_in: 'info',
+  in_consultation: 'primary',
+  completed: 'neutral',
+  cancelled: 'neutral',
+  no_show: 'danger',
 };
-/** Rendez-vous resté « à confirmer » ou « confirmé » mais dont l'heure est passée. */
-const PAST = { label: 'Passé', tone: 'neutral' } as const;
 
 export interface AppointmentLabels {
   doctor: string;
@@ -43,44 +42,51 @@ export function AppointmentCard({
 }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
+  // L'écriture arabe est liée : jamais d'espacement entre les lettres.
+  const joined = useRtl() ? { letterSpacing: 0 } : null;
   const action = useAppointmentAction();
   const tz = labels.timezone;
   // Heure de référence figée à l'affichage (pas d'horloge lue pendant le rendu).
   const [now] = useState(() => new Date());
   const isPast = new Date(a.startsAt).getTime() <= now.getTime();
   const canAct = CAN_ACT.has(a.status) && !isPast;
-  const status = CAN_ACT.has(a.status) && isPast ? PAST : PATIENT_STATUS[a.status];
+  // Resté « à confirmer » ou « confirmé » mais dont l'heure est passée : « Passé ».
+  const status =
+    CAN_ACT.has(a.status) && isPast
+      ? { label: t.appointment.past, tone: 'neutral' as Tone }
+      : { label: t.appointment.status[a.status], tone: PATIENT_STATUS_TONE[a.status] };
   const isToday = new Date(a.startsAt).toDateString() === now.toDateString();
   const queue = useQueuePosition(isToday && a.status === 'checked_in' ? a.id : undefined);
   const pending = action.isPending && action.variables?.id === a.id;
   const muted = a.status === 'cancelled' || a.status === 'no_show';
-  const time = a.slotId ? formatTime(a.startsAt, tz) : 'Sans rendez-vous';
+  const time = a.slotId ? formatTime(a.startsAt, tz) : t.appointment.walkIn;
   const block = dateBlock(a.startsAt, tz);
 
   const cancel = () =>
-    Alert.alert('Annuler ce rendez-vous ?', `${labels.service} · ${formatDayLong(a.startsAt, tz)} à ${formatTime(a.startsAt, tz)}`, [
-      { text: 'Garder', style: 'cancel' },
-      {
-        text: 'Annuler le rendez-vous',
-        style: 'destructive',
-        onPress: () => action.mutate({ id: a.id, action: 'cancel', version: a.version }),
-      },
-    ]);
+    Alert.alert(
+      t.appointment.cancelTitle,
+      `${labels.service} · ${t.common.at(formatDayLong(a.startsAt, tz), formatTime(a.startsAt, tz))}`,
+      [
+        { text: t.common.keep, style: 'cancel' },
+        {
+          text: t.appointment.cancelConfirm,
+          style: 'destructive',
+          onPress: () => action.mutate({ id: a.id, action: 'cancel', version: a.version }),
+        },
+      ],
+    );
 
   const feedback = (
     <>
       {a.status === 'checked_in' && queue.data && (
         <Banner
           tone="info"
-          title="Vous êtes en salle d’attente"
-          message={
-            queue.data.patientsAhead === 0
-              ? 'C’est bientôt votre tour.'
-              : `${queue.data.patientsAhead} patient${(queue.data.patientsAhead ?? 0) > 1 ? 's' : ''} avant vous.`
-          }
+          title={t.appointment.inWaitingRoom}
+          message={queue.data.patientsAhead === 0 ? t.appointment.soon : t.appointment.ahead(queue.data.patientsAhead ?? 0)}
         />
       )}
-      {a.status === 'in_consultation' && <Banner tone="success" message="Le médecin vous reçoit." />}
+      {a.status === 'in_consultation' && <Banner tone="success" message={t.appointment.withDoctor} />}
       {action.isError && action.variables?.id === a.id && <Banner tone="danger" message={errorText(action.error)} />}
     </>
   );
@@ -90,7 +96,7 @@ export function AppointmentCard({
         {a.status === 'scheduled' && (
           <View style={{ flex: 1 }}>
             <Button
-              title="Confirmer"
+              title={t.appointment.confirm}
               variant={light ? 'light' : 'primary'}
               loading={pending && action.variables?.action === 'confirm'}
               onPress={() => action.mutate({ id: a.id, action: 'confirm', version: a.version })}
@@ -98,17 +104,17 @@ export function AppointmentCard({
           </View>
         )}
         <View style={{ flex: 1 }}>
-          <Button title="Annuler" variant={light ? 'outlineLight' : 'secondary'} disabled={pending} onPress={cancel} />
+          <Button title={t.common.cancel} variant={light ? 'outlineLight' : 'secondary'} disabled={pending} onPress={cancel} />
         </View>
       </View>
     );
-  const a11y = `Rendez-vous ${labels.service} le ${formatDayLong(a.startsAt, tz)} à ${formatTime(a.startsAt, tz)}`;
+  const a11y = t.appointment.a11y(labels.service, formatDayLong(a.startsAt, tz), formatTime(a.startsAt, tz));
 
   if (highlight) {
     return (
       <View accessibilityLabel={a11y} style={s.hero}>
         <View style={s.rowBetween}>
-          <Text style={s.heroEyebrow}>Prochain rendez-vous</Text>
+          <Text style={[s.heroEyebrow, joined]}>{t.appointment.next}</Text>
           <View style={s.heroPill}>
             <Text style={s.heroPillText}>{status.label}</Text>
           </View>
@@ -116,10 +122,10 @@ export function AppointmentCard({
         <View style={{ flexDirection: 'row', gap: space.lg, alignItems: 'center' }}>
           <View style={s.heroDate}>
             <Text style={s.heroDay}>{block.day}</Text>
-            <Text style={s.heroMonth}>{block.month}</Text>
+            <Text style={[s.heroMonth, joined]}>{block.month}</Text>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={s.heroWhen}>{relativeDay(a.startsAt, tz, now)}</Text>
+            <Text style={s.heroWhen}>{relativeDay(a.startsAt, tz, t.appointment, now)}</Text>
             <Text style={s.heroTime}>{time}</Text>
             <Text style={s.heroDayLong}>{formatDayLong(a.startsAt, tz)}</Text>
           </View>
@@ -129,7 +135,7 @@ export function AppointmentCard({
           <Ionicons name="medkit-outline" size={18} color={colors.onHero} />
           <Text style={s.heroService}>{`${labels.service} · ${labels.doctor}`}</Text>
         </View>
-        {labels.forWhom && <Text style={s.heroFor}>{`Pour ${labels.forWhom}`}</Text>}
+        {labels.forWhom && <Text style={s.heroFor}>{t.common.forWhom(labels.forWhom)}</Text>}
         {feedback}
         {actions(true)}
       </View>
@@ -152,7 +158,7 @@ export function AppointmentCard({
             {time}
           </AppText>
           <AppText variant="muted">{`${labels.service} · ${labels.doctor}`}</AppText>
-          {labels.forWhom && <AppText variant="small">{`Pour ${labels.forWhom}`}</AppText>}
+          {labels.forWhom && <AppText variant="small">{t.common.forWhom(labels.forWhom)}</AppText>}
         </View>
       </View>
       {feedback}

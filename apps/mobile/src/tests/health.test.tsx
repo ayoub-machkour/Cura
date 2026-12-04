@@ -199,7 +199,7 @@ describe('santé', () => {
     await user.press(screen.getByRole('button', { name: /^Supprimer la mesure du / }));
     const buttons = alert.mock.calls.at(-1)![2]!;
     await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
-    await waitFor(() => expect(screen.getByLabelText('IMC : non renseigné')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByLabelText('IMC : Non renseigné')).toBeOnTheScreen());
   });
 
   it('un parent consulte le profil de son enfant', async () => {

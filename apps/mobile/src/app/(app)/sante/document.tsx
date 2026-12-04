@@ -1,20 +1,23 @@
-import { DOCUMENT_CATEGORIES, DOCUMENT_CATEGORY_LABELS, type DocumentMimeType, titleFromFileName, UploadDocumentQuery } from '@cura/shared';
+import { DOCUMENT_CATEGORIES, type DocumentMimeType, labelsFor, titleFromFileName, UploadDocumentQuery } from '@cura/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image, View } from 'react-native';
 import { useUploadDocument } from '@/features/documents/api';
+import { useLocale, useT } from '@/i18n';
 import { AppText, Card, Screen } from '@/ui/components';
 import { ChoiceField, DateField, Form, SubmitButton, TextField, useZodForm } from '@/ui/form';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 
-type Params = { patientId: string; who: string; uri: string; name: string; mimeType: DocumentMimeType };
-const CATEGORIES = DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: DOCUMENT_CATEGORY_LABELS[c] }));
+type Params = { patientId: string; who: string; self?: string; uri: string; name: string; mimeType: DocumentMimeType };
 
 /** Dernière étape de l'ajout : aperçu, titre, catégorie, date ; puis envoi au dossier. */
 export default function NewDocumentScreen() {
   const { colors } = useTheme();
   const s = useS();
   const p = useLocalSearchParams<Params>();
+  const t = useT();
+  const labels = labelsFor(useLocale());
+  const categories = DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: labels.documentCategory[c] }));
   const upload = useUploadDocument(p.patientId);
   const isImage = p.mimeType !== 'application/pdf';
   const form = useZodForm(UploadDocumentQuery, {
@@ -23,12 +26,10 @@ export default function NewDocumentScreen() {
 
   return (
     <Screen>
-      <AppText variant="muted">
-        {p.who === 'Moi' ? 'Ajouté à votre dossier, visible par votre médecin.' : `Ajouté au dossier de ${p.who}, visible par son médecin.`}
-      </AppText>
+      <AppText variant="muted">{t.health.documentIntro(p.self === '1' ? null : p.who)}</AppText>
       <View style={s.preview}>
         {isImage ? (
-          <Image source={{ uri: p.uri }} style={s.image} resizeMode="contain" accessibilityLabel="Aperçu du document" />
+          <Image source={{ uri: p.uri }} style={s.image} resizeMode="contain" accessibilityLabel={t.health.preview} />
         ) : (
           <View style={s.pdf}>
             <Ionicons name="document-text-outline" size={36} color={colors.primary} />
@@ -40,12 +41,18 @@ export default function NewDocumentScreen() {
       </View>
       <Card>
         <Form form={form}>
-          <TextField name="title" label="Titre" placeholder="ex. Ordonnance du Dr Benali" autoCapitalize="sentences" maxLength={120} />
-          <ChoiceField name="category" label="Catégorie" options={CATEGORIES} />
-          <DateField name="documentDate" label="Date du document" hint="Facultatif : date de l’ordonnance, du bilan…" />
+          <TextField
+            name="title"
+            label={t.health.docTitle}
+            placeholder={t.health.docTitlePlaceholder}
+            autoCapitalize="sentences"
+            maxLength={120}
+          />
+          <ChoiceField name="category" label={t.health.category} options={categories} />
+          <DateField name="documentDate" label={t.health.documentDate} hint={t.health.documentDateHint} />
           <SubmitButton
             form={form}
-            title="Envoyer"
+            title={t.health.send}
             onSubmit={async (meta) => {
               await upload.mutateAsync({ meta, file: { uri: p.uri, name: p.name, mimeType: p.mimeType, size: null } });
               router.back();

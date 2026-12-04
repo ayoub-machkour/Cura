@@ -1,16 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  DOCUMENT_CATEGORIES,
-  DOCUMENT_CATEGORY_LABELS,
-  type DocumentCategory,
-  type DocumentDto,
-  formatBirthDate,
-  formatFileSize,
-} from '@cura/shared';
+import { DOCUMENT_CATEGORIES, type DocumentCategory, type DocumentDto, formatBirthDate, formatFileSize, labelsFor } from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Person } from '@/features/appointments/people';
+import { useLocale, useT } from '@/i18n';
 import { pickDocument, pickPhoto, type PickedFile } from '@/lib/files';
 import { useApi } from '@/lib/session';
 import { AppText, Badge, Banner, Button, Card, EmptyState, Loading } from '@/ui/components';
@@ -20,7 +14,6 @@ import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 import { openDocument, useDeleteDocument, useDocuments, useDocumentUsage } from './api';
 
 const ALL = 'all';
-const FILTERS = [{ value: ALL, label: 'Tous' }, ...DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: DOCUMENT_CATEGORY_LABELS[c] }))];
 
 /**
  * Documents d'une personne : ajout (photo d'une ordonnance, PDF, image) et consultation.
@@ -29,6 +22,12 @@ const FILTERS = [{ value: ALL, label: 'Tous' }, ...DOCUMENT_CATEGORIES.map((c) =
 export function DocumentsSection({ person }: { person: Person }) {
   const s = useS();
   const api = useApi();
+  const t = useT();
+  const labels = labelsFor(useLocale());
+  const filters = [
+    { value: ALL, label: t.documents.all },
+    ...DOCUMENT_CATEGORIES.map((c) => ({ value: c, label: labels.documentCategory[c] })),
+  ];
   const [filter, setFilter] = useState<string>(ALL);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
@@ -45,15 +44,22 @@ export function DocumentsSection({ person }: { person: Person }) {
       if (!file) return;
       const max = usage.data?.maxFileBytes;
       if (max !== undefined && file.size !== null && file.size > max) {
-        setError(`Fichier trop volumineux : ${formatFileSize(max)} au plus.`);
+        setError(t.documents.tooLarge(formatFileSize(max)));
         return;
       }
       router.push({
         pathname: '/sante/document',
-        params: { patientId: person.id, who: person.name, uri: file.uri, name: file.name, mimeType: file.mimeType },
+        params: {
+          patientId: person.id,
+          who: person.name,
+          self: person.relation === null ? '1' : '',
+          uri: file.uri,
+          name: file.name,
+          mimeType: file.mimeType,
+        },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : errorText(err));
+      setError(errorText(err));
     }
   };
 
@@ -70,42 +76,41 @@ export function DocumentsSection({ person }: { person: Person }) {
   };
 
   const confirmRemove = (doc: DocumentDto) =>
-    Alert.alert(`Supprimer « ${doc.title} » ?`, 'Votre médecin ne le verra plus.', [
-      { text: 'Garder', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: () => remove.mutate(doc.id, { onError: (e) => setError(errorText(e)) }) },
+    Alert.alert(t.documents.removeTitle(doc.title), t.documents.removeMessage, [
+      { text: t.common.keep, style: 'cancel' },
+      { text: t.common.remove, style: 'destructive', onPress: () => remove.mutate(doc.id, { onError: (e) => setError(errorText(e)) }) },
     ]);
 
   return (
     <>
       <Card style={{ gap: space.md }}>
-        <AppText variant="heading">Ajouter un document</AppText>
-        <AppText variant="muted">Ordonnance, analyses, radio, compte rendu… PDF, JPG ou PNG. Votre médecin le voit aussitôt.</AppText>
-        <Button title="Photographier un document" onPress={() => void add(() => pickPhoto('camera'))} />
+        <AppText variant="heading">{t.documents.addTitle}</AppText>
+        <AppText variant="muted">{t.documents.addHint}</AppText>
+        <Button title={t.documents.photograph} onPress={() => void add(() => pickPhoto('camera'))} />
         <View style={s.pair}>
           <View style={{ flex: 1 }}>
-            <Button title="Fichier (PDF…)" variant="secondary" onPress={() => void add(pickDocument)} />
+            <Button title={t.documents.file} variant="secondary" onPress={() => void add(pickDocument)} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button title="Mes photos" variant="secondary" onPress={() => void add(() => pickPhoto('library'))} />
+            <Button title={t.documents.myPhotos} variant="secondary" onPress={() => void add(() => pickPhoto('library'))} />
           </View>
         </View>
         {usage.data && (
-          <AppText variant="small">{`${formatFileSize(usage.data.usedBytes)} utilisés sur ${formatFileSize(usage.data.quotaBytes)}`}</AppText>
+          <AppText variant="small">
+            {t.documents.usage(formatFileSize(usage.data.usedBytes), formatFileSize(usage.data.quotaBytes))}
+          </AppText>
         )}
       </Card>
 
       {error && <Banner tone="danger" message={error} />}
-      <Chips label="Catégorie" options={FILTERS} value={filter} onChange={setFilter} />
+      <Chips label={t.health.category} options={filters} value={filter} onChange={setFilter} />
 
       {docs.isPending ? (
         <Loading />
       ) : docs.isError ? (
         <Banner tone="danger" message={errorText(docs.error)} />
       ) : items.length === 0 ? (
-        <EmptyState
-          title={category ? 'Aucun document dans cette catégorie' : 'Aucun document'}
-          message="Ajoutez vos ordonnances et résultats : ils seront à portée de main, pour vous et votre médecin."
-        />
+        <EmptyState title={category ? t.documents.emptyCategory : t.documents.empty} message={t.documents.emptyHint} />
       ) : (
         <Card style={{ paddingVertical: space.xs }}>
           {items.map((d, i) => (
@@ -119,7 +124,7 @@ export function DocumentsSection({ person }: { person: Person }) {
             />
           ))}
           {docs.hasNextPage && (
-            <Button title="Voir plus" variant="ghost" loading={docs.isFetchingNextPage} onPress={() => void docs.fetchNextPage()} />
+            <Button title={t.common.seeMore} variant="ghost" loading={docs.isFetchingNextPage} onPress={() => void docs.fetchNextPage()} />
           )}
         </Card>
       )}
@@ -142,15 +147,17 @@ function DocumentRow({
 }) {
   const { colors, text } = useTheme();
   const s = useS();
+  const t = useT();
+  const labels = labelsFor(useLocale());
   const date = formatBirthDate(doc.documentDate ?? doc.createdAt.slice(0, 10));
-  const meta = [date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? null : 'Ajouté par votre médecin']
+  const meta = [date, formatFileSize(doc.sizeBytes), doc.uploadedByRole === 'patient' ? null : t.documents.byDoctor]
     .filter(Boolean)
     .join(' · ');
   return (
     <View style={[s.row, !first && s.rowBorder]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Ouvrir ${doc.title}`}
+        accessibilityLabel={t.documents.open(doc.title)}
         accessibilityState={{ busy: opening }}
         onPress={onOpen}
         style={({ pressed }) => [s.open, pressed && { opacity: 0.7 }]}
@@ -166,12 +173,18 @@ function DocumentRow({
           <Text style={text.label} numberOfLines={2}>
             {doc.title}
           </Text>
-          <Badge label={DOCUMENT_CATEGORY_LABELS[doc.category]} tone="info" />
-          <AppText variant="small">{opening ? 'Ouverture…' : meta}</AppText>
+          <Badge label={labels.documentCategory[doc.category]} tone="info" />
+          <AppText variant="small">{opening ? t.documents.opening : meta}</AppText>
         </View>
       </Pressable>
       {onRemove && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${doc.title}`} hitSlop={8} onPress={onRemove} style={s.trash}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.documents.removeA11y(doc.title)}
+          hitSlop={8}
+          onPress={onRemove}
+          style={s.trash}
+        >
           <Ionicons name="trash-outline" size={20} color={colors.inkMuted} />
         </Pressable>
       )}

@@ -7,6 +7,7 @@ import { slotConflict, useBook, useDoctor, useFamily, useHoldSlot, useServices }
 import { Steps } from '@/features/booking/components';
 import { useUser } from '@/lib/session';
 import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components';
+import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 
@@ -31,6 +32,7 @@ function useCountdown(expiresAt: string | undefined): number | null {
 export default function Confirm() {
   const { colors, text } = useTheme();
   const styles = useStyles();
+  const t = useT();
   const params = useLocalSearchParams<Params>();
   const user = useUser();
   const doctor = useDoctor(params.doctorId).data;
@@ -55,7 +57,7 @@ export default function Confirm() {
 
   const tz = doctor?.timezone ?? 'UTC';
   if (!doctor || !service) return <Loading />;
-  const when = `${formatDayLong(slot.startsAt, tz)} à ${formatTime(slot.startsAt, tz)}`;
+  const when = t.common.at(formatDayLong(slot.startsAt, tz), formatTime(slot.startsAt, tz));
 
   if (booked) {
     return (
@@ -65,17 +67,17 @@ export default function Confirm() {
             <Text style={{ fontSize: 36, color: colors.onPrimary }}>✓</Text>
           </View>
           <AppText variant="title" style={{ textAlign: 'center' }}>
-            Rendez-vous réservé
+            {t.booking.booked}
           </AppText>
           <AppText variant="muted" style={{ textAlign: 'center' }}>
-            {`${service.label} avec Dr ${doctor.lastName}, ${when}.`}
+            {t.booking.bookedDetail(service.label, t.common.doctor(doctor.lastName), when)}
           </AppText>
           <AppText variant="small" style={{ textAlign: 'center' }}>
-            Vous recevrez un rappel la veille et deux heures avant.
+            {t.booking.reminder}
           </AppText>
         </View>
         <Button
-          title="Voir mes rendez-vous"
+          title={t.booking.seeMine}
           onPress={() => {
             // Fermer le parcours de réservation (le prochain passage repart du début), puis l'accueil.
             router.dismissAll();
@@ -112,7 +114,7 @@ export default function Confirm() {
 
   const holdLost = hold.isError || secondsLeft === 0;
   const members = [
-    { id: user.patientId ?? '', label: 'Moi' },
+    { id: user.patientId ?? '', label: t.common.me },
     ...(family.data ?? []).map((m) => ({ id: m.patient.id, label: `${m.patient.firstName} ${m.patient.lastName}` })),
   ];
 
@@ -120,41 +122,37 @@ export default function Confirm() {
     <Screen
       footer={
         !alternatives && (
-          <Button title="Confirmer le rendez-vous" loading={book.isPending} disabled={hold.isPending || holdLost} onPress={confirm} />
+          <Button title={t.booking.confirm} loading={book.isPending} disabled={hold.isPending || holdLost} onPress={confirm} />
         )
       }
     >
       <Steps current={4} />
       <Card>
-        <AppText variant="small">Votre rendez-vous</AppText>
+        <AppText variant="small">{t.booking.yours}</AppText>
         <AppText variant="heading">{when}</AppText>
-        <AppText>{`${service.label} · ${service.durationMinutes} min`}</AppText>
-        <AppText variant="muted">{`Dr ${doctor.firstName} ${doctor.lastName} · ${doctor.specialty}`}</AppText>
-        {service.priceCents > 0 && <AppText variant="muted">{`Tarif indicatif : ${formatPrice(service.priceCents)}`}</AppText>}
+        <AppText>{`${service.label} · ${t.common.minutes(service.durationMinutes)}`}</AppText>
+        <AppText variant="muted">{`${t.common.doctorFull(doctor.firstName, doctor.lastName)} · ${doctor.specialty}`}</AppText>
+        {service.priceCents > 0 && <AppText variant="muted">{t.booking.price(formatPrice(service.priceCents))}</AppText>}
       </Card>
 
-      {hold.isPending && <Banner message="Réservation du créneau pour vous…" />}
+      {hold.isPending && <Banner message={t.booking.holding} />}
       {holdResult && secondsLeft !== null && secondsLeft > 0 && (
         <Banner
           tone="success"
-          message={`Créneau gardé pour vous pendant ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`}
+          message={t.booking.heldFor(`${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`)}
         />
       )}
       {holdLost && !alternatives && (
         <View style={{ gap: space.sm }}>
-          <Banner
-            tone="warning"
-            title="Ce créneau n’est plus disponible"
-            message={hold.isError ? errorText(hold.error) : 'Le délai de confirmation est écoulé.'}
-          />
-          <Button title="Choisir un autre créneau" variant="secondary" onPress={() => router.back()} />
+          <Banner tone="warning" title={t.booking.slotGone} message={hold.isError ? errorText(hold.error) : t.booking.timeout} />
+          <Button title={t.booking.chooseOther} variant="secondary" onPress={() => router.back()} />
         </View>
       )}
 
       {members.length > 1 && (
         <View style={{ gap: space.sm }}>
-          <AppText variant="label">Pour qui ?</AppText>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Pour qui ?" style={styles.choices}>
+          <AppText variant="label">{t.booking.forWhom}</AppText>
+          <View accessibilityRole="radiogroup" accessibilityLabel={t.booking.forWhom} style={styles.choices}>
             {members.map((m) => {
               const selected = m.id === patientId;
               return (
@@ -177,20 +175,16 @@ export default function Confirm() {
       {book.isError && !alternatives && <Banner tone="danger" message={errorText(book.error)} />}
       {alternatives && (
         <View style={{ gap: space.sm }}>
-          <Banner
-            tone="warning"
-            title="Ce créneau vient d’être pris"
-            message={alternatives.length ? 'Créneaux libres les plus proches :' : 'Aucun autre créneau proche.'}
-          />
+          <Banner tone="warning" title={t.booking.justTaken} message={alternatives.length ? t.booking.nearest : t.booking.noneNear} />
           {alternatives.map((alt) => (
             <Button
               key={alt.id}
               variant="secondary"
-              title={`${formatDayLong(alt.startsAt, tz).replace(/ \d{4}$/, '')} à ${formatTime(alt.startsAt, tz)}`}
+              title={t.common.at(formatDayLong(alt.startsAt, tz).replace(/ \d{4}$/, ''), formatTime(alt.startsAt, tz))}
               onPress={() => chooseAlternative(alt)}
             />
           ))}
-          <Button title="Revenir au calendrier" variant="ghost" onPress={() => router.back()} />
+          <Button title={t.booking.backToCalendar} variant="ghost" onPress={() => router.back()} />
         </View>
       )}
     </Screen>

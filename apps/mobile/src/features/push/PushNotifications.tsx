@@ -9,18 +9,28 @@ import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { bookingKeys } from '@/features/booking/api';
-import { handlePushResponse, registerPushDevice } from '@/lib/push';
+import { useLocale, useT } from '@/i18n';
+import { ApiError } from '@/lib/api';
+import { configureNotifications, handlePushResponse, registerPushDevice } from '@/lib/push';
 import { useApi } from '@/lib/session';
+import { errorText } from '@/ui/errors';
 
 export function PushNotifications() {
   const api = useApi();
   const qc = useQueryClient();
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef(new Set<string>());
+  const t = useT();
+  const locale = useLocale();
 
   useEffect(() => {
     void registerPushDevice(api);
   }, [api]);
+
+  // Changement de langue : canal Android et bouton « Confirmer » renommés.
+  useEffect(() => {
+    void configureNotifications().catch(() => undefined);
+  }, [locale]);
 
   useEffect(() => {
     if (!response) return;
@@ -31,15 +41,15 @@ export function PushNotifications() {
     void handlePushResponse(api, response)
       .then((outcome) => {
         if (outcome.kind === 'ignored') return;
-        if (outcome.kind === 'confirmed') Alert.alert('Présence confirmée', 'Merci, le cabinet est prévenu.');
+        if (outcome.kind === 'confirmed') Alert.alert(t.push.confirmedTitle, t.push.confirmedMessage);
         void qc.invalidateQueries({ queryKey: bookingKeys.myAppointments });
         router.navigate('/');
       })
       .catch((err: unknown) => {
-        Alert.alert('Confirmation impossible', err instanceof Error ? err.message : 'Réessayez depuis vos rendez-vous.');
+        Alert.alert(t.push.confirmFailedTitle, err instanceof ApiError ? errorText(err) : t.push.confirmFailedMessage);
         router.navigate('/');
       });
-  }, [api, qc, response]);
+  }, [api, qc, response, t]);
 
   return null;
 }

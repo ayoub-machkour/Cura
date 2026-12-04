@@ -32,7 +32,7 @@ describe('darija', () => {
       body: 'ديال Yasmine · الخميس، 20 يونيو 2030 على 09:30',
     });
     expect(describeNotification({ kind: 'booked_by_cabinet', startsAt: null }, { who: 'x', tz: 'UTC', forSelf: true }).body).toBe('ليك نتا');
-    expect(formatTimeAgo('2030-06-20T09:25:00.000Z', 'UTC', new Date(AT))).toBe('هادي 5 دقيقة');
+    expect(formatTimeAgo('2030-06-20T09:25:00.000Z', 'UTC', new Date(AT))).toBe('هادي 5 دقايق');
     for (const kind of NOTIFICATION_KINDS) expect(describeNotification({ kind, startsAt: null }, { who: 'A', tz: 'UTC' }).title).toMatch(ARABIC);
   });
 

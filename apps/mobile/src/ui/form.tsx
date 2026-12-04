@@ -19,9 +19,10 @@ import {
 } from 'react-hook-form';
 import { Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
 import type { z } from 'zod';
+import { useRtl, useT } from '@/i18n';
 import { ApiError } from '@/lib/api';
-import { UserFacingError } from '@/lib/errors';
 import { Banner, Button } from './components';
+import { errorText, fieldErrorText } from './errors';
 import { makeStyles, radius, space, TOUCH_MIN, useTheme } from './theme';
 
 type Schema = z.ZodType<FieldValues, FieldValues>;
@@ -40,11 +41,10 @@ export function applyServerErrors<T extends FieldValues>(form: UseFormReturn<T>,
   if (error instanceof ApiError) {
     const fields = Object.entries(error.fieldErrors).filter(([path]) => path in form.getValues());
     for (const [path, message] of fields) form.setError(path as Path<T>, { type: 'server', message });
-    if (fields.length === 0) form.setError('root.server', { type: 'server', message: error.message });
+    if (fields.length === 0) form.setError('root.server', { type: 'server', message: errorText(error) });
     return;
   }
-  const message = error instanceof UserFacingError ? error.message : 'Une erreur inattendue est survenue. Réessayez.';
-  form.setError('root.server', { type: 'server', message });
+  form.setError('root.server', { type: 'server', message: errorText(error) });
 }
 
 export function Form<TIn extends FieldValues, TOut>({ form, children }: { form: UseFormReturn<TIn, unknown, TOut>; children: ReactNode }) {
@@ -99,7 +99,7 @@ function FieldShell({ label, hint, error, children }: { label: string; hint?: st
       {children}
       {error ? (
         <Text style={[text.small, { color: colors.danger }]} accessibilityLiveRegion="polite">
-          {error}
+          {fieldErrorText(error)}
         </Text>
       ) : (
         hint && <Text style={text.small}>{hint}</Text>
@@ -117,13 +117,15 @@ type FieldProps = { name: string; label: string; hint?: string } & Omit<TextInpu
 function Input({ error, secure = false, onFocus, onBlur, ...props }: TextInputProps & { error?: string; secure?: boolean }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const t = useT();
+  const rtl = useRtl();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   return (
     <View style={[styles.inputBox, focused && styles.inputFocused, error ? styles.inputError : null]}>
       <TextInput
         placeholderTextColor={colors.inkSubtle}
-        style={styles.inputText}
+        style={[styles.inputText, { textAlign: rtl ? 'right' : 'left' }]}
         secureTextEntry={secure && hidden}
         onFocus={(e) => {
           setFocused(true);
@@ -138,7 +140,7 @@ function Input({ error, secure = false, onFocus, onBlur, ...props }: TextInputPr
       {secure && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={hidden ? 'Afficher le mot de passe' : 'Masquer le mot de passe'}
+          accessibilityLabel={hidden ? t.form.showPassword : t.form.hidePassword}
           hitSlop={8}
           onPress={() => setHidden((h) => !h)}
           style={styles.inputAction}
@@ -254,12 +256,13 @@ function TransformedInput({
 
 /** Téléphone : « 06 12 34 56 78 » → +212612345678 (validé par PhoneE164). */
 export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
+  const t = useT();
   return (
     <TransformedField
       keyboardType="phone-pad"
       autoComplete="tel"
       placeholder="06 12 34 56 78"
-      hint="Numéro marocain : fixe ou mobile"
+      hint={t.form.phoneHint}
       {...props}
       toValue={normalizePhone}
       toText={(v: string) => v}
@@ -269,11 +272,12 @@ export function PhoneField(props: Omit<FieldProps, 'keyboardType'>) {
 
 /** Date de naissance tapée « JJ/MM/AAAA » → 1990-04-12 (validée par BirthDate). */
 export function DateField(props: Omit<FieldProps, 'keyboardType'>) {
+  const t = useT();
   return (
     <TransformedField
       keyboardType="number-pad"
-      placeholder="JJ/MM/AAAA"
-      hint="Tapez les chiffres, les « / » s’ajoutent seuls"
+      placeholder={t.form.datePlaceholder}
+      hint={t.form.dateHint}
       maxLength={10}
       {...props}
       mask={maskDateInput}

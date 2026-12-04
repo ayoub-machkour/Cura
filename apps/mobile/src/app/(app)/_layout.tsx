@@ -7,6 +7,7 @@ import { useUnreadCount } from '@/features/notifications/api';
 import { LiveNotice } from '@/features/notifications/LiveNotice';
 import { PushNotifications } from '@/features/push/PushNotifications';
 import { RealtimeProvider } from '@/lib/realtime';
+import { useT } from '@/i18n';
 import { useTheme } from '@/ui/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -30,6 +31,7 @@ export default function AppLayout() {
 
 function AppTabs() {
   const { colors } = useTheme();
+  const t = useT();
   // Pastille de l'onglet : non lues, à jour en direct (« 99+ » au-delà).
   const unread = useUnreadCount().data?.count ?? 0;
   return (
@@ -44,19 +46,19 @@ function AppTabs() {
         sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icon('home-outline') }} />
-      <Tabs.Screen name="reserver" options={{ title: 'Réserver', tabBarIcon: icon('calendar-outline') }} />
-      <Tabs.Screen name="sante" options={{ title: 'Santé', tabBarIcon: icon('heart-outline') }} />
+      <Tabs.Screen name="index" options={{ title: t.tabs.home, tabBarIcon: icon('home-outline') }} />
+      <Tabs.Screen name="reserver" options={{ title: t.tabs.book, tabBarIcon: icon('calendar-outline') }} />
+      <Tabs.Screen name="sante" options={{ title: t.tabs.health, tabBarIcon: icon('heart-outline') }} />
       <Tabs.Screen
         name="notifications"
         options={{
-          title: 'Notifications',
+          title: t.tabs.notifications,
           tabBarIcon: icon('notifications-outline'),
           tabBarBadge: unread > 0 ? unreadBadge(unread) : undefined,
-          tabBarAccessibilityLabel: unread > 0 ? `Notifications, ${unreadBadge(unread)} non lue${unread > 1 ? 's' : ''}` : 'Notifications',
+          tabBarAccessibilityLabel: unread > 0 ? t.tabs.notificationsUnread(unreadBadge(unread), unread) : t.tabs.notifications,
         }}
       />
-      <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icon('person-circle-outline') }} />
+      <Tabs.Screen name="profil" options={{ title: t.tabs.profile, tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
   );
 }

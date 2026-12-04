@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { bookingKeys, useDoctors, useFamily } from '@/features/booking/api';
 import { useMyAppointmentEvents } from '@/lib/realtime';
 import { useApi, useUser } from '@/lib/session';
+import { useT } from '@/i18n';
 
 export type Scope = 'upcoming' | 'past';
 
@@ -73,6 +74,7 @@ export function useUpdateMyRecord() {
  */
 export function useAppointmentLabels(appointments: readonly AppointmentDto[]) {
   const api = useApi();
+  const t = useT();
   const user = useUser();
   const doctors = useDoctors().data ?? [];
   const family = useFamily().data ?? [];
@@ -90,11 +92,11 @@ export function useAppointmentLabels(appointments: readonly AppointmentDto[]) {
   return (a: AppointmentDto) => {
     const doctor = doctorById.get(a.doctorId);
     return {
-      doctor: doctor ? `Dr ${doctor.lastName}` : 'Votre médecin',
+      doctor: doctor ? t.common.doctor(doctor.lastName) : t.common.yourDoctor,
       timezone: doctor?.timezone ?? 'UTC',
-      service: serviceById.get(a.appointmentTypeId)?.label ?? 'Rendez-vous',
+      service: serviceById.get(a.appointmentTypeId)?.label ?? t.common.appointment,
       /** null pour soi-même, sinon le prénom du proche. */
-      forWhom: a.patientId === user.patientId ? null : (relativeById.get(a.patientId) ?? 'Un proche'),
+      forWhom: a.patientId === user.patientId ? null : (relativeById.get(a.patientId) ?? t.common.aRelative),
     };
   };
 }

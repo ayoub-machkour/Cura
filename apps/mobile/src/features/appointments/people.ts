@@ -10,21 +10,24 @@ export interface Person {
   relation: string | null;
 }
 
-/** Le proche est ___ du titulaire du compte : formulé pour le titulaire. */
-const YOUR: Record<FamilyRelationship, string> = {
-  child: 'votre enfant',
-  parent: 'votre parent',
-  spouse: 'votre conjoint(e)',
-  sibling: 'votre frère ou sœur',
-  other: 'un proche',
-};
+/** Textes dans la langue du patient : « Moi », et le lien du proche formulé pour le titulaire du compte. */
+export interface PeopleLabels {
+  me: string;
+  aRelative: string;
+  relation: Record<FamilyRelationship, string>;
+}
 
 /** Soi-même d'abord, puis les proches dans l'ordre de la liste famille (du plus âgé au plus jeune). */
-export function peopleOf(me: { id: string; firstName: string } | null, family: readonly FamilyMemberDto[]): Person[] {
-  const self: Person[] = me ? [{ id: me.id, firstName: me.firstName, name: 'Moi', relation: null }] : [];
+export function peopleOf(me: { id: string; firstName: string } | null, family: readonly FamilyMemberDto[], labels: PeopleLabels): Person[] {
+  const self: Person[] = me ? [{ id: me.id, firstName: me.firstName, name: labels.me, relation: null }] : [];
   return [
     ...self,
-    ...family.map((m) => ({ id: m.patient.id, firstName: m.patient.firstName, name: m.patient.firstName, relation: YOUR[m.relationship] })),
+    ...family.map((m) => ({
+      id: m.patient.id,
+      firstName: m.patient.firstName,
+      name: m.patient.firstName,
+      relation: labels.relation[m.relationship],
+    })),
   ];
 }
 
@@ -38,7 +41,7 @@ export interface PersonGroup {
  * personnes. Seules les personnes qui ont des rendez-vous apparaissent. Un rendez-vous d'un dossier
  * inconnu (proche retiré entre-temps) va dans un groupe « Un proche » à la fin, jamais perdu.
  */
-export function groupByPerson(appointments: readonly AppointmentDto[], people: readonly Person[]): PersonGroup[] {
+export function groupByPerson(appointments: readonly AppointmentDto[], people: readonly Person[], aRelative: string): PersonGroup[] {
   const byPatient = new Map<string, AppointmentDto[]>();
   for (const a of appointments) byPatient.set(a.patientId, [...(byPatient.get(a.patientId) ?? []), a]);
 
@@ -49,7 +52,7 @@ export function groupByPerson(appointments: readonly AppointmentDto[], people: r
     byPatient.delete(person.id);
   }
   for (const [id, list] of byPatient) {
-    groups.push({ person: { id, firstName: 'Un proche', name: 'Un proche', relation: null }, appointments: list });
+    groups.push({ person: { id, firstName: aRelative, name: aRelative, relation: null }, appointments: list });
   }
   return groups;
 }

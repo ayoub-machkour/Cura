@@ -9,6 +9,7 @@
  */
 import { useMemo } from 'react';
 import { StyleSheet, useColorScheme, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
+import { useRtl } from '@/i18n';
 
 const light = {
   canvas: '#F6F7F9',
@@ -84,27 +85,38 @@ export const BRAND = '#0F766E';
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
 
-/** Tailles de texte : lisibles pour tous les âges (base 16, jamais en dessous de 13). */
-function textStyles(c: Palette) {
+/**
+ * Tailles de texte : lisibles pour tous les âges (base 16, jamais en dessous de 13).
+ * Alignement selon le sens de lecture : à droite en darija.
+ */
+function textStyles(c: Palette, rtl: boolean) {
+  const textAlign = rtl ? ('right' as const) : ('left' as const);
   return {
-    title: { fontSize: 26, fontWeight: '700' as const, color: c.ink },
-    heading: { fontSize: 19, fontWeight: '600' as const, color: c.ink },
-    body: { fontSize: 16, color: c.ink },
-    label: { fontSize: 15, fontWeight: '600' as const, color: c.ink },
-    muted: { fontSize: 15, color: c.inkMuted },
-    small: { fontSize: 13, color: c.inkMuted },
-  } as const;
+    title: { fontSize: 26, fontWeight: '700' as const, color: c.ink, textAlign },
+    heading: { fontSize: 19, fontWeight: '600' as const, color: c.ink, textAlign },
+    body: { fontSize: 16, color: c.ink, textAlign },
+    label: { fontSize: 15, fontWeight: '600' as const, color: c.ink, textAlign },
+    muted: { fontSize: 15, color: c.inkMuted, textAlign },
+    small: { fontSize: 13, color: c.inkMuted, textAlign },
+  };
 }
 export type TextVariant = keyof ReturnType<typeof textStyles>;
 
+const theme = (dark: boolean, rtl: boolean) => {
+  const colors = dark ? palettes.dark : palettes.light;
+  return { dark, rtl, colors, text: textStyles(colors, rtl) };
+};
+export type Theme = ReturnType<typeof theme>;
 const themes = {
-  light: { dark: false, colors: light, text: textStyles(light) },
-  dark: { dark: true, colors: dark, text: textStyles(dark) },
-} as const;
-export type Theme = (typeof themes)[keyof typeof themes];
+  'light-ltr': theme(false, false),
+  'light-rtl': theme(false, true),
+  'dark-ltr': theme(true, false),
+  'dark-rtl': theme(true, true),
+};
 
 export function useTheme(): Theme {
-  return themes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  return themes[`${scheme}-${useRtl() ? 'rtl' : 'ltr'}`];
 }
 
 /**
@@ -115,14 +127,14 @@ export function useTheme(): Theme {
 type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
 
 export function makeStyles<T extends NamedStyles<T>>(factory: (c: Palette, t: Theme['text']) => T & NamedStyles<T>) {
-  const cache = new Map<boolean, T>();
+  const cache = new Map<Theme, T>();
   return function useStyles(): T {
     const theme = useTheme();
     return useMemo(() => {
-      let styles = cache.get(theme.dark);
+      let styles = cache.get(theme);
       if (!styles) {
         styles = StyleSheet.create(factory(theme.colors, theme.text));
-        cache.set(theme.dark, styles);
+        cache.set(theme, styles);
       }
       return styles;
     }, [theme]);

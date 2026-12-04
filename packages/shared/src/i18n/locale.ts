@@ -25,3 +25,9 @@ export const setDisplayLocale = (locale: Locale) => {
   displayLocale = locale;
 };
 export const getDisplayLocale = (): Locale => displayLocale;
+
+/**
+ * Accord du nom avec un nombre en darija : 1 et 11 ou plus au singulier (« 15 دقيقة »),
+ * 2 à 10 au pluriel (« 5 دقايق »).
+ */
+export const arCount = (n: number, singular: string, plural: string) => (n >= 2 && n <= 10 ? plural : singular);

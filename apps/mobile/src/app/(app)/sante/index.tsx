@@ -1,17 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  ACTIVITY_LABELS,
-  ALCOHOL_LABELS,
   bodyMassIndex,
-  CONDITION_STATUS_LABELS,
-  FAMILY_RELATIVE_LABELS,
   formatBirthDate,
   formatHealthDate,
-  HEALTH_ENTRY_LABELS,
   type HealthEntryDto,
   type HealthEntryKind,
   type HealthProfileDto,
-  TOBACCO_LABELS,
+  labelsFor,
 } from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -21,8 +16,9 @@ import { type Person, peopleOf } from '@/features/appointments/people';
 import { useFamily } from '@/features/booking/api';
 import { DocumentsSection } from '@/features/documents/DocumentsSection';
 import { useHealthProfile, useRemoveMeasurement } from '@/features/health/api';
+import { useLocale, useT } from '@/i18n';
 import { useUser } from '@/lib/session';
-import { AppText, Badge, Banner, Card, Loading, Screen, type Tone } from '@/ui/components';
+import { AppText, Badge, Banner, Card, Loading, Screen, type Tone, useForwardChevron } from '@/ui/components';
 import { errorText } from '@/ui/errors';
 import { Chips, Segmented } from '@/ui/segmented';
 import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
@@ -32,10 +28,6 @@ const SECTIONS: readonly HealthEntryKind[] = ['condition', 'medication', 'allerg
 const STATUS_TONE: Record<string, Tone> = { active: 'warning', remission: 'info', resolved: 'neutral' };
 const number = (n: number) => String(n).replace('.', ',');
 type HealthView = 'profile' | 'documents';
-const VIEWS = [
-  { value: 'profile', label: 'Profil santé' },
-  { value: 'documents', label: 'Documents' },
-] as const;
 
 /**
  * Santé : le profil santé de chaque personne gérée par le compte (soi-même, puis ses proches).
@@ -44,41 +36,47 @@ const VIEWS = [
 export default function Health() {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
   const user = useUser();
   const me = useMyRecord();
   const family = useFamily();
-  const self = user.patientId ? { id: user.patientId, firstName: me.data?.firstName ?? 'Moi' } : null;
-  const people = peopleOf(self, family.data ?? []);
+  const self = user.patientId ? { id: user.patientId, firstName: me.data?.firstName ?? t.common.me } : null;
+  const people = peopleOf(self, family.data ?? [], { me: t.common.me, aRelative: t.common.aRelative, relation: t.relation });
+  const views = [
+    { value: 'profile', label: t.health.profile },
+    { value: 'documents', label: t.health.documents },
+  ] as const;
   const [who, setWho] = useState<string | undefined>(undefined);
   const [view, setView] = useState<HealthView>('profile');
   const person = people.find((p) => p.id === who) ?? people[0];
   // Profil chargé seulement quand il est affiché.
   const health = useHealthProfile(view === 'profile' ? person?.id : undefined);
-  const whose = person?.relation ? `de ${person.firstName}` : '';
+  const whose = person?.relation ? person.firstName : null;
 
   return (
     <Screen>
       <View style={{ gap: 2 }}>
-        <AppText variant="title">Santé</AppText>
-        <AppText variant="muted">
-          {view === 'documents'
-            ? `${whose ? `Les documents ${whose}` : 'Vos documents'} : ordonnances, analyses, imagerie…`
-            : `${whose ? `Le profil santé ${whose}.` : 'Votre profil santé.'} Il aide votre médecin à mieux vous soigner.`}
-        </AppText>
+        <AppText variant="title">{t.health.title}</AppText>
+        <AppText variant="muted">{view === 'documents' ? t.health.docsSubtitle(whose) : t.health.profileSubtitle(whose)}</AppText>
       </View>
-      <Segmented options={VIEWS} value={view} onChange={setView} />
+      <Segmented options={views} value={view} onChange={setView} />
       {people.length > 1 && person && (
-        <Chips label="Profil de" options={people.map((p) => ({ value: p.id, label: p.name }))} value={person.id} onChange={setWho} />
+        <Chips
+          label={t.health.profileOf}
+          options={people.map((p) => ({ value: p.id, label: p.name }))}
+          value={person.id}
+          onChange={setWho}
+        />
       )}
       <View style={s.privacy}>
         <Ionicons name="lock-closed-outline" size={16} color={colors.inkMuted} />
         <AppText variant="small" style={{ flex: 1 }}>
-          Visible uniquement par vous et votre médecin. Le secrétariat n’y a pas accès.
+          {t.health.privacy}
         </AppText>
       </View>
 
       {!person ? (
-        <Banner tone="info" message="Votre dossier n’est pas encore relié au cabinet." />
+        <Banner tone="info" message={t.health.notLinked} />
       ) : view === 'documents' ? (
         <DocumentsSection person={person} />
       ) : health.isPending ? (
@@ -94,7 +92,7 @@ export default function Health() {
 
 function HealthSections({ profile, person }: { profile: HealthProfileDto; person: Person }) {
   const go = (pathname: '/sante/element' | '/sante/habitudes' | '/sante/mesure', params: Record<string, string> = {}) =>
-    router.push({ pathname, params: { patientId: person.id, who: person.name, ...params } });
+    router.push({ pathname, params: { patientId: person.id, who: person.name, self: person.relation === null ? '1' : '', ...params } });
   return (
     <>
       {SECTIONS.slice(0, 3).map((kind) => (
@@ -148,7 +146,9 @@ function EntrySection({
 }) {
   const { colors } = useTheme();
   const s = useS();
-  const { title, question, add } = HEALTH_ENTRY_LABELS[kind];
+  const t = useT();
+  const chevron = useForwardChevron();
+  const { title, question, add } = labelsFor(useLocale()).healthEntry[kind];
   return (
     <SectionCard title={title} action={{ label: add, onPress: () => onOpen('/sante/element', { kind }) }}>
       {entries.length === 0 ? (
@@ -159,7 +159,7 @@ function EntrySection({
             <Pressable
               key={e.id}
               accessibilityRole="button"
-              accessibilityLabel={`Modifier ${e.label}`}
+              accessibilityLabel={t.health.edit(e.label)}
               onPress={() => onOpen('/sante/element', { kind, entryId: e.id })}
               style={({ pressed }) => [s.row, i > 0 && s.rowBorder, pressed && { opacity: 0.7 }]}
             >
@@ -169,7 +169,7 @@ function EntrySection({
                 </AppText>
                 <EntryMeta entry={e} />
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.inkSubtle} />
+              <Ionicons name={chevron} size={18} color={colors.inkSubtle} />
             </Pressable>
           ))}
         </View>
@@ -179,14 +179,15 @@ function EntrySection({
 }
 
 function EntryMeta({ entry: e }: { entry: HealthEntryDto }) {
+  const labels = labelsFor(useLocale());
   const when = formatHealthDate(e.year, e.month);
   const line = [when, e.detail].filter(Boolean).join(' · ');
   return (
     <>
       {(e.status || e.relative) && (
         <View style={{ flexDirection: 'row', gap: space.xs }}>
-          {e.status && <Badge label={CONDITION_STATUS_LABELS[e.status]} tone={STATUS_TONE[e.status]} />}
-          {e.relative && <Badge label={FAMILY_RELATIVE_LABELS[e.relative]} />}
+          {e.status && <Badge label={labels.conditionStatus[e.status]} tone={STATUS_TONE[e.status]} />}
+          {e.relative && <Badge label={labels.familyRelative[e.relative]} />}
         </View>
       )}
       {line !== '' && <AppText variant="small">{line}</AppText>}
@@ -197,20 +198,22 @@ function EntryMeta({ entry: e }: { entry: HealthEntryDto }) {
 function LifestyleSection({ profile: { lifestyle: l }, onEdit }: { profile: HealthProfileDto; onEdit: () => void }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
+  const labels = labelsFor(useLocale());
   const rows = [
-    { label: 'Tabac', value: l.tobacco && TOBACCO_LABELS[l.tobacco] },
-    { label: 'Alcool', value: l.alcohol && ALCOHOL_LABELS[l.alcohol] },
-    { label: 'Activité physique', value: l.activity && ACTIVITY_LABELS[l.activity] },
+    { label: t.health.tobacco, value: l.tobacco && labels.tobacco[l.tobacco] },
+    { label: t.health.alcohol, value: l.alcohol && labels.alcohol[l.alcohol] },
+    { label: t.health.activity, value: l.activity && labels.activity[l.activity] },
   ];
   return (
     <SectionCard
-      title="Habitudes de vie"
-      action={{ label: l.updatedAt ? 'Modifier mes habitudes' : 'Renseigner mes habitudes', onPress: onEdit }}
+      title={t.health.lifestyle}
+      action={{ label: l.updatedAt ? t.health.editLifestyle : t.health.fillLifestyle, onPress: onEdit }}
     >
       {rows.map((r) => (
         <View key={r.label} style={s.pair}>
           <AppText variant="muted">{r.label}</AppText>
-          <AppText style={r.value ? undefined : { color: colors.inkSubtle }}>{r.value ?? 'Non renseigné'}</AppText>
+          <AppText style={r.value ? undefined : { color: colors.inkSubtle }}>{r.value ?? t.common.notProvided}</AppText>
         </View>
       ))}
     </SectionCard>
@@ -228,25 +231,26 @@ function MeasurementsSection({
 }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
   const remove = useRemoveMeasurement(patientId);
   const height = measurements.find((m) => m.heightCm !== null)?.heightCm ?? null;
   const weight = measurements.find((m) => m.weightKg !== null)?.weightKg ?? null;
   const bmi = bodyMassIndex(height, weight);
   const confirmRemove = (id: string, date: string) =>
-    Alert.alert('Supprimer cette mesure ?', `Mesure du ${date}`, [
-      { text: 'Garder', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: () => remove.mutate(id) },
+    Alert.alert(t.health.removeMeasurement, t.health.measurementOf(date), [
+      { text: t.common.keep, style: 'cancel' },
+      { text: t.common.remove, style: 'destructive', onPress: () => remove.mutate(id) },
     ]);
   return (
-    <SectionCard title="Mesures" action={{ label: 'Ajouter une mesure', onPress: onAdd }}>
+    <SectionCard title={t.health.measurements} action={{ label: t.health.addMeasurement, onPress: onAdd }}>
       <View style={s.tiles}>
-        <Tile label="Taille" value={height === null ? null : `${number(height)} cm`} />
-        <Tile label="Poids" value={weight === null ? null : `${number(weight)} kg`} />
-        <Tile label="IMC" value={bmi === null ? null : number(bmi)} />
+        <Tile label={t.health.height} value={height === null ? null : t.health.cm(number(height))} />
+        <Tile label={t.health.weight} value={weight === null ? null : t.health.kg(number(weight))} />
+        <Tile label={t.health.bmi} value={bmi === null ? null : number(bmi)} />
       </View>
       {measurements.slice(0, 5).map((m) => {
         const date = formatBirthDate(m.measuredOn);
-        const values = [m.heightCm !== null && `${number(m.heightCm)} cm`, m.weightKg !== null && `${number(m.weightKg)} kg`]
+        const values = [m.heightCm !== null && t.health.cm(number(m.heightCm)), m.weightKg !== null && t.health.kg(number(m.weightKg))]
           .filter(Boolean)
           .join(' · ');
         return (
@@ -257,7 +261,7 @@ function MeasurementsSection({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Supprimer la mesure du ${date}`}
+              accessibilityLabel={t.health.removeMeasurementA11y(date)}
               hitSlop={8}
               onPress={() => confirmRemove(m.id, date)}
               style={s.icon}
@@ -274,8 +278,9 @@ function MeasurementsSection({
 function Tile({ label, value }: { label: string; value: string | null }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
   return (
-    <View style={s.tile} accessible accessibilityLabel={`${label} : ${value ?? 'non renseigné'}`}>
+    <View style={s.tile} accessible accessibilityLabel={t.common.labelValue(label, value ?? t.common.notProvided)}>
       <AppText variant="small">{label}</AppText>
       <AppText variant="heading" style={value ? undefined : { color: colors.inkSubtle }}>
         {value ?? '-'}

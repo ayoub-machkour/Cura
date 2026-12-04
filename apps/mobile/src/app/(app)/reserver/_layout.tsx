@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
+import { useT } from '@/i18n';
 import { useTheme } from '@/ui/theme';
 
 export default function BookingLayout() {
   const { colors } = useTheme();
+  const t = useT();
   return (
     <Stack
       screenOptions={{
@@ -14,10 +16,10 @@ export default function BookingLayout() {
         headerBackButtonDisplayMode: 'minimal',
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Prendre rendez-vous' }} />
-      <Stack.Screen name="[doctorId]/index" options={{ title: 'Choisir le soin' }} />
-      <Stack.Screen name="[doctorId]/[serviceId]" options={{ title: 'Choisir la date' }} />
-      <Stack.Screen name="confirmer" options={{ title: 'Confirmation' }} />
+      <Stack.Screen name="index" options={{ title: t.home.book }} />
+      <Stack.Screen name="[doctorId]/index" options={{ title: t.booking.titleChooseService }} />
+      <Stack.Screen name="[doctorId]/[serviceId]" options={{ title: t.booking.titleChooseDate }} />
+      <Stack.Screen name="confirmer" options={{ title: t.booking.titleConfirm }} />
     </Stack>
   );
 }

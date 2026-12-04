@@ -7,6 +7,7 @@ import { useDoctors } from '@/features/booking/api';
 import { useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from '@/features/notifications/api';
 import { useUser } from '@/lib/session';
 import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
+import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, type Palette, radius, space, useTheme } from '@/ui/theme';
 
@@ -25,6 +26,7 @@ function look(kind: NotificationKindValue, colors: Palette): { icon: IconName; f
  */
 export default function Notifications() {
   const s = useS();
+  const t = useT();
   const history = useNotificationHistory();
   const unread = useUnreadCount().data?.count ?? 0;
   const markAll = useMarkAllRead();
@@ -40,11 +42,11 @@ export default function Notifications() {
   return (
     <Screen>
       <View style={{ gap: space.xs }}>
-        <AppText variant="title">Notifications</AppText>
-        <AppText variant="muted">{unread === 0 ? 'Tout est lu.' : `${unreadBadge(unread)} non lue${unread > 1 ? 's' : ''}.`}</AppText>
+        <AppText variant="title">{t.notifications.title}</AppText>
+        <AppText variant="muted">{unread === 0 ? t.notifications.allRead : t.notifications.unread(unreadBadge(unread), unread)}</AppText>
       </View>
       {unread > 0 && (
-        <Button title="Tout marquer comme lu" variant="secondary" loading={markAll.isPending} onPress={() => markAll.mutate()} />
+        <Button title={t.notifications.markAll} variant="secondary" loading={markAll.isPending} onPress={() => markAll.mutate()} />
       )}
 
       {history.isPending ? (
@@ -52,7 +54,7 @@ export default function Notifications() {
       ) : history.isError ? (
         <Banner tone="danger" message={errorText(history.error)} />
       ) : items.length === 0 ? (
-        <EmptyState title="Aucune notification" message="Le cabinet vous prévient ici de chaque changement sur vos rendez-vous." />
+        <EmptyState title={t.notifications.empty} message={t.notifications.emptyHint} />
       ) : (
         <View style={s.list}>
           {items.map((n, i) => (
@@ -61,7 +63,12 @@ export default function Notifications() {
         </View>
       )}
       {history.hasNextPage && (
-        <Button title="Voir plus" variant="ghost" loading={history.isFetchingNextPage} onPress={() => void history.fetchNextPage()} />
+        <Button
+          title={t.common.seeMore}
+          variant="ghost"
+          loading={history.isFetchingNextPage}
+          onPress={() => void history.fetchNextPage()}
+        />
       )}
     </Screen>
   );
@@ -70,19 +77,24 @@ export default function Notifications() {
 function Item({ n, last }: { n: NotificationDto; last: boolean }) {
   const { colors } = useTheme();
   const s = useS();
+  const t = useT();
   const user = useUser();
   const doctor = useDoctors().data?.find((d) => d.id === n.doctorId);
   const markRead = useMarkRead();
   const tz = doctor?.timezone ?? DEFAULT_TZ;
-  const who = n.patient.id === user.patientId ? 'vous' : n.patient.firstName;
-  const { title, body } = describeNotification(n, { who, tz, doctor: doctor ? `Dr ${doctor.lastName}` : undefined });
+  const { title, body } = describeNotification(n, {
+    who: n.patient.firstName,
+    forSelf: n.patient.id === user.patientId,
+    tz,
+    doctor: doctor ? t.common.doctor(doctor.lastName) : undefined,
+  });
   const { icon, fg, bg } = look(n.kind, colors);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${n.read ? '' : 'Non lue. '}${title}. ${body}`}
-      accessibilityHint="Ouvre vos rendez-vous"
+      accessibilityHint={t.notifications.opensAppointments}
       onPress={() => {
         if (!n.read) markRead.mutate(n.id);
         router.navigate('/');

@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
+import { useT } from '@/i18n';
 import { useTheme } from '@/ui/theme';
 
 export default function AuthLayout() {
   const { colors } = useTheme();
+  const t = useT();
   return (
     <Stack
       screenOptions={{
@@ -15,9 +17,9 @@ export default function AuthLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="connexion" options={{ title: 'Connexion' }} />
-      <Stack.Screen name="inscription" options={{ title: 'Créer mon compte' }} />
-      <Stack.Screen name="activation" options={{ title: 'J’ai un code du cabinet' }} />
+      <Stack.Screen name="connexion" options={{ title: t.auth.loginTitle }} />
+      <Stack.Screen name="inscription" options={{ title: t.auth.createAccount }} />
+      <Stack.Screen name="activation" options={{ title: t.auth.haveCode }} />
     </Stack>
   );
 }

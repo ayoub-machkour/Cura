@@ -1,4 +1,5 @@
 import { ClaimAccountRequest } from '@cura/shared';
+import { useT } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { Banner, Screen } from '@/ui/components';
 import { DateField, Form, PasswordField, SubmitButton, TextField, useZodForm } from '@/ui/form';
@@ -6,28 +7,24 @@ import { DateField, Form, PasswordField, SubmitButton, TextField, useZodForm } f
 /** Activation avec le code remis au cabinet : le patient retrouve aussitôt tout son historique. */
 export default function Activation() {
   const { signIn } = useSession();
+  const t = useT();
   const form = useZodForm(ClaimAccountRequest, { defaultValues: { code: '', birthDate: '', email: '', password: '' } });
   return (
     <Screen>
-      <Banner message="Saisissez le code remis par le secrétariat et votre date de naissance : vous retrouverez vos rendez-vous et votre dossier." />
+      <Banner message={t.auth.activationBanner} />
       <Form form={form}>
-        <TextField name="code" label="Code d’activation" placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} />
-        <DateField name="birthDate" label="Date de naissance" />
+        <TextField name="code" label={t.auth.activationCode} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} />
+        <DateField name="birthDate" label={t.auth.birthDate} />
         <TextField
           name="email"
-          label="Email"
+          label={t.auth.email}
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
           textContentType="emailAddress"
         />
-        <PasswordField
-          name="password"
-          label="Mot de passe"
-          hint="12 caractères minimum. Votre téléphone peut en proposer un et le retenir."
-          isNew
-        />
-        <SubmitButton form={form} title="Activer mon compte" onSubmit={(v) => signIn((api) => api.claim(v))} />
+        <PasswordField name="password" label={t.auth.password} hint={t.auth.passwordHint} isNew />
+        <SubmitButton form={form} title={t.auth.activate} onSubmit={(v) => signIn((api) => api.claim(v))} />
       </Form>
     </Screen>
   );

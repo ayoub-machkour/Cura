@@ -8,6 +8,7 @@ import { useDoctors, useFamily } from '@/features/booking/api';
 import { useMyAppointmentEvents } from '@/lib/realtime';
 import { useUser } from '@/lib/session';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
+import { messages, useT } from '@/i18n';
 
 const VISIBLE_MS = 7000;
 
@@ -34,13 +35,16 @@ export function LiveNotice() {
       if (derived?.audience !== 'patient' || seen.current.has(event.id)) return;
       seen.current.add(event.id);
       const doctor = doctors?.find((d) => d.id === event.data.doctorId);
-      const who =
-        event.data.patientId === user.patientId
-          ? 'vous'
-          : (family?.find((m) => m.patient.id === event.data.patientId)?.patient.firstName ?? 'un proche');
+      const t = messages();
+      const who = family?.find((m) => m.patient.id === event.data.patientId)?.patient.firstName ?? t.common.aRelative;
       const text = describeNotification(
         { kind: derived.kind, startsAt: event.data.startsAt },
-        { who, tz: doctor?.timezone ?? 'Africa/Casablanca', doctor: doctor ? `Dr ${doctor.lastName}` : undefined },
+        {
+          who,
+          forSelf: event.data.patientId === user.patientId,
+          tz: doctor?.timezone ?? 'Africa/Casablanca',
+          doctor: doctor ? t.common.doctor(doctor.lastName) : undefined,
+        },
       );
       setNotice({ id: event.id, ...text });
       clearTimeout(timer.current);
@@ -50,6 +54,7 @@ export function LiveNotice() {
   );
   useMyAppointmentEvents(onEvent);
 
+  const t = useT();
   if (!notice) return null;
   return (
     <View pointerEvents="box-none" style={[s.wrap, { top: insets.top + space.sm }]}>
@@ -70,7 +75,7 @@ export function LiveNotice() {
           <Text style={s.title}>{notice.title}</Text>
           <Text style={s.body}>{notice.body}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fermer l’alerte" hitSlop={12} onPress={() => setNotice(null)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.notifications.closeAlert} hitSlop={12} onPress={() => setNotice(null)}>
           <Ionicons name="close" size={20} color={colors.inkMuted} />
         </Pressable>
       </Pressable>

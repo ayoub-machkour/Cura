@@ -1,3 +1,4 @@
+import { getDisplayLocale, INTL_LOCALE } from '../i18n/locale';
 /**
  * Profil santé (façon carnet de santé), renseigné par le patient ou son médecin :
  * antécédents, traitements, allergies, antécédents familiaux, opérations, vaccins,
@@ -144,5 +145,5 @@ export function bodyMassIndex(heightCm: number | null, weightKg: number | null):
 export function formatHealthDate(year: number | null, month: number | null): string | null {
   if (year === null) return null;
   if (month === null) return String(year);
-  return `${new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 15)))} ${year}`;
+  return `${new Intl.DateTimeFormat(INTL_LOCALE[getDisplayLocale()], { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 15)))} ${year}`;
 }

@@ -9,12 +9,6 @@ import { Appearance } from 'react-native';
  */
 export type AppearancePreference = 'light' | 'dark' | 'system';
 
-export const APPEARANCE_OPTIONS: readonly { value: AppearancePreference; label: string }[] = [
-  { value: 'light', label: 'Clair' },
-  { value: 'dark', label: 'Sombre' },
-  { value: 'system', label: 'Système' },
-];
-
 const KEY = 'cura.appearance';
 let current: AppearancePreference = 'system';
 const listeners = new Set<() => void>();

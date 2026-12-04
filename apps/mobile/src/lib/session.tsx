@@ -31,7 +31,7 @@ export type SessionState = { status: 'loading' } | { status: 'signedOut' } | { s
 /** L'application mobile est réservée aux patients ; le personnel utilise l'application cabinet. */
 export class StaffAccountError extends UserFacingError {
   constructor() {
-    super('Cette application est réservée aux patients. Le personnel du cabinet utilise l’application cabinet.');
+    super('Cette application est réservée aux patients. Le personnel du cabinet utilise l’application cabinet.', 'staffAccount');
   }
 }
 

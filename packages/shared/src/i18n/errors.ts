@@ -85,6 +85,7 @@ function byStatus(status: number): string {
   if (status === 404) return API_ERRORS_AR.NOT_FOUND!;
   if (status === 429) return API_ERRORS_AR.RATE_LIMITED!;
   if (status === 400 || status === 422) return API_ERRORS_AR.VALIDATION_ERROR!;
+  if (status >= 500) return 'الخدمة ماخدامة دابا. عاود جرب من بعد شوية.';
   return UNEXPECTED_ERROR.ar;
 }
 

@@ -6,11 +6,12 @@
  * Expo Go ne reçoit pas les notifications distantes (Android, SDK 53 et suivants) : il faut une
  * version de développement (expo-dev-client). Dans Expo Go, l'enregistrement est simplement ignoré.
  */
-import { ReminderPushData, type RegisterPushTokenRequest } from '@cura/shared';
+import { type Locale, ReminderPushData, type RegisterPushTokenRequest } from '@cura/shared';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { ApiClient } from './api';
+import { getLocale, messages } from '@/i18n';
 
 /** Canal Android déclaré par l'API dans ses rappels (channelId). */
 export const REMINDERS_CHANNEL = 'reminders';
@@ -20,9 +21,16 @@ export const CONFIRMED_REMINDER_CATEGORY = 'appointment_reminder_confirmed';
 export const CONFIRM_ACTION = 'confirm';
 
 let configured: Promise<void> | null = null;
+let configuredLocale: Locale | null = null;
 
-/** Affichage au premier plan, canal Android et bouton « Confirmer » : une seule fois. */
+/**
+ * Affichage au premier plan, canal Android et bouton « Confirmer » : une fois par langue (les
+ * textes du canal et du bouton suivent la langue de l'application).
+ */
 export function configureNotifications(): Promise<void> {
+  if (configuredLocale !== getLocale()) configured = null;
+  configuredLocale = getLocale();
+  const t = messages().push;
   configured ??= (async () => {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -30,14 +38,14 @@ export function configureNotifications(): Promise<void> {
     if (Platform.OS === 'android') {
       // Avant toute demande de jeton : sans canal, Android 13+ n'affiche pas la demande d'autorisation.
       await Notifications.setNotificationChannelAsync(REMINDERS_CHANNEL, {
-        name: 'Rappels de rendez-vous',
-        description: 'La veille et deux heures avant chaque rendez-vous.',
+        name: t.channelName,
+        description: t.channelDescription,
         // eslint-disable-next-line import/namespace -- enum réexporté par « export * » (vérifié par TypeScript)
         importance: Notifications.AndroidImportance.HIGH,
       });
     }
     await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY, [
-      { identifier: CONFIRM_ACTION, buttonTitle: 'Confirmer ma présence', options: { opensAppToForeground: true } },
+      { identifier: CONFIRM_ACTION, buttonTitle: t.confirmButton, options: { opensAppToForeground: true } },
     ]);
     await Notifications.setNotificationCategoryAsync(CONFIRMED_REMINDER_CATEGORY, []);
   })().catch((err: unknown) => {
