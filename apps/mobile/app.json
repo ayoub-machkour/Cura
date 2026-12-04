@@ -66,6 +66,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9a974be0-e50e-4457-9352-a2c0744b44fb"
+      }
+    },
+    "owner": "machkour81"
   }
 }
