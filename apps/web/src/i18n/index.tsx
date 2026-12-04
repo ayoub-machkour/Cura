@@ -70,11 +70,13 @@ let owner: symbol | null = null;
  * remontées à chaque changement de langue : tout est réécrit, rien ne reste dans l'ancienne langue.
  *  - Espace connecté (`role`) : darija pour les rôles qui peuvent la choisir, français sinon.
  *  - Pages publiques (connexion, erreur) : la langue choisie sur ce poste.
+ *  - Lien d'un email patient : la langue du destinataire, transmise dans le lien.
  */
-export function LocaleProvider({ role, children }: { role?: StaffRole; children: ReactNode }) {
+export function LocaleProvider({ role, locale: forced, children }: { role?: StaffRole; locale?: Locale; children: ReactNode }) {
   const preference = useLocalePreference();
   const [token] = useState(() => Symbol('locale'));
-  const locale: Locale = role === undefined || canChooseLocale(role) ? preference : 'fr';
+  // `locale` imposée : page ouverte depuis un email, dans la langue du patient (pas celle du poste).
+  const locale: Locale = forced ?? (role === undefined || canChooseLocale(role) ? preference : 'fr');
   owner = token;
   apply(locale); // idempotent : avant le rendu des enfants, qui formatent déjà les dates.
   useEffect(

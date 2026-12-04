@@ -123,6 +123,9 @@ describe('rappel par notification push', () => {
     const amina = ctx.email.sent.find((m) => m.to === patient.user.email);
     expect(amina?.subject).toBe('تذكير: الموعد ديال Amina غدا على 10:00 مع الدكتور Alaoui');
     expect(amina?.html).toContain('dir="rtl"');
+    // Les liens ouvrent la page d'action dans la langue de chacun.
+    expect(amina?.html).toMatch(/rendez-vous\/action\?token=[^"]+&amp;lang=ar"|rendez-vous\/action\?token=[^"]+&lang=ar"/);
+    expect(ctx.email.sent.find((m) => m.to === papa.user.email)?.html).toMatch(/lang=fr"/);
     expect(byDevice[device('papa')]).toMatchObject({ title: 'Rappel de rendez-vous', body: 'Amina : demain à 10:00 avec Dr Alaoui' });
     expect(ctx.email.sent.find((m) => m.to === papa.user.email)?.subject).toBe('Rappel : rendez-vous de Amina demain à 10:00 avec Dr Alaoui');
   });

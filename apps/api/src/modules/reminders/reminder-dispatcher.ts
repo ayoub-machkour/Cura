@@ -146,7 +146,17 @@ export class ReminderDispatcher {
       const messages = new Map<Locale, RenderedEmail>();
       const messageFor = (locale: Locale) => {
         let m = messages.get(locale);
-        if (!m) messages.set(locale, (m = buildReminderEmail(emailInput, locale)));
+        if (!m) {
+          // Les liens ouvrent la page dans la langue du destinataire.
+          const lang = (url: string) => `${url}${url.includes('?') ? '&' : '?'}lang=${locale}`;
+          const input = {
+            ...emailInput,
+            confirmUrl: emailInput.confirmUrl && lang(emailInput.confirmUrl),
+            cancelUrl: lang(emailInput.cancelUrl),
+            manageUrl: lang(emailInput.manageUrl),
+          };
+          messages.set(locale, (m = buildReminderEmail(input, locale)));
+        }
         return m;
       };
 
