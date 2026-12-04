@@ -52,10 +52,15 @@ export class QueueRepository {
          FROM day
          JOIN appointments a
            ON a.doctor_id = $1
-          AND a.starts_at >= (day.local_start AT TIME ZONE day.tz)
-          AND a.starts_at <  ((day.local_start + interval '1 day') AT TIME ZONE day.tz)
+          AND (
+                (a.starts_at >= (day.local_start AT TIME ZONE day.tz)
+                 AND a.starts_at < ((day.local_start + interval '1 day') AT TIME ZONE day.tz)
+                 AND a.status IN ${ACTIVE_TODAY})
+                -- Consultation laissée ouverte un jour précédent : elle bloque l'appel suivant
+                -- (un seul patient en consultation par médecin), elle doit donc rester visible.
+                OR a.status = 'in_consultation'
+              )
          JOIN patients p ON p.id = a.patient_id
-        WHERE a.status IN ${ACTIVE_TODAY}
         ORDER BY a.starts_at, a.id
         LIMIT ${MAX_DAY_APPOINTMENTS}`,
       [doctorId, now],

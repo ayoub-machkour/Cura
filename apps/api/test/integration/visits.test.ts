@@ -257,6 +257,30 @@ describe('GET /queue', () => {
     expect((await queue(secretary, otherDoctorId)).json().expected).toEqual([]);
   });
 
+  it('consultation oubliée la veille : visible dans la file du jour, le médecin la termine puis appelle le suivant', async () => {
+    const [yesterdaySlot] = await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-14T09:00:00Z'), 1);
+    const [patientId] = await seedPatients(ctx.c.pool, 1);
+    at('2030-01-14T08:30:00Z');
+    const forgotten = (
+      await ctx.c.services.booking.book({ patientId: patientId!, slotId: yesterdaySlot!, appointmentTypeId: typeId, idempotencyKey: randomUUID(), source: 'desk' })
+    ).appointment.id;
+    await act(secretary, forgotten, 'check-in');
+    at('2030-01-14T09:00:00Z');
+    expect((await act(doctor, forgotten, 'start')).statusCode).toBe(200);
+
+    at('2030-01-15T08:30:00Z');
+    const today = await bookSlot(0);
+    await act(secretary, today, 'check-in');
+    const q = (await queue(doctor)).json();
+    expect(q.inConsultation.appointmentId).toBe(forgotten);
+    expect(q.waiting.map((e: { appointmentId: string }) => e.appointmentId)).toEqual([today]);
+
+    expect((await act(doctor, today, 'start')).json().code).toBe('DOCTOR_BUSY');
+    expect((await act(doctor, forgotten, 'complete')).statusCode).toBe(200);
+    expect((await act(doctor, today, 'start')).statusCode).toBe(200);
+    expect((await queue(doctor)).json().inConsultation.appointmentId).toBe(today);
+  });
+
   it('RBAC : un médecin ne voit que SA file, un patient n’y a pas accès, médecin inconnu → 404', async () => {
     expect((await queue(doctor)).statusCode).toBe(200);
     expect((await queue(otherDoctor)).statusCode).toBe(403);
