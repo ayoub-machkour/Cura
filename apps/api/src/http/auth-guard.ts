@@ -38,6 +38,16 @@ export function assertCsrf(req: FastifyRequest): void {
   }
 }
 
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** Écritures permises au stagiaire : sa langue, ses téléphones, ses notifications. Rien du cabinet. */
+export const INTERN_SELF_WRITES = new Set([
+  '/api/v1/me/locale',
+  '/api/v1/me/push-tokens',
+  '/api/v1/me/push-tokens/unregister',
+  '/api/v1/notifications/:id/read',
+  '/api/v1/notifications/read-all',
+]);
+
 export function principalOf(req: FastifyRequest): AuthPrincipal {
   if (!req.principal) throw new UnauthorizedError();
   return req.principal;
@@ -64,6 +74,13 @@ export const authGuard = fp<{ tokens: AccessTokenService; revocations: SessionRe
 
       // Le navigateur envoie les cookies automatiquement → CSRF possible. Pas avec un Bearer.
       if (!bearer) assertCsrf(req);
+
+      // Stagiaire : lecture seule PARTOUT, vérifiée ici une fois pour toutes (une route qui oublierait
+      // sa propre vérification reste protégée). Seules ses préférences personnelles s'écrivent.
+      if (principal.role === 'intern' && !READ_METHODS.has(req.method) && !INTERN_SELF_WRITES.has(req.routeOptions.url ?? '')) {
+        req.log.warn({ event: 'auth.forbidden', reason: 'intern_read_only' }, 'access denied');
+        throw new ForbiddenError('Accès en lecture seule pour un stagiaire.');
+      }
 
       req.principal = principal;
       req.log = req.log.child({ userId: principal.sub, role: principal.role });
