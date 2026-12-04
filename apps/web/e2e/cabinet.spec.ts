@@ -14,6 +14,8 @@ test.describe('sans session', () => {
     const res = await request.get('/');
     expect(res.headers()['content-security-policy']).toContain("script-src 'self'");
     expect(res.headers()['x-frame-options']).toBe('DENY');
+    expect(res.headers()['cross-origin-opener-policy']).toBe('same-origin');
+    expect(res.headers()['cross-origin-embedder-policy']).toBe('require-corp');
   });
 });
 
