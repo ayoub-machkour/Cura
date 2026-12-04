@@ -5,7 +5,15 @@
  * de réservation, eux, sont empêchés par la base de données côté serveur, même sans temps réel.
  * Le jeton d'accès est transmis à chaque (re)connexion via `auth` (pas de cookie sur mobile).
  */
-import { AVAILABILITY_EVENT, type AvailabilityEvent, REALTIME_EVENTS, REALTIME_PATH, type RealtimeEnvelope } from '@cura/shared';
+import {
+  AVAILABILITY_EVENT,
+  type AvailabilityEvent,
+  DOCUMENT_ADDED_EVENT,
+  type DocumentAddedEvent,
+  REALTIME_EVENTS,
+  REALTIME_PATH,
+  type RealtimeEnvelope,
+} from '@cura/shared';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { API_ORIGIN } from './config';
@@ -124,4 +132,14 @@ export function useMyAppointmentEvents(onChange: (event: RealtimeEnvelope) => vo
       for (const type of REALTIME_EVENTS) socket.off(type, onChange);
     };
   }, [socket, onChange]);
+}
+
+/** Le médecin vient d'ajouter un document au dossier (le mien ou celui d'un proche que je gère). */
+export function useMyDocumentEvents(onAdded: (event: DocumentAddedEvent) => void): void {
+  const socket = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on(DOCUMENT_ADDED_EVENT, onAdded);
+    return () => void socket.off(DOCUMENT_ADDED_EVENT, onAdded);
+  }, [socket, onAdded]);
 }

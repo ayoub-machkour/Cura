@@ -8,7 +8,7 @@ import {
   type HealthProfileDto,
   labelsFor,
 } from '@cura/shared';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMyRecord } from '@/features/appointments/api';
@@ -46,8 +46,18 @@ export default function Health() {
     { value: 'profile', label: t.health.profile },
     { value: 'documents', label: t.health.documents },
   ] as const;
-  const [who, setWho] = useState<string | undefined>(undefined);
-  const [view, setView] = useState<HealthView>('profile');
+  // Ouvert depuis une notification de document : ?vue=documents&personne=<dossier>.
+  const params = useLocalSearchParams<{ vue?: string; personne?: string }>();
+  const [who, setWho] = useState<string | undefined>(params.personne);
+  const [view, setView] = useState<HealthView>(params.vue === 'documents' ? 'documents' : 'profile');
+  // Nouvelle ouverture depuis une notification (écran déjà affiché) : on suit le lien.
+  const link = `${params.vue ?? ''}|${params.personne ?? ''}`;
+  const [followed, setFollowed] = useState(link);
+  if (link !== followed) {
+    setFollowed(link);
+    if (params.vue === 'documents') setView('documents');
+    if (params.personne) setWho(params.personne);
+  }
   const person = people.find((p) => p.id === who) ?? people[0];
   // Profil chargé seulement quand il est affiché.
   const health = useHealthProfile(view === 'profile' ? person?.id : undefined);

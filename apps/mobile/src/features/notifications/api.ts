@@ -1,7 +1,7 @@
 import type { NotificationDto, Page, UnreadCountDto } from '@cura/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { useMyAppointmentEvents } from '@/lib/realtime';
+import { useMyAppointmentEvents, useMyDocumentEvents } from '@/lib/realtime';
 import { useApi } from '@/lib/session';
 
 const PAGE_SIZE = 20;
@@ -24,6 +24,7 @@ export function useUnreadCount() {
   const api = useApi();
   const refresh = useInvalidate();
   useMyAppointmentEvents(refresh);
+  useMyDocumentEvents(refresh);
   return useQuery({
     queryKey: notificationKeys.unread,
     queryFn: () => api.get<UnreadCountDto>('/notifications/unread-count'),

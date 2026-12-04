@@ -254,6 +254,7 @@ export const ar: Messages = {
     emptyHint: 'هنا كتعلمك العيادة بكل تبديل فالمواعيد ديالك.',
     closeAlert: 'سد التنبيه',
     opensAppointments: 'كيحل المواعيد ديالك',
+    opensDocuments: 'كيحل الوثائق ديال الملف',
   },
   profile: {
     title: 'حسابي',

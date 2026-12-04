@@ -23,6 +23,7 @@ const notif = (id: number, over: Record<string, unknown> = {}) => ({
   appointmentId: 'c0000000-0000-4000-8000-000000000001',
   appointmentTypeId: '33333333-3333-4333-8333-333333333333',
   startsAt: '2030-06-20T09:00:00.000Z',
+  document: null,
   ...over,
 });
 
@@ -133,6 +134,33 @@ describe('notifications', () => {
     expect(alert).toHaveTextContent(/Pour vous · .*20 juin 2030 à 09:00 · Dr Benali/);
     await user.press(alert);
     expect(await screen.findByText('Tout est lu.')).toBeOnTheScreen();
+  });
+
+  it('le médecin ajoute un document : alerte en direct (catégorie, jamais le titre) ; pastille à jour', async () => {
+    const state = { unread: 0, reads: [], readAll: 0 };
+    const { socket } = await renderApp({ api: signedIn(state), refreshToken: 'saved-refresh-token-0001' });
+    await screen.findByText('Bonjour Amina');
+    state.unread = 1;
+    const added = (id: string, uploadedByRole: 'patient' | 'doctor') => ({
+      id,
+      type: 'document.added',
+      occurredAt: '2030-06-19T10:00:00Z',
+      data: {
+        documentId: 'd0000000-0000-4000-8000-000000000001',
+        patientId: PATIENT_USER.patientId,
+        category: 'prescription',
+        uploadedByRole,
+      },
+    });
+    // Son propre dépôt : pas d'alerte.
+    await act(async () => socket.fire('document.added', added('d-self', 'patient')));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await act(async () => socket.fire('document.added', added('d-doc', 'doctor')));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Nouveau document de votre médecin/);
+    expect(alert).toHaveTextContent(/Pour vous · Ordonnance/);
+    expect(await screen.findByRole('button', { name: 'Notifications, 1 non lue' })).toBeOnTheScreen();
   });
 
   it('aucune notification : message clair', async () => {

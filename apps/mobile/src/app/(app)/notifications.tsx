@@ -1,5 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { describeNotification, formatTimeAgo, type NotificationDto, type NotificationKindValue, unreadBadge } from '@cura/shared';
+import {
+  describeNotification,
+  formatTimeAgo,
+  labelsFor,
+  type NotificationDto,
+  type NotificationKindValue,
+  unreadBadge,
+} from '@cura/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { type ComponentProps, useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +14,7 @@ import { useDoctors } from '@/features/booking/api';
 import { useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from '@/features/notifications/api';
 import { useUser } from '@/lib/session';
 import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, type Palette, radius, space, useTheme } from '@/ui/theme';
 
@@ -17,6 +24,7 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 function look(kind: NotificationKindValue, colors: Palette): { icon: IconName; fg: string; bg: string } {
   if (kind.startsWith('cancelled')) return { icon: 'close-circle-outline', fg: colors.warning, bg: colors.warningSoft };
   if (kind.startsWith('confirmed')) return { icon: 'checkmark-circle-outline', fg: colors.success, bg: colors.successSoft };
+  if (kind.startsWith('document')) return { icon: 'document-text-outline', fg: colors.info, bg: colors.infoSoft };
   return { icon: 'calendar-outline', fg: colors.primary, bg: colors.primarySoft };
 }
 
@@ -81,12 +89,14 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
   const user = useUser();
   const doctor = useDoctors().data?.find((d) => d.id === n.doctorId);
   const markRead = useMarkRead();
+  const locale = useLocale();
   const tz = doctor?.timezone ?? DEFAULT_TZ;
   const { title, body } = describeNotification(n, {
     who: n.patient.firstName,
     forSelf: n.patient.id === user.patientId,
     tz,
     doctor: doctor ? t.common.doctor(doctor.lastName) : undefined,
+    category: n.document ? labelsFor(locale).documentCategory[n.document.category] : undefined,
   });
   const { icon, fg, bg } = look(n.kind, colors);
 
@@ -94,10 +104,12 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${n.read ? '' : 'Non lue. '}${title}. ${body}`}
-      accessibilityHint={t.notifications.opensAppointments}
+      accessibilityHint={n.document ? t.notifications.opensDocuments : t.notifications.opensAppointments}
       onPress={() => {
         if (!n.read) markRead.mutate(n.id);
-        router.navigate('/');
+        // Document : les documents de la personne concernée ; rendez-vous : l'accueil.
+        if (n.document) router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: n.patient.id } });
+        else router.navigate('/');
       }}
       style={({ pressed }) => [s.item, !last && s.separator, !n.read && s.unread, pressed && { backgroundColor: colors.surfaceMuted }]}
     >

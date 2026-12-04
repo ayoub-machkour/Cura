@@ -1,7 +1,9 @@
 import type { DocumentCategory, DocumentDto, DocumentUsageDto, Page, UploadDocumentQuery } from '@cura/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { ApiClient } from '@/lib/api';
 import { downloadAndOpen, type PickedFile, uploadFile } from '@/lib/files';
+import { useMyDocumentEvents } from '@/lib/realtime';
 import { useApi } from '@/lib/session';
 
 export const documentKeys = {
@@ -11,6 +13,16 @@ export const documentKeys = {
 /** Documents d'une personne, plus récents d'abord (20 par page), filtrables par catégorie. */
 export function useDocuments(patientId: string | undefined, category: DocumentCategory | undefined) {
   const api = useApi();
+  const qc = useQueryClient();
+  // Document ajouté par le médecin pendant que la liste est ouverte : elle se met à jour seule.
+  useMyDocumentEvents(
+    useCallback(
+      (event) => {
+        if (event.data.patientId === patientId) void qc.invalidateQueries({ queryKey: documentKeys.all(event.data.patientId) });
+      },
+      [qc, patientId],
+    ),
+  );
   return useInfiniteQuery({
     queryKey: [...documentKeys.all(patientId ?? ''), 'list', category ?? 'all'],
     enabled: Boolean(patientId),

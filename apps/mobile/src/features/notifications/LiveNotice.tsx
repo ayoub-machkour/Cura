@@ -1,14 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { deriveNotification, describeNotification, type NotificationView, type RealtimeEnvelope } from '@cura/shared';
+import {
+  deriveNotification,
+  describeNotification,
+  type DocumentAddedEvent,
+  labelsFor,
+  type NotificationView,
+  type RealtimeEnvelope,
+} from '@cura/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDoctors, useFamily } from '@/features/booking/api';
-import { useMyAppointmentEvents } from '@/lib/realtime';
+import { useMyAppointmentEvents, useMyDocumentEvents } from '@/lib/realtime';
 import { useUser } from '@/lib/session';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
-import { messages, useT } from '@/i18n';
+import { getLocale, messages, useT } from '@/i18n';
 
 const VISIBLE_MS = 7000;
 
@@ -53,6 +60,30 @@ export function LiveNotice() {
     [doctors, family, user.patientId],
   );
   useMyAppointmentEvents(onEvent);
+
+  // Le médecin a ajouté un document (ordonnance, compte rendu…) : catégorie seulement, jamais le titre.
+  const onDocument = useCallback(
+    (event: DocumentAddedEvent) => {
+      if (event.data.uploadedByRole !== 'doctor' || seen.current.has(event.id)) return;
+      seen.current.add(event.id);
+      const t = messages();
+      const who = family?.find((m) => m.patient.id === event.data.patientId)?.patient.firstName ?? t.common.aRelative;
+      const text = describeNotification(
+        { kind: 'document_added_by_cabinet', startsAt: null },
+        {
+          who,
+          forSelf: event.data.patientId === user.patientId,
+          tz: 'Africa/Casablanca',
+          category: labelsFor(getLocale()).documentCategory[event.data.category],
+        },
+      );
+      setNotice({ id: event.id, ...text });
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setNotice(null), VISIBLE_MS);
+    },
+    [family, user.patientId],
+  );
+  useMyDocumentEvents(onDocument);
 
   const t = useT();
   if (!notice) return null;

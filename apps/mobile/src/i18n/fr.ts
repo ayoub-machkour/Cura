@@ -273,6 +273,7 @@ export const fr = {
     emptyHint: 'Le cabinet vous prévient ici de chaque changement sur vos rendez-vous.',
     closeAlert: 'Fermer l’alerte',
     opensAppointments: 'Ouvre vos rendez-vous',
+    opensDocuments: 'Ouvre les documents du dossier',
   },
   profile: {
     title: 'Profil',
