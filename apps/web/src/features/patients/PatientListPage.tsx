@@ -12,9 +12,12 @@ import { ageFrom, formatBirthDate } from '@cura/shared';
 import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientList } from './api';
 import { CreatePatientForm } from './PatientForm';
+import { useText } from '@/i18n';
+import { patientText } from './text';
 
 export function PatientListPage() {
   const user = useCurrentUser();
+  const t = useText(patientText);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const debounced = useDebounced(search);
@@ -31,25 +34,19 @@ export function PatientListPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Patients</h1>
+        <h1 className="text-xl font-semibold">{t.title}</h1>
         {user.role !== 'intern' && (
           <Button onClick={() => setCreating(true)}>
             <UserPlus className="size-4" aria-hidden />
-            Nouveau patient
+            {t.newPatient}
           </Button>
         )}
       </div>
 
       <label className="relative block max-w-md">
-        <span className="sr-only">Rechercher un patient</span>
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
-        <Input
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder="Nom, prénom ou téléphone…"
-          className="pl-9"
-          autoFocus
-        />
+        <span className="sr-only">{t.search}</span>
+        <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+        <Input value={search} onChange={(e) => onSearch(e.target.value)} placeholder={t.searchPlaceholder} className="ps-9" autoFocus />
       </label>
 
       <Card>
@@ -58,23 +55,23 @@ export function PatientListPage() {
         ) : list.isPending ? (
           <Spinner />
         ) : patients.length === 0 ? (
-          <EmptyState icon={<Users />} title={searchable(debounced) ? 'Aucun patient trouvé' : 'Aucun patient pour le moment'} />
+          <EmptyState icon={<Users />} title={searchable(debounced) ? t.notFound : t.none} />
         ) : (
           <>
-            <table className="w-full text-left">
+            <table className="w-full text-start">
               <thead className="border-b border-border text-xs text-ink-muted">
                 <tr>
                   <th scope="col" className="px-5 py-2.5 font-medium">
-                    Patient
+                    {t.columns.patient}
                   </th>
                   <th scope="col" className="px-5 py-2.5 font-medium">
-                    Naissance
+                    {t.columns.birth}
                   </th>
                   <th scope="col" className="px-5 py-2.5 font-medium">
-                    Téléphone
+                    {t.columns.phone}
                   </th>
                   <th scope="col" className="hidden px-5 py-2.5 font-medium md:table-cell">
-                    Email
+                    {t.columns.email}
                   </th>
                 </tr>
               </thead>
@@ -88,10 +85,10 @@ export function PatientListPage() {
                       </Link>
                     </td>
                     <td className="px-5 py-3 text-ink-muted tabular-nums">
-                      {formatBirthDate(p.birthDate)} ({ageFrom(p.birthDate)} ans)
+                      {formatBirthDate(p.birthDate)} ({t.years(ageFrom(p.birthDate))})
                     </td>
                     <td className="px-5 py-3 tabular-nums">{formatPhone(p.phone)}</td>
-                    <td className="hidden truncate px-5 py-3 text-ink-muted md:table-cell">{p.email ?? 'Non renseigné'}</td>
+                    <td className="hidden truncate px-5 py-3 text-ink-muted md:table-cell">{p.email ?? t.notProvided}</td>
                   </tr>
                 ))}
               </tbody>
@@ -101,7 +98,7 @@ export function PatientListPage() {
         )}
       </Card>
 
-      <Dialog open={creating} onOpenChange={setCreating} title="Nouveau patient" size="lg">
+      <Dialog open={creating} onOpenChange={setCreating} title={t.newPatient} size="lg">
         <CreatePatientForm onCreated={(p) => void navigate(p.id)} onCancel={() => setCreating(false)} />
       </Dialog>
     </div>

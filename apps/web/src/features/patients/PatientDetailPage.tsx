@@ -16,7 +16,7 @@ import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@cura/shared';
-import { formatPhone, SEX_LABELS } from '@cura/shared';
+import { formatPhone, labelsFor } from '@cura/shared';
 import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
@@ -25,6 +25,10 @@ import { DocumentsCard } from '@/features/documents/DocumentsCard';
 import { HealthProfileCard } from './HealthProfileCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
+import { useLocale, useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { appointmentText } from '@/features/appointments/text';
+import { patientText } from './text';
 
 export function PatientDetailPage() {
   const { id = '' } = useParams();
@@ -38,22 +42,24 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
   const [editing, setEditing] = useState(false);
   const [booking, setBooking] = useState(false);
   const user = useCurrentUser();
+  const t = useText(patientText);
+  const locale = useLocale();
   const readOnly = user.role === 'intern';
   const { doctor } = useDoctorContext();
   const tz = doctor?.timezone ?? 'UTC';
   const canBook = canDo(user.role, 'book') && doctor !== null;
-  const sex = patient.sex ? SEX_LABELS[patient.sex] : undefined;
+  const sex = patient.sex ? labelsFor(locale).sex[patient.sex] : undefined;
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <Link to=".." relative="path" className="inline-flex items-center gap-1 text-ink-muted hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden />
-        Patients
+        <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
+        {t.title}
       </Link>
 
       <Card>
         <CardHeader
           title={<span className="text-xl">{fullName(patient)}</span>}
-          description={`${ageFrom(patient.birthDate)} ans${sex ? ` · ${sex}` : ''}`}
+          description={`${t.years(ageFrom(patient.birthDate))}${sex ? ` · ${sex}` : ''}`}
           actions={
             !readOnly && (
               <div className="flex gap-2">
@@ -61,12 +67,12 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
                   // Patient au téléphone ou au guichet : rendez-vous en deux clics depuis son dossier.
                   <Button size="sm" onClick={() => setBooking(true)}>
                     <CalendarPlus className="size-3.5" aria-hidden />
-                    Prendre rendez-vous
+                    {t.book}
                   </Button>
                 )}
                 <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
                   <Pencil className="size-3.5" aria-hidden />
-                  Modifier
+                  {t.edit}
                 </Button>
               </div>
             )
@@ -74,10 +80,10 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         />
         <CardBody>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Info label="Date de naissance" value={formatBirthDate(patient.birthDate)} />
-            <Info label="Téléphone" value={formatPhone(patient.phone)} />
-            <Info label="Email" value={patient.email} />
-            <Info label="N° CIN" value={patient.nationalId} />
+            <Info label={t.birthDate} value={formatBirthDate(patient.birthDate)} />
+            <Info label={t.phone} value={formatPhone(patient.phone)} />
+            <Info label={t.email} value={patient.email} />
+            <Info label={t.nationalId} value={patient.nationalId} />
           </dl>
         </CardBody>
       </Card>
@@ -112,7 +118,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         />
       )}
 
-      <Dialog open={editing} onOpenChange={setEditing} title="Modifier le dossier" size="lg">
+      <Dialog open={editing} onOpenChange={setEditing} title={t.editTitle} size="lg">
         <EditPatientForm patient={patient} onDone={() => setEditing(false)} />
       </Dialog>
     </div>
@@ -120,10 +126,11 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
 }
 
 function Info({ label, value }: { label: string; value: string | null }) {
+  const t = useText(patientText);
   return (
     <div>
       <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className={cn('mt-0.5', !value && 'text-ink-subtle')}>{value ?? 'Non renseigné'}</dd>
+      <dd className={cn('mt-0.5', !value && 'text-ink-subtle')}>{value ?? t.notProvided}</dd>
     </div>
   );
 }
@@ -134,6 +141,7 @@ function Info({ label, value }: { label: string; value: string | null }) {
  */
 function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () => void }) {
   const update = useUpdatePatient(patient.id);
+  const tc = useText(commonText);
   const form = useZodForm(CreatePatientRequest, {
     defaultValues: {
       firstName: patient.firstName,
@@ -156,10 +164,10 @@ function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () 
       <PatientFields />
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onDone}>
-          Annuler
+          {tc.cancel}
         </Button>
         <Button type="submit" loading={form.formState.isSubmitting}>
-          Enregistrer
+          {tc.save}
         </Button>
       </div>
     </Form>
@@ -168,6 +176,8 @@ function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () 
 
 /** Rendez-vous du patient ; après une visite, le cabinet peut fixer le contrôle suivant. */
 function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean }) {
+  const t = useText(patientText);
+  const ta = useText(appointmentText);
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
   const [followUp, setFollowUp] = useState<{ target: ScheduleTarget; doctor: DoctorDto } | null>(null);
   const visits = usePatientAppointments(patient.id, scope);
@@ -179,9 +189,9 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
   return (
     <Card>
       <CardHeader
-        title="Rendez-vous"
+        title={t.appointments}
         actions={
-          <div role="tablist" aria-label="Période" className="flex rounded-md bg-surface-muted p-0.5">
+          <div role="tablist" aria-label={t.period} className="flex rounded-md bg-surface-muted p-0.5">
             {(['upcoming', 'past'] as const).map((s) => (
               <button
                 key={s}
@@ -194,7 +204,7 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
                   scope === s && 'bg-surface text-ink shadow-card',
                 )}
               >
-                {s === 'upcoming' ? 'À venir' : 'Historique'}
+                {s === 'upcoming' ? t.upcoming : t.history}
               </button>
             ))}
           </div>
@@ -205,10 +215,10 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
       ) : visits.isPending ? (
         <Spinner />
       ) : items.length === 0 ? (
-        <EmptyState icon={<CalendarX />} title={scope === 'upcoming' ? 'Aucun rendez-vous à venir' : 'Aucune visite passée'} />
+        <EmptyState icon={<CalendarX />} title={scope === 'upcoming' ? t.noneUpcoming : t.nonePast} />
       ) : (
         <>
-          <ul aria-label={scope === 'upcoming' ? 'Rendez-vous à venir' : 'Historique des visites'} className="divide-y divide-border">
+          <ul aria-label={scope === 'upcoming' ? t.upcomingLabel : t.historyLabel} className="divide-y divide-border">
             {items.map((a) => {
               const doctor = doctorById.get(a.doctorId);
               const tz = doctor?.timezone ?? 'UTC';
@@ -219,8 +229,8 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 truncate">
-                      {types.get(a.appointmentTypeId)?.label ?? 'Soin'}
-                      {a.followUpOfId && <Badge tone="info">Contrôle</Badge>}
+                      {types.get(a.appointmentTypeId)?.label ?? t.service}
+                      {a.followUpOfId && <Badge tone="info">{t.followUp}</Badge>}
                     </p>
                     <p className="text-xs text-ink-muted">{doctor ? doctorName(doctor) : ''}</p>
                   </div>
@@ -239,10 +249,10 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
                         })
                       }
                     >
-                      Planifier un contrôle
+                      {t.planFollowUp}
                     </Button>
                   )}
-                  <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge>
+                  <Badge tone={STATUS[a.status].tone}>{ta.status[a.status]}</Badge>
                 </li>
               );
             })}
@@ -258,6 +268,7 @@ function Visits({ patient, canPlan }: { patient: PatientDto; canPlan: boolean })
 /** Code d'activation de l'application mobile : le patient retrouve tout son historique. */
 function AppAccessCard({ patient }: { patient: PatientDto }) {
   const invitation = useCreateInvitation(patient.id);
+  const t = useText(patientText);
   const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
   return (
     <Card>
@@ -265,28 +276,23 @@ function AppAccessCard({ patient }: { patient: PatientDto }) {
         title={
           <span className="flex items-center gap-2">
             <KeyRound className="size-4" aria-hidden />
-            Application patient
+            {t.app}
           </span>
         }
-        description="Facultatif : un patient peut aussi s’inscrire seul, son dossier sera rapproché."
+        description={t.appDescription}
       />
       <CardBody className="space-y-3">
         {invitation.data ? (
-          <Alert tone="success" title="Code à remettre au patient">
+          <Alert tone="success" title={t.codeTitle}>
             <p className="my-2 font-mono text-2xl font-semibold tracking-widest text-ink">{invitation.data.code}</p>
-            <p>
-              Valable jusqu’au {formatDateShort(invitation.data.expiresAt, tz)}. Il ne sera plus affiché : notez-le ou remettez-le
-              maintenant.
-            </p>
+            <p>{t.codeValid(formatDateShort(invitation.data.expiresAt, tz))}</p>
           </Alert>
         ) : (
-          <p className="text-ink-muted">
-            Le patient saisit ce code avec sa date de naissance dans l’application Cura pour activer son compte.
-          </p>
+          <p className="text-ink-muted">{t.codeExplain}</p>
         )}
         {invitation.isError && <Alert tone="danger">{errorMessage(invitation.error)}</Alert>}
         <Button variant="secondary" loading={invitation.isPending} onClick={() => invitation.mutate()}>
-          {invitation.data ? 'Générer un nouveau code' : 'Générer un code d’activation'}
+          {invitation.data ? t.newCode : t.generateCode}
         </Button>
       </CardBody>
     </Card>

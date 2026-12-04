@@ -11,6 +11,9 @@ import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/f
 import { LoadMore } from '@/components/ui/load-more';
 import { PatientIdentity } from '@/features/patients/PatientPicker';
 import { useApproveLinkRequest, useLinkRequests, useRejectLinkRequest } from './api';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { recordText } from './text';
 
 /**
  * Un patient s'inscrit seul dans l'application alors qu'il était déjà suivi : l'API repère
@@ -19,6 +22,8 @@ import { useApproveLinkRequest, useLinkRequests, useRejectLinkRequest } from './
  */
 export function LinkRequestsPage() {
   const requests = useLinkRequests();
+  const t = useText(recordText);
+  const tc = useText(commonText);
   const approve = useApproveLinkRequest();
   const reject = useRejectLinkRequest();
   const [confirming, setConfirming] = useState<LinkRequestDto | null>(null);
@@ -29,13 +34,13 @@ export function LinkRequestsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Dossiers à rapprocher</h1>
-        <p className="mt-0.5 text-ink-muted">Inscriptions dans l’application qui correspondent à un patient déjà suivi au cabinet.</p>
+        <h1 className="text-xl font-semibold">{t.title}</h1>
+        <p className="mt-0.5 text-ink-muted">{t.intro}</p>
       </div>
 
       {result && <Alert tone="success">{result}</Alert>}
       {error && (
-        <Alert tone="danger" title="Action impossible">
+        <Alert tone="danger" title={tc.actionFailed}>
           {errorMessage(error)}
         </Alert>
       )}
@@ -46,10 +51,10 @@ export function LinkRequestsPage() {
         ) : requests.isPending ? (
           <Spinner />
         ) : items.length === 0 ? (
-          <EmptyState icon={<GitMerge />} title="Aucune demande en attente" />
+          <EmptyState icon={<GitMerge />} title={t.none} />
         ) : (
           <>
-            <ul aria-label="Demandes en attente" className="divide-y divide-border">
+            <ul aria-label={t.pending} className="divide-y divide-border">
               {items.map((r) => (
                 <li
                   key={r.id}
@@ -57,15 +62,16 @@ export function LinkRequestsPage() {
                   className="grid items-center gap-4 px-5 py-4 lg:grid-cols-[1fr_auto_1fr_auto]"
                 >
                   <Side
-                    title="Inscription dans l’application"
+                    title={t.fromApp}
+                    fromApp
                     patient={r.source}
-                    badge={r.sourceHasAccount && <Badge tone="info">Compte app</Badge>}
+                    badge={r.sourceHasAccount && <Badge tone="info">{t.appAccount}</Badge>}
                   />
-                  <ArrowRight className="hidden size-4 text-ink-subtle lg:block" aria-hidden />
-                  <Side title="Dossier du cabinet (conservé)" patient={r.target} />
+                  <ArrowRight className="hidden size-4 text-ink-subtle lg:block rtl:rotate-180" aria-hidden />
+                  <Side title={t.practiceRecord} patient={r.target} />
                   <div className="flex gap-2 lg:flex-col">
                     <Button size="sm" onClick={() => setConfirming(r)}>
-                      Rapprocher
+                      {t.merge}
                     </Button>
                     <Button
                       size="sm"
@@ -76,7 +82,7 @@ export function LinkRequestsPage() {
                         reject.mutate(r.id);
                       }}
                     >
-                      Ce n’est pas la même personne
+                      {t.notSame}
                     </Button>
                   </div>
                 </li>
@@ -90,12 +96,12 @@ export function LinkRequestsPage() {
       <Dialog
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title="Confirmer le rapprochement"
+        title={t.confirmTitle}
         size="sm"
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirming(null)}>
-              Retour
+              {t.back}
             </Button>
             <Button
               loading={approve.isPending}
@@ -105,33 +111,29 @@ export function LinkRequestsPage() {
                 // L'erreur éventuelle est affichée via approve.error.
                 approve.mutate(confirming.id, {
                   onSuccess: (merged) =>
-                    setResult(
-                      `Dossiers rapprochés : ${merged.patient.firstName} ${merged.patient.lastName} retrouve son historique dans l’application (${merged.movedAppointments} rendez-vous rattaché(s)).`,
-                    ),
+                    setResult(t.merged(`${merged.patient.firstName} ${merged.patient.lastName}`, merged.movedAppointments)),
                   onSettled: () => setConfirming(null),
                 });
               }}
             >
-              Rapprocher définitivement
+              {t.mergeForGood}
             </Button>
           </>
         }
       >
         <p>
-          Vérifiez l’identité (date de naissance, téléphone). Les rendez-vous et le profil médical de l’inscription rejoignent le dossier du
-          cabinet.
-          <strong className="text-ink"> Cette opération est définitive.</strong>
+          {t.checkIdentity} <strong className="text-ink">{t.final}</strong>
         </p>
       </Dialog>
     </div>
   );
 }
 
-function Side({ title, patient, badge }: { title: string; patient: PatientDto; badge?: ReactNode }) {
+function Side({ title, patient, badge, fromApp }: { title: string; patient: PatientDto; badge?: ReactNode; fromApp?: boolean }) {
   return (
     <div className="min-w-0 space-y-1">
       <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-        {title.startsWith('Inscription') && <Smartphone className="size-3" aria-hidden />}
+        {fromApp && <Smartphone className="size-3" aria-hidden />}
         {title}
         {badge}
       </p>

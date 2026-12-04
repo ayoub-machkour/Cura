@@ -9,22 +9,14 @@ import { Input } from '@/components/ui/input';
 import { byDay, dayBounds, slotConflict, useBookAppointment, useFreeSlots } from '@/features/agenda/api';
 import { useAppointmentTypes } from '@/features/appointments/api';
 import { cn } from '@/lib/cn';
+import { useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { scheduleText } from './text';
 
 /** Délais usuels d'un contrôle : un clic suffit, la date reste ajustable. */
-export const FOLLOW_UP_DELAYS = [
-  { label: '1 semaine', days: 7 },
-  { label: '2 semaines', days: 14 },
-  { label: '1 mois', days: 30 },
-  { label: '3 mois', days: 91 },
-  { label: '6 mois', days: 182 },
-] as const;
+export const FOLLOW_UP_DELAYS = [{ days: 7 }, { days: 14 }, { days: 30 }, { days: 91 }, { days: 182 }] as const;
 /** Rendez-vous demandé par téléphone ou au guichet : au plus tôt, ou un peu plus tard. */
-export const BOOKING_DELAYS = [
-  { label: 'Au plus tôt', days: 0 },
-  { label: 'Dans 1 semaine', days: 7 },
-  { label: 'Dans 2 semaines', days: 14 },
-  { label: 'Dans 1 mois', days: 30 },
-] as const;
+export const BOOKING_DELAYS = [{ days: 0 }, { days: 7 }, { days: 14 }, { days: 30 }] as const;
 /** Créneaux proposés : les deux semaines qui suivent la date visée. */
 const WINDOW_DAYS = 14;
 
@@ -51,6 +43,8 @@ export function ScheduleDialog({
   onClose: () => void;
 }) {
   const [done, setDone] = useState<SlotDto | null>(null);
+  const t = useText(scheduleText);
+  const tc = useText(commonText);
   const close = () => {
     setDone(null);
     onClose();
@@ -59,19 +53,21 @@ export function ScheduleDialog({
     <Dialog
       open={origin !== null}
       onOpenChange={(open) => !open && close()}
-      title={origin?.followUpOf ? 'Planifier un contrôle' : 'Nouveau rendez-vous'}
-      description={origin ? `Pour ${origin.patientName}` : undefined}
+      title={origin?.followUpOf ? t.planFollowUp : t.newAppointment}
+      description={origin ? t.forPatient(origin.patientName) : undefined}
       size="lg"
     >
       {origin &&
         (done ? (
           <div className="space-y-4">
-            <Alert tone="success" title={origin.followUpOf ? 'Contrôle planifié' : 'Rendez-vous réservé'}>
-              {formatDayLong(done.startsAt, doctor.timezone)} à {formatTime(done.startsAt, doctor.timezone)}. {origin.patientName} le voit
-              dans son application et peut le confirmer.
+            <Alert tone="success" title={origin.followUpOf ? t.followUpPlanned : t.booked}>
+              {t.bookedDetail(
+                tc.at(formatDayLong(done.startsAt, doctor.timezone), formatTime(done.startsAt, doctor.timezone)),
+                origin.patientName,
+              )}
             </Alert>
             <div className="flex justify-end">
-              <Button onClick={close}>Fermer</Button>
+              <Button onClick={close}>{tc.close}</Button>
             </div>
           </div>
         ) : (
@@ -83,6 +79,8 @@ export function ScheduleDialog({
 
 function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin: ScheduleTarget; onBooked: (slot: SlotDto) => void }) {
   const tz = doctor.timezone;
+  const t = useText(scheduleText);
+  const tc = useText(commonText);
   const today = localDate(new Date(), tz);
   const followUp = origin.followUpOf;
   const delays = followUp ? FOLLOW_UP_DELAYS : BOOKING_DELAYS;
@@ -99,7 +97,7 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
       slotId: '',
       patientId: origin.patientId,
       followUpOfId: followUp?.appointmentId,
-      appointmentTypeId: followUp && types.some((t) => t.id === followUp.appointmentTypeId && t.isActive) ? followUp.appointmentTypeId : '',
+      appointmentTypeId: followUp && types.some((s) => s.id === followUp.appointmentTypeId && s.isActive) ? followUp.appointmentTypeId : '',
       idempotencyKey: crypto.randomUUID(),
       note: '',
     },
@@ -108,7 +106,7 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
   // Contrôle : même soin que la visite d'origine par défaut, dès que la liste des soins est chargée.
   const originType = followUp?.appointmentTypeId;
   useEffect(() => {
-    if (originType && !form.getValues('appointmentTypeId') && types.some((t) => t.id === originType && t.isActive)) {
+    if (originType && !form.getValues('appointmentTypeId') && types.some((s) => s.id === originType && s.isActive)) {
       form.setValue('appointmentTypeId', originType);
     }
   }, [types, originType, form]);
@@ -145,7 +143,7 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
       }}
     >
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">{followUp ? 'Dans' : 'Quand ?'}</legend>
+        <legend className="mb-2 text-sm font-medium">{followUp ? t.in : t.when}</legend>
         <div className="flex flex-wrap items-center gap-2">
           {delays.map((d) => (
             <Button
@@ -155,11 +153,11 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
               aria-pressed={delay === d.days}
               onClick={() => goTo(addDays(today, d.days), d.days)}
             >
-              {d.label}
+              {followUp || d.days === 0 ? t.delays[d.days] : t.inDelay(t.delays[d.days]!)}
             </Button>
           ))}
           <label className="flex items-center gap-2 text-sm text-ink-muted">
-            ou à partir du
+            {t.orFrom}
             <Input
               type="date"
               className="h-8 w-40"
@@ -171,17 +169,19 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
         </div>
       </fieldset>
 
-      {taken && <Alert tone="warning">Ce créneau vient d’être pris. Choisissez-en un autre.</Alert>}
+      {taken && <Alert tone="warning">{t.taken}</Alert>}
 
-      <section aria-label="Créneaux libres" className="max-h-72 space-y-3 overflow-y-auto rounded-md border border-border p-3">
+      <section aria-label={t.freeSlots} className="max-h-72 space-y-3 overflow-y-auto rounded-md border border-border p-3">
         {slots.isPending ? (
           <Spinner />
         ) : slots.isError ? (
-          <Alert tone="danger">Créneaux indisponibles pour le moment.</Alert>
+          <Alert tone="danger">{t.unavailable}</Alert>
         ) : slots.data.length === 0 ? (
           <p className="text-ink-muted">
-            Aucun créneau libre du {formatDayLong(dayBounds(fromDate, tz).from, tz)} au{' '}
-            {formatDayLong(dayBounds(addDays(fromDate, WINDOW_DAYS - 1), tz).from, tz)}. Essayez une autre date.
+            {t.noneBetween(
+              formatDayLong(dayBounds(fromDate, tz).from, tz),
+              formatDayLong(dayBounds(addDays(fromDate, WINDOW_DAYS - 1), tz).from, tz),
+            )}
           </p>
         ) : (
           [...byDay(slots.data, tz)].map(([day, list]) => (
@@ -193,7 +193,7 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
                     key={s.id}
                     type="button"
                     aria-pressed={slot?.id === s.id}
-                    aria-label={`${formatDayLong(s.startsAt, tz)} à ${formatTime(s.startsAt, tz)}`}
+                    aria-label={tc.at(formatDayLong(s.startsAt, tz), formatTime(s.startsAt, tz))}
                     onClick={() => choose(s)}
                     className={cn(
                       'h-8 cursor-pointer rounded-md border px-2.5 text-sm tabular-nums',
@@ -210,19 +210,19 @@ function ScheduleForm({ doctor, origin, onBooked }: { doctor: DoctorDto; origin:
           ))
         )}
       </section>
-      {form.formState.errors.slotId && <p className="text-sm text-danger">Choisissez un créneau.</p>}
+      {form.formState.errors.slotId && <p className="text-sm text-danger">{t.chooseSlot}</p>}
 
       <SelectField
         name="appointmentTypeId"
-        label="Soin"
-        options={types.filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.label} (${t.durationMinutes} min)` }))}
-        placeholder="Choisir…"
+        label={t.service}
+        options={types.filter((s) => s.isActive).map((s) => ({ value: s.id, label: `${s.label} (${tc.minutes(s.durationMinutes)})` }))}
+        placeholder={tc.choose}
         required
       />
-      <TextareaField name="note" label="Note" hint="Facultatif, 500 caractères maximum" rows={2} />
+      <TextareaField name="note" label={t.note} hint={t.noteHint} rows={2} />
       <div className="flex justify-end">
         <Button type="submit" loading={form.formState.isSubmitting}>
-          {followUp ? 'Planifier le contrôle' : 'Réserver'}
+          {followUp ? t.submitFollowUp : t.book}
         </Button>
       </div>
     </Form>

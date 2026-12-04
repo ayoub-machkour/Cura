@@ -1,25 +1,31 @@
-import { CreatePatientRequest, type PatientDto, SEX_OPTIONS } from '@cura/shared';
+import { CreatePatientRequest, type PatientDto, sexOptionsFor } from '@cura/shared';
 import { Form, PhoneField, SelectField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { useCreatePatient } from './api';
+import { useLocale, useText } from '@/i18n';
+import { commonText } from '@/i18n/common';
+import { patientText } from './text';
 
 /** Champs d'un dossier patient : partagés par la création et la modification. */
 export function PatientFields() {
+  const t = useText(patientText);
+  const tc = useText(commonText);
+  const locale = useLocale();
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField name="firstName" label="Prénom" autoComplete="off" required />
-        <TextField name="lastName" label="Nom" autoComplete="off" required />
+        <TextField name="firstName" label={t.firstName} autoComplete="off" required />
+        <TextField name="lastName" label={t.lastName} autoComplete="off" required />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField name="birthDate" label="Date de naissance" type="date" required />
-        <SelectField name="sex" label="Sexe" options={SEX_OPTIONS} placeholder="Non précisé" />
+        <TextField name="birthDate" label={t.birthDate} type="date" required />
+        <SelectField name="sex" label={t.sex} options={sexOptionsFor(locale)} placeholder={t.unspecified} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <PhoneField name="phone" label="Téléphone" required />
-        <TextField name="email" label="Email" type="email" autoComplete="off" hint="Facultatif : rappels de rendez-vous par email" />
+        <PhoneField name="phone" label={t.phone} required />
+        <TextField name="email" label={t.email} type="email" autoComplete="off" hint={t.emailHint} />
       </div>
-      <TextField name="nationalId" label="N° CIN" autoComplete="off" hint="Facultatif" />
+      <TextField name="nationalId" label={t.nationalId} autoComplete="off" hint={tc.optional} />
     </>
   );
 }
@@ -35,6 +41,8 @@ export function CreatePatientForm({
   initialName?: string;
 }) {
   const create = useCreatePatient();
+  const t = useText(patientText);
+  const tc = useText(commonText);
   const [lastName = '', ...first] = (initialName ?? '').trim().split(/\s+/);
   const form = useZodForm(CreatePatientRequest, {
     defaultValues: { firstName: first.join(' '), lastName, birthDate: '', phone: '', email: '', nationalId: '', sex: undefined },
@@ -45,11 +53,11 @@ export function CreatePatientForm({
       <div className="flex justify-end gap-2 pt-2">
         {onCancel && (
           <Button variant="secondary" onClick={onCancel}>
-            Annuler
+            {tc.cancel}
           </Button>
         )}
         <Button type="submit" loading={form.formState.isSubmitting}>
-          Créer le dossier
+          {t.create}
         </Button>
       </div>
     </Form>

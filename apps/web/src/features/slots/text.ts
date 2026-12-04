@@ -1,0 +1,48 @@
+import { arCount } from '@cura/shared';
+import { localized } from '@/i18n';
+
+/** Ouverture des créneaux de consultation. */
+export const slotText = localized(
+  {
+    title: 'Créneaux',
+    noDoctor: 'Aucun médecin actif',
+    intro: (doctor: string) => `Ouvrir les créneaux de consultation de ${doctor}.`,
+    created: (n: number) => `${n} créneau(x) créé(s)`,
+    createdRange: (from: string, to: string) => `Du ${from} au ${to}. Les créneaux déjà existants ont été conservés tels quels.`,
+    newRange: 'Nouvelle plage',
+    rangeHint: (tz: string) => `Heures du cabinet (${tz}). Pour une pause déjeuner, créez le matin puis l’après-midi.`,
+    from: 'Date de début',
+    to: 'Date de fin',
+    maxDays: (n: number) => `${n} jours maximum`,
+    dayStart: 'Heure de début',
+    dayEnd: 'Heure de fin',
+    slotMinutes: 'Durée d’un créneau (min)',
+    online: 'Réservables depuis l’application',
+    onlineHint: 'Décochez pour garder ces créneaux à l’accueil et au téléphone.',
+    create: 'Créer les créneaux',
+    days: 'Jours',
+    weekdays: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+    atLeastOneDay: 'Choisissez au moins un jour.',
+  },
+  {
+    title: 'الأوقات',
+    noDoctor: 'ماكاين حتى طبيب خدام',
+    intro: (doctor) => `حل أوقات الفحص ديال ${doctor}.`,
+    created: (n) => `${n} ${arCount(n, 'وقت', 'أوقات')} تزادو`,
+    createdRange: (from, to) => `من ${from} حتى ${to}. الأوقات اللي كانو من قبل بقاو كيف ما هوما.`,
+    newRange: 'فترة جديدة',
+    rangeHint: (tz) => `ساعات العيادة (${tz}). إلا كاين وقت الغدا، زيد الصباح ومن بعد العشية.`,
+    from: 'تاريخ البداية',
+    to: 'تاريخ النهاية',
+    maxDays: (n) => `${n} يوم على الأكثر`,
+    dayStart: 'ساعة البداية',
+    dayEnd: 'ساعة النهاية',
+    slotMinutes: 'مدة كل وقت (بالدقايق)',
+    online: 'يتحجزو من التطبيق',
+    onlineHint: 'حيّد العلامة باش تخلي هاد الأوقات غير للاستقبال والتيليفون.',
+    create: 'زيد الأوقات',
+    days: 'الأيام',
+    weekdays: ['الاثنين', 'الثلاث', 'الأربع', 'الخميس', 'الجمعة', 'السبت', 'الحد'],
+    atLeastOneDay: 'ختار على الأقل نهار واحد.',
+  },
+);

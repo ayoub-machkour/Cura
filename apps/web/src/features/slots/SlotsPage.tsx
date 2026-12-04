@@ -12,13 +12,14 @@ import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
 import { addDays, localDate } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
-
-const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
+import { useText } from '@/i18n';
+import { slotText } from './text';
 
 export function SlotsPage() {
   const { doctor, isLoading } = useDoctorContext();
+  const t = useText(slotText);
   if (isLoading) return <Spinner />;
-  if (!doctor) return <EmptyState title="Aucun médecin actif" />;
+  if (!doctor) return <EmptyState title={t.noDoctor} />;
   // `key` : changer de médecin repart d'un formulaire vierge.
   return <SlotGenerator key={doctor.id} doctor={doctor} />;
 }
@@ -30,6 +31,7 @@ export function SlotsPage() {
 function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
   const api = useApi();
   const qc = useQueryClient();
+  const t = useText(slotText);
   const today = localDate(new Date(), doctor.timezone);
   const [result, setResult] = useState<{ created: number; from: string; to: string } | null>(null);
   const generate = useMutation({
@@ -51,22 +53,18 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Créneaux</h1>
-        <p className="mt-0.5 text-ink-muted">Ouvrir les créneaux de consultation de {doctorName(doctor)}.</p>
+        <h1 className="text-xl font-semibold">{t.title}</h1>
+        <p className="mt-0.5 text-ink-muted">{t.intro(doctorName(doctor))}</p>
       </div>
 
       {result && (
-        <Alert tone="success" title={`${result.created} créneau(x) créé(s)`}>
-          Du {result.from.split('-').reverse().join('/')} au {result.to.split('-').reverse().join('/')}. Les créneaux déjà existants ont été
-          conservés tels quels.
+        <Alert tone="success" title={t.created(result.created)}>
+          {t.createdRange(result.from.split('-').reverse().join('/'), result.to.split('-').reverse().join('/'))}
         </Alert>
       )}
 
       <Card>
-        <CardHeader
-          title="Nouvelle plage"
-          description={`Heures du cabinet (${doctor.timezone}). Pour une pause déjeuner, créez le matin puis l’après-midi.`}
-        />
+        <CardHeader title={t.newRange} description={t.rangeHint(doctor.timezone)} />
         <CardBody>
           <Form
             form={form}
@@ -77,29 +75,25 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField name="from" label="Date de début" type="date" required />
-              <TextField name="to" label="Date de fin" type="date" hint={`${LIMITS.slotGenerationMaxDays} jours maximum`} required />
+              <TextField name="from" label={t.from} type="date" required />
+              <TextField name="to" label={t.to} type="date" hint={t.maxDays(LIMITS.slotGenerationMaxDays)} required />
             </div>
             <WeekdaysField />
             <div className="grid gap-4 sm:grid-cols-3">
-              <TextField name="dayStart" label="Heure de début" type="time" step={300} required />
-              <TextField name="dayEnd" label="Heure de fin" type="time" step={300} required />
+              <TextField name="dayStart" label={t.dayStart} type="time" step={300} required />
+              <TextField name="dayEnd" label={t.dayEnd} type="time" step={300} required />
               <NumberField
                 name="slotMinutes"
-                label="Durée d’un créneau (min)"
+                label={t.slotMinutes}
                 min={LIMITS.slotDurationMinutes.min}
                 max={LIMITS.slotDurationMinutes.max}
                 required
               />
             </div>
-            <CheckboxField
-              name="onlineBookable"
-              label="Réservables depuis l’application"
-              hint="Décochez pour garder ces créneaux à l’accueil et au téléphone."
-            />
+            <CheckboxField name="onlineBookable" label={t.online} hint={t.onlineHint} />
             <div className="flex justify-end">
               <Button type="submit" loading={form.formState.isSubmitting}>
-                Créer les créneaux
+                {t.create}
               </Button>
             </div>
           </Form>
@@ -112,6 +106,7 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
 /** Jours de la semaine (ISO : 1 = lundi … 7 = dimanche). */
 function WeekdaysField() {
   const { control } = useFormContext();
+  const t = useText(slotText);
   const { field, fieldState } = useController({ name: 'weekdays', control });
   const selected = new Set(field.value as number[]);
   const toggle = (day: number) => {
@@ -122,9 +117,9 @@ function WeekdaysField() {
   };
   return (
     <fieldset className="space-y-1.5">
-      <legend className="font-medium">Jours</legend>
+      <legend className="font-medium">{t.days}</legend>
       <div className="flex flex-wrap gap-2">
-        {WEEKDAYS.map((label, i) => {
+        {t.weekdays.map((label, i) => {
           const day = i + 1;
           return (
             <button
@@ -133,7 +128,7 @@ function WeekdaysField() {
               aria-pressed={selected.has(day)}
               onClick={() => toggle(day)}
               className={cn(
-                'h-9 w-12 cursor-pointer rounded-md border font-medium transition-colors',
+                'h-9 min-w-12 cursor-pointer rounded-md border px-2 font-medium transition-colors',
                 selected.has(day)
                   ? 'border-primary bg-primary-soft text-primary'
                   : 'border-border-strong text-ink-muted hover:bg-surface-muted',
@@ -144,7 +139,7 @@ function WeekdaysField() {
           );
         })}
       </div>
-      {fieldState.error && <p className="text-xs text-danger">Choisissez au moins un jour.</p>}
+      {fieldState.error && <p className="text-xs text-danger">{t.atLeastOneDay}</p>}
     </fieldset>
   );
 }

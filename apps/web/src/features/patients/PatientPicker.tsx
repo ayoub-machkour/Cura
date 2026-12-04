@@ -8,14 +8,17 @@ import { ageFrom, formatBirthDate } from '@cura/shared';
 import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientSearch } from './api';
 import { CreatePatientForm } from './PatientForm';
+import { useText } from '@/i18n';
+import { patientText } from './text';
 
 /** Ligne d'identification d'un patient : de quoi distinguer deux homonymes d'un coup d'œil. */
 export function PatientIdentity({ patient }: { patient: PatientDto }) {
+  const t = useText(patientText);
   return (
     <div className="min-w-0">
       <p className="truncate font-medium">{fullName(patient)}</p>
       <p className="truncate text-xs text-ink-muted">
-        {formatBirthDate(patient.birthDate)} ({ageFrom(patient.birthDate)} ans) · {formatPhone(patient.phone)}
+        {formatBirthDate(patient.birthDate)} ({t.years(ageFrom(patient.birthDate))}) · {formatPhone(patient.phone)}
       </p>
     </div>
   );
@@ -26,6 +29,7 @@ export function PatientIdentity({ patient }: { patient: PatientDto }) {
  * (premier passage au cabinet). La saisie de recherche pré-remplit le nouveau dossier.
  */
 export function PatientPicker({ onSelect }: { onSelect: (patient: PatientDto) => void }) {
+  const t = useText(patientText);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const debounced = useDebounced(search);
@@ -39,27 +43,21 @@ export function PatientPicker({ onSelect }: { onSelect: (patient: PatientDto) =>
   return (
     <div className="space-y-3">
       <label className="relative block">
-        <span className="sr-only">Rechercher un patient</span>
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
-        <Input
-          autoFocus
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Nom, prénom ou téléphone…"
-          className="pl-9"
-        />
+        <span className="sr-only">{t.search}</span>
+        <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-subtle" aria-hidden />
+        <Input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPlaceholder} className="ps-9" />
       </label>
 
-      {searchable(debounced) && results.isPending && <Spinner label="Recherche…" className="py-4" />}
+      {searchable(debounced) && results.isPending && <Spinner label={t.searching} className="py-4" />}
       {searchable(debounced) && results.isSuccess && (
-        <ul aria-label="Patients trouvés" className="divide-y divide-border rounded-md border border-border">
-          {patients.length === 0 && <li className="px-3 py-4 text-center text-ink-muted">Aucun patient trouvé.</li>}
+        <ul aria-label={t.found} className="divide-y divide-border rounded-md border border-border">
+          {patients.length === 0 && <li className="px-3 py-4 text-center text-ink-muted">{t.notFoundDot}</li>}
           {patients.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onSelect(p)}
-                className="w-full cursor-pointer px-3 py-2 text-left hover:bg-surface-muted"
+                className="w-full cursor-pointer px-3 py-2 text-start hover:bg-surface-muted"
               >
                 <PatientIdentity patient={p} />
               </button>
@@ -67,11 +65,11 @@ export function PatientPicker({ onSelect }: { onSelect: (patient: PatientDto) =>
           ))}
         </ul>
       )}
-      {!searchable(search) && <p className="text-xs text-ink-muted">Saisissez au moins 2 caractères.</p>}
+      {!searchable(search) && <p className="text-xs text-ink-muted">{t.minChars}</p>}
 
       <Button variant="secondary" onClick={() => setCreating(true)} className="w-full">
         <UserPlus className="size-4" aria-hidden />
-        Nouveau dossier patient
+        {t.newRecord}
       </Button>
     </div>
   );
