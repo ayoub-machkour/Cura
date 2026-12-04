@@ -7,6 +7,8 @@ import { AppText, Badge, Banner, Button, Card, type Tone } from '@/ui/components
 import { useRtl, useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
+import { useDoctorProfile } from '@/features/booking/api';
+import { Directions } from '@/features/doctors/Directions';
 import { useAppointmentAction, useQueuePosition } from './api';
 import { dateBlock, relativeDay } from './when';
 
@@ -62,6 +64,9 @@ export function AppointmentCard({
   const muted = a.status === 'cancelled' || a.status === 'no_show';
   const time = a.slotId ? formatTime(a.startsAt, tz) : t.appointment.walkIn;
   const block = dateBlock(a.startsAt, tz);
+  // Itinéraire vers le cabinet : seulement pour un rendez-vous à venir (pas une fois sur place).
+  const upcoming = CAN_ACT.has(a.status) && !isPast;
+  const location = useDoctorProfile(upcoming ? a.doctorId : undefined).data?.cabinet.location ?? null;
 
   const cancel = () =>
     Alert.alert(
@@ -137,6 +142,7 @@ export function AppointmentCard({
         </View>
         {labels.forWhom && <Text style={s.heroFor}>{t.common.forWhom(labels.forWhom)}</Text>}
         {feedback}
+        {location && <Directions location={location} light />}
         {actions(true)}
       </View>
     );
@@ -162,6 +168,7 @@ export function AppointmentCard({
         </View>
       </View>
       {feedback}
+      {location && <Directions location={location} />}
       {actions(false)}
     </Card>
   );

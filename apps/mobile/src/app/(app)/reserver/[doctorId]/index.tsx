@@ -2,7 +2,7 @@ import { formatPrice } from '@cura/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDoctor, useServices } from '@/features/booking/api';
 import { ChoiceCard, Steps } from '@/features/booking/components';
-import { AppText, Banner, EmptyState, Loading, Screen } from '@/ui/components';
+import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
 import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 
@@ -20,6 +20,11 @@ export default function ChooseService() {
       {doctor.data && (
         <AppText variant="muted">{`${t.common.doctorFull(doctor.data.firstName, doctor.data.lastName)} · ${doctor.data.specialty}`}</AppText>
       )}
+      <Button
+        title={t.doctorProfile.seeProfile}
+        variant="ghost"
+        onPress={() => router.push({ pathname: '/reserver/[doctorId]/profil', params: { doctorId } })}
+      />
       {services.isError && <Banner tone="danger" message={errorText(services.error)} />}
       {services.data?.length === 0 && <EmptyState title={t.booking.noService} message={t.booking.callToBook} />}
       {services.data?.map((s) => (

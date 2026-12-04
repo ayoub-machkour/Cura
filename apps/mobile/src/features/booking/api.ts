@@ -1,4 +1,5 @@
 import type {
+  DoctorProfileDto,
   AppointmentDto,
   AvailabilityEvent,
   BookAppointmentRequest,
@@ -53,6 +54,17 @@ export function useDoctors() {
 export function useDoctor(doctorId: string) {
   const doctors = useDoctors();
   return { ...doctors, data: doctors.data?.find((d) => d.id === doctorId) };
+}
+
+/** Profil public du médecin et adresse du cabinet (rarement modifié). */
+export function useDoctorProfile(doctorId: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['public', 'doctors', doctorId, 'profile'] as const,
+    queryFn: () => api.get<DoctorProfileDto>(`/public/doctors/${doctorId}/profile`),
+    enabled: Boolean(doctorId),
+    staleTime: 10 * 60_000,
+  });
 }
 
 export function useServices(doctorId: string) {
