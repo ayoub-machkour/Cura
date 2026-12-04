@@ -58,7 +58,7 @@ test.describe('secrétariat', () => {
     const row = page.getByRole('list', { name: 'Salle d’attente' }).getByRole('listitem', { name: `Amal ${lastName}` });
     await expect(row).toBeVisible();
     await expect(row.getByText('Sans RDV', { exact: true })).toBeVisible();
-    await row.getByRole('button', { name: 'Reparti' }).click();
+    await row.getByRole('button', { name: 'Parti sans consultation' }).click();
     await expect(row).toBeHidden();
   });
 
@@ -164,7 +164,7 @@ test('temps réel : l’arrivée enregistrée à l’accueil apparaît chez le m
 
     await deskPage
       .getByRole('listitem', { name: `Sara ${lastName}` })
-      .getByRole('button', { name: 'Reparti' })
+      .getByRole('button', { name: 'Parti sans consultation' })
       .click();
     await expect(row).toBeHidden({ timeout: 10_000 });
   } finally {

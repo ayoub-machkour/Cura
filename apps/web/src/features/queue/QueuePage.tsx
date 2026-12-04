@@ -1,6 +1,6 @@
 import type { DoctorDto, QueueDto, QueueEntryDto } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, DoorOpen, Stethoscope, UserPlus } from 'lucide-react';
+import { Clock, DoorOpen, LogOut, Stethoscope, UserPlus } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -92,9 +92,18 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
     label: string,
     variant: 'primary' | 'secondary' | 'ghost' = 'secondary',
     disabled = false,
+    extra: { icon?: ReactNode; title?: string } = {},
   ) =>
     can(a) && (
-      <Button size="sm" variant={variant} disabled={disabled} loading={pending(entry)} onClick={() => void run(entry, a)}>
+      <Button
+        size="sm"
+        variant={variant}
+        disabled={disabled}
+        loading={pending(entry)}
+        title={extra.title}
+        onClick={() => void run(entry, a)}
+      >
+        {extra.icon}
         {label}
       </Button>
     );
@@ -194,7 +203,10 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                         // Le secrétariat installe le patient ; c'est le médecin qui l'appelle depuis son poste.
                         <span className="text-xs text-ink-muted">{t.calledByDoctor}</span>
                       )}
-                      {action(e, 'cancel', t.left, 'ghost')}
+                      {action(e, 'cancel', t.left, 'secondary', false, {
+                        icon: <LogOut className="size-3.5 rtl:rotate-180" aria-hidden />,
+                        title: t.leftHint,
+                      })}
                     </>
                   }
                 />
