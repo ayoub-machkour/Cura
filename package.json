@@ -14,7 +14,8 @@
     "db:migrate": "pnpm --filter @cura/api migrate up",
     "db:migrate:test": "pnpm --filter @cura/api migrate:test up",
     "lint:typography": "node scripts/check-typography.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "backup:test": "node scripts/backup-restore-test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

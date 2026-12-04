@@ -168,6 +168,11 @@ jobs:
           cp .env.example .env
           pnpm e2e --keep
 
+      # Une sauvegarde ne compte que si on sait la restaurer : sauvegarde chiffrée de la pile de test,
+      # données modifiées, restauration par backup/restore.sh, puis vérification à l'identique.
+      - name: Sauvegarde puis restauration vérifiée
+        run: pnpm backup:test
+
       - name: Rapport et traces (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v7

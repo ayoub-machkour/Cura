@@ -14,9 +14,11 @@
 set -eu
 
 [ $# -eq 3 ] || { echo "usage : $0 <clé-privée-age> <db.dump.age> <documents.tar.age>" >&2; exit 2; }
-KEY="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-DB="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
-DOCS="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
+# Chemin absolu compris par Docker : « pwd -W » donne C:/… sous Windows (Git Bash), sinon « pwd ».
+abs() { echo "$(cd "$(dirname "$1")" && { pwd -W 2>/dev/null || pwd; })/$(basename "$1")"; }
+KEY="$(abs "$1")"
+DB="$(abs "$2")"
+DOCS="$(abs "$3")"
 for f in "$KEY" "$DB" "$DOCS"; do [ -f "$f" ] || { echo "Fichier introuvable : $f" >&2; exit 2; }; done
 
 PROJECT="${COMPOSE_PROJECT:-cura-prod}"

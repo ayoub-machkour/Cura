@@ -97,8 +97,8 @@ services:
     image: cura-api:dev
     environment: *api-env
     expose: ["3000"]
-    # Volume anonyme (droits de l'utilisateur du conteneur), supprimé à l'arrêt de la pile.
-    volumes: [/app/data/documents]
+    # Volume nommé (testé par la restauration des sauvegardes), supprimé à l'arrêt de la pile.
+    volumes: [documents:/app/data/documents]
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -113,3 +113,6 @@ services:
       - ./nginx/conf.d/dev.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api: { condition: service_healthy }
+
+volumes:
+  documents:
