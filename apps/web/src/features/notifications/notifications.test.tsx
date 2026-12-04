@@ -1,10 +1,11 @@
-import type { UserDto } from '@cura/shared';
+﻿import type { UserDto } from '@cura/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, DOCTOR, page, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 import { playChime } from './chime';
+import { markOwnAction } from './team';
 
 vi.mock('./chime', () => ({ playChime: vi.fn() }));
 
@@ -57,6 +58,11 @@ const cancelled = (id: string, actor: 'patient' | 'cabinet') => {
 const confirmed = (id: string, actor: 'patient' | 'cabinet') => {
   const event = booked(id, actor);
   return { ...event, type: 'appointment.status_changed', data: { ...event.data, status: 'confirmed', previousStatus: 'scheduled' } };
+};
+
+const visit = (id: string, status: string, previousStatus: string | null, type = 'appointment.status_changed') => {
+  const event = booked(id, 'cabinet');
+  return { ...event, type, data: { ...event.data, status, previousStatus } };
 };
 
 const handlers = [
@@ -306,5 +312,58 @@ describe('historique (cloche)', () => {
     const { user } = await setup();
     await user.click(screen.getByRole('button', { name: 'Notifications' }));
     expect(await screen.findByText('Aucune notification pour le moment.')).toBeInTheDocument();
+  });
+});
+
+describe('suivi de l’équipe (médecin ↔ accueil)', () => {
+  it('accueil : le médecin appelle puis termine la consultation → deux alertes, lien vers la file', async () => {
+    const { socket, user, router } = await setup();
+    act(() => socket.fire('appointment.status_changed', visit('evt-t1', 'in_consultation', 'checked_in')));
+    const region = screen.getByLabelText('Alertes en direct');
+    expect(await within(region).findByText('Patient appelé en consultation')).toBeInTheDocument();
+    act(() => socket.fire('appointment.status_changed', visit('evt-t2', 'completed', 'in_consultation')));
+    expect(await within(region).findByText('Consultation terminée')).toBeInTheDocument();
+    expect(within(region).getAllByText('Amina El Amrani · Consultation')).toHaveLength(2);
+    expect(playChime).toHaveBeenCalledWith('team');
+
+    await user.click(within(region).getAllByRole('link', { name: 'Voir la file d’attente' })[1]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/file'));
+  });
+
+  it('accueil : pas d’alerte d’arrivée (c’est l’accueil qui les enregistre)', async () => {
+    const { socket } = await setup();
+    act(() => socket.fire('appointment.status_changed', visit('evt-t3', 'checked_in', 'confirmed')));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(screen.getByLabelText('Alertes en direct')).queryAllByRole('status')).toHaveLength(0);
+  });
+
+  it('médecin : patient arrivé (rendez-vous ou sans rendez-vous) ; pas d’alerte pour ses propres consultations', async () => {
+    const { socket } = await setup(USERS.doctor);
+    act(() => socket.fire('appointment.status_changed', visit('evt-t4', 'checked_in', 'confirmed')));
+    act(() => socket.fire('appointment.booked', visit('evt-t5', 'checked_in', null, 'appointment.booked')));
+    act(() => socket.fire('appointment.status_changed', visit('evt-t6', 'in_consultation', 'checked_in')));
+    const region = screen.getByLabelText('Alertes en direct');
+    await waitFor(() => expect(within(region).getAllByText('Patient arrivé')).toHaveLength(2));
+    expect(within(region).getAllByText('Amina El Amrani est en salle d’attente · Consultation')).toHaveLength(2);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(region).queryByText('Patient appelé en consultation')).not.toBeInTheDocument();
+  });
+
+  it('action faite depuis ce poste : pas d’alerte (on ne se notifie pas soi-même)', async () => {
+    const { socket } = await setup(USERS.doctor);
+    markOwnAction(booked('x').data.id, 'checked_in');
+    act(() => socket.fire('appointment.status_changed', visit('evt-t7', 'checked_in', 'scheduled')));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(screen.getByLabelText('Alertes en direct')).queryAllByRole('status')).toHaveLength(0);
+  });
+
+  it('réglage « Suivi de l’équipe » coupé : plus d’alerte d’équipe', async () => {
+    const { socket, user } = await setup();
+    await openSettings(user);
+    await user.click(await screen.findByRole('switch', { name: /Suivi de l’équipe/ }));
+    expect(JSON.parse(localStorage.getItem(`cura.notifications.${USERS.secretary.id}`)!)).toMatchObject({ team: false });
+    act(() => socket.fire('appointment.status_changed', visit('evt-t8', 'completed', 'in_consultation')));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(screen.getByLabelText('Alertes en direct')).queryAllByRole('status')).toHaveLength(0);
   });
 });

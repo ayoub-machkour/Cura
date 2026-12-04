@@ -19,7 +19,19 @@ import {
   type RealtimeEnvelope,
   unreadBadge,
 } from '@cura/shared';
-import { Bell, BellOff, CalendarCheck, CalendarPlus, CalendarX, CheckCheck, Settings, X } from 'lucide-react';
+import {
+  Bell,
+  BellOff,
+  CalendarCheck,
+  CalendarPlus,
+  CalendarX,
+  CheckCheck,
+  CircleCheck,
+  Settings,
+  Stethoscope,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -34,6 +46,7 @@ import { useRealtimeEvents } from '@/lib/realtime';
 import { useInvalidateNotifications, useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from './api';
 import { type ChimeKind, playChime } from './chime';
 import { textNow, useText } from '@/i18n';
+import { isOwnAction, teamNotice, type TeamNoticeKind } from './team';
 import { notificationText } from './text';
 
 export interface NotificationSettings {
@@ -43,9 +56,11 @@ export interface NotificationSettings {
   desktop: boolean;
   /** Son discret à chaque alerte. */
   sound: boolean;
+  /** Suivi de l'équipe : arrivées (médecin), patient appelé et consultation terminée (accueil). */
+  team: boolean;
 }
 
-const DEFAULTS: NotificationSettings = { enabled: true, desktop: false, sound: true };
+const DEFAULTS: NotificationSettings = { enabled: true, desktop: false, sound: true, team: true };
 const storageKey = (userId: string) => `cura.notifications.${userId}`;
 
 function readSettings(userId: string): NotificationSettings {
@@ -64,12 +79,15 @@ function writeSettings(userId: string, s: NotificationSettings): void {
   }
 }
 
+type ToastKind = NotificationKindValue | TeamNoticeKind;
+
 export interface Toast {
   id: string;
-  kind: NotificationKindValue;
+  kind: ToastKind;
   title: string;
   body: string;
-  date: string; // jour de l'agenda à ouvrir
+  /** Page à ouvrir : l'agenda du jour concerné, ou la file d'attente pour le suivi d'équipe. */
+  link: { to: string; label: string };
 }
 
 interface Ctx {
@@ -83,8 +101,16 @@ const NotificationsContext = createContext<Ctx | null>(null);
 const TOAST_MS = 15_000;
 const DEFAULT_TZ = 'Africa/Casablanca';
 
-/** Apparence et son de chaque sorte de notification : annulation, confirmation, nouveau rendez-vous. */
-function look(kind: NotificationKindValue): { Icon: typeof CalendarPlus; tone: string; chime: ChimeKind } {
+const TEAM_LOOK: Record<TeamNoticeKind, { Icon: typeof CalendarPlus; tone: string; chime: ChimeKind }> = {
+  arrived: { Icon: UserCheck, tone: 'bg-primary-soft text-primary', chime: 'team' },
+  called: { Icon: Stethoscope, tone: 'bg-info-soft text-info', chime: 'team' },
+  finished: { Icon: CircleCheck, tone: 'bg-success-soft text-success', chime: 'team' },
+};
+const isTeamKind = (kind: ToastKind): kind is TeamNoticeKind => kind in TEAM_LOOK;
+
+/** Apparence et son de chaque sorte de notification : annulation, confirmation, nouveau rendez-vous, équipe. */
+function look(kind: ToastKind): { Icon: typeof CalendarPlus; tone: string; chime: ChimeKind } {
+  if (isTeamKind(kind)) return TEAM_LOOK[kind];
   if (kind.startsWith('cancelled')) return { Icon: CalendarX, tone: 'bg-warning-soft text-warning', chime: 'cancelled' };
   if (kind.startsWith('confirmed')) return { Icon: CalendarCheck, tone: 'bg-success-soft text-success', chime: 'booked' };
   return { Icon: CalendarPlus, tone: 'bg-primary-soft text-primary', chime: 'booked' };
@@ -118,8 +144,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     (event: RealtimeEnvelope) => {
       // L'historique et le compteur se mettent à jour même si les alertes sont coupées.
       void invalidate();
+      if (!settings.enabled || !doctor) return;
       const derived = deriveNotification(event.type, event.data);
-      if (!settings.enabled || !doctor || derived?.audience !== 'cabinet') return;
+      const team = settings.team && derived?.audience !== 'cabinet' ? teamNotice(user.role, event.type, event.data) : null;
+      if (derived?.audience !== 'cabinet' && !team) return;
       // Livraison « au moins une fois » : un même événement peut arriver deux fois.
       if (seen.current.has(event.id)) return;
       seen.current.add(event.id);
@@ -131,18 +159,28 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .then((p) => `${p.firstName} ${p.lastName}`)
         .catch(() => textNow(notificationText).somePatient)
         .then((who) => {
-          const text = describeNotification({ kind: derived.kind, startsAt: event.data.startsAt }, { who, tz, service });
-          const toast: Toast = { id: event.id, kind: derived.kind, ...text, date: localDate(new Date(event.data.startsAt), tz) };
+          const t = textNow(notificationText);
+          let toast: Toast;
+          if (team) {
+            // Vérifié après le chargement du nom : la réponse de sa propre action est arrivée entre-temps.
+            if (isOwnAction(event.data.id, event.data.status)) return;
+            toast = { id: event.id, kind: team, ...t.team[team](who, service), link: { to: '/file', label: t.seeQueue } };
+          } else {
+            const kind = derived!.kind;
+            const text = describeNotification({ kind, startsAt: event.data.startsAt }, { who, tz, service });
+            const date = localDate(new Date(event.data.startsAt), tz);
+            toast = { id: event.id, kind, ...text, link: { to: `/agenda?jour=${date}`, label: t.seeInAgenda } };
+          }
           setToasts((list) => [...list.slice(-4), toast]);
           setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
-          if (settings.sound) playChime(look(derived.kind).chime);
+          if (settings.sound) playChime(look(toast.kind).chime);
           // Notification du système seulement si l'onglet n'est pas affiché (sinon l'alerte suffit).
           if (settings.desktop && desktopSupported() && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
             new Notification(toast.title, { body: toast.body, tag: toast.id });
           }
         });
     },
-    [settings, doctor, types, api, invalidate],
+    [settings, doctor, types, api, invalidate, user.role],
   );
   useRealtimeEvents(doctor?.id, onEvent);
 
@@ -161,7 +199,7 @@ function useNotifications(): Ctx {
   return ctx;
 }
 
-function KindIcon({ kind, className }: { kind: NotificationKindValue; className?: string }) {
+function KindIcon({ kind, className }: { kind: ToastKind; className?: string }) {
   const { Icon, tone } = look(kind);
   return (
     <span className={cn('rounded-full p-1.5', tone, className)}>
@@ -187,11 +225,11 @@ function Toaster() {
               <p className="font-semibold">{toast.title}</p>
               <p className="mt-0.5 text-ink-muted">{toast.body}</p>
               <Link
-                to={`/agenda?jour=${toast.date}`}
+                to={toast.link.to}
                 onClick={() => dismiss(toast.id)}
                 className="mt-2 inline-block font-medium text-primary hover:underline"
               >
-                {t.seeInAgenda}
+                {toast.link.label}
               </Link>
             </div>
             <button
@@ -386,6 +424,7 @@ function SettingsPanel() {
             if (on) playChime('booked');
           }}
         />
+        <Toggle label={t.teamSetting} checked={settings.team} disabled={!settings.enabled} onChange={(on) => update({ team: on })} />
         <Toggle
           label={t.desktop}
           checked={settings.desktop}

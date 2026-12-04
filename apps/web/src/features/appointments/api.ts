@@ -4,6 +4,7 @@ import type { StaffRole } from '@/features/auth/session';
 import { fetchAllPages } from '@/lib/api/paginate';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
+import { ACTION_STATUS, markOwnAction } from '@/features/notifications/team';
 
 /** Étapes du parcours de visite (routes POST /appointments/:id/<action>). */
 export type VisitAction = 'confirm' | 'check-in' | 'start' | 'complete' | 'no-show';
@@ -38,8 +39,11 @@ export function useVisitTransition(doctorId: string) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, version }: { id: string; action: VisitAction; version: number }) =>
-      api.post<AppointmentDto>(`/appointments/${id}/${action}`, { expectedVersion: version }),
+    mutationFn: ({ id, action, version }: { id: string; action: VisitAction; version: number }) => {
+      // Avant l'envoi : l'événement temps réel peut arriver avant la réponse.
+      markOwnAction(id, ACTION_STATUS[action]);
+      return api.post<AppointmentDto>(`/appointments/${id}/${action}`, { expectedVersion: version });
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.doctor(doctorId) }),
   });
 }

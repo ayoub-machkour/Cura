@@ -6,11 +6,12 @@
  * Les navigateurs n'autorisent le son qu'après une interaction avec la page (clic, touche) :
  * c'est toujours le cas au cabinet (connexion), sinon l'alerte reste simplement silencieuse.
  */
-export type ChimeKind = 'booked' | 'cancelled';
+export type ChimeKind = 'booked' | 'cancelled' | 'team';
 
 const NOTES: Record<ChimeKind, readonly number[]> = {
   booked: [659.25, 987.77], // mi5 → si5
   cancelled: [783.99, 523.25], // sol5 → do5
+  team: [698.46], // fa5 seul : simple information d'équipe
 };
 const NOTE_S = 0.16;
 const VOLUME = 0.12;

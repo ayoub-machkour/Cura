@@ -8,6 +8,7 @@ import { useAppointmentTypes } from '@/features/appointments/api';
 import { doctorName } from '@/features/doctors/doctor-context';
 import { PatientIdentity, PatientPicker } from '@/features/patients/PatientPicker';
 import { useApi } from '@/lib/api/provider';
+import { markOwnAction } from '@/features/notifications/team';
 import { keys } from '@/lib/query-keys';
 import { useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
@@ -51,7 +52,10 @@ function WalkInForm({
   });
   const register = useMutation({
     mutationFn: (body: CreateWalkInRequest) => api.post<AppointmentDto>('/walk-ins', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.doctor(doctor.id) }),
+    onSuccess: (visit) => {
+      markOwnAction(visit.id, 'checked_in');
+      return qc.invalidateQueries({ queryKey: keys.doctor(doctor.id) });
+    },
   });
 
   return (
