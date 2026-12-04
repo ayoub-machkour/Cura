@@ -105,14 +105,71 @@ describe('remplaçant', () => {
     expect(rows[0].email).toBe('salma@cabinet.ma');
   });
 
-  it('ne gère ni les tarifs ni l’équipe (réservés au titulaire)', async () => {
-    await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }));
+  it('gère les soins et tarifs du titulaire comme lui ; jamais l’équipe (ni son propre accès)', async () => {
+    const access = (await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }))).json();
     const rep = await login(ctx.app, 'salma@cabinet.ma');
     const service = await post('/appointment-types', rep, { code: 'X1', label: 'Nouveau soin', durationMinutes: 20, colorHex: '#2563EB' });
-    expect(service.statusCode).toBe(403);
-    expect(service.json().message).toContain('médecin titulaire');
+    expect(service.statusCode).toBe(201);
+    expect(service.json().doctorId).toBe(titularDoctorId);
+    const priced = await ctx.app.inject({ method: 'PATCH', url: `/api/v1/appointment-types/${service.json().id}`, headers: as(rep), payload: { defaultPriceCents: 30000 } });
+    expect(priced.statusCode).toBe(200);
+
     expect((await get('/team', rep)).statusCode).toBe(403);
     expect((await post('/team/interns', rep, intern())).statusCode).toBe(403);
+    const extend = await ctx.app.inject({ method: 'PATCH', url: `/api/v1/team/${access.id}`, headers: as(rep), payload: { startsOn: today, endsOn: addDays(today, 300) } });
+    expect(extend.statusCode).toBe(403);
+  });
+
+  it('traçabilité : ce que le remplaçant a fait est distinct de ce qu’a fait le titulaire', async () => {
+    const access = (await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }))).json();
+    const rep = await login(ctx.app, 'salma@cabinet.ma');
+    const [patientId] = await seedPatients(ctx.c.pool, 1);
+    const typeId = await seedAppointmentType(ctx.c.pool);
+
+    // Le titulaire agit aussi sur le même dossier : absent du journal du remplaçant.
+    expect((await post(`/patients/${patientId}/health/entries`, titular, { kind: 'allergy', label: 'Pénicilline' })).statusCode).toBe(201);
+
+    const created = await post('/patients', rep, { firstName: 'Nadia', lastName: 'Alaoui', birthDate: '1985-04-02', phone: '+212600000123' });
+    expect(created.statusCode).toBe(201);
+    expect((await post(`/patients/${patientId}/health/entries`, rep, { kind: 'medication', label: 'Metformine 850 mg' })).statusCode).toBe(201);
+    const walkIn = await post('/walk-ins', rep, { patientId, doctorId: titularDoctorId, appointmentTypeId: typeId });
+    expect((await post(`/appointments/${walkIn.json().id}/start`, rep, {})).statusCode).toBe(200);
+    expect((await post('/appointment-types', rep, { code: 'X2', label: 'Suture', durationMinutes: 20, colorHex: '#2563EB' })).statusCode).toBe(201);
+
+    const journal = await get(`/team/${access.id}/activity?limit=3`, titular);
+    expect(journal.statusCode).toBe(200);
+    const first = journal.json();
+    expect(first.data.map((a: { action: string }) => a.action)).toEqual(['care.created', 'appointment.started', 'appointment.walk_in']);
+    expect(first.data.every((a: { asReplacement: boolean }) => a.asReplacement)).toBe(true);
+    expect(first.data[1].patient).toMatchObject({ id: patientId });
+    expect(first.data[0].patient).toBeNull();
+    const rest = (await get(`/team/${access.id}/activity?limit=3&cursor=${first.page.nextCursor}`, titular)).json();
+    expect(rest.data.map((a: { action: string }) => a.action)).toEqual(['health.updated', 'patient.created']);
+    expect(rest.data[1].patient).toMatchObject({ firstName: 'Nadia', lastName: 'Alaoui' });
+    expect(rest.page.hasMore).toBe(false);
+
+    // Trace du profil santé : les deux auteurs, le remplaçant marqué comme tel.
+    const { rows } = await ctx.c.pool.query(
+      `SELECT actor_role, as_replacement FROM patient_medical_profile_changes WHERE patient_id = $1 ORDER BY id`,
+      [patientId],
+    );
+    expect(rows).toEqual([
+      { actor_role: 'doctor', as_replacement: false },
+      { actor_role: 'doctor', as_replacement: true },
+    ]);
+    // Journal en ajout seul : ni modifié ni effacé.
+    await expect(ctx.c.pool.query(`DELETE FROM activity_log`)).rejects.toThrow(/append-only/);
+    await expect(ctx.c.pool.query(`UPDATE activity_log SET as_replacement = false`)).rejects.toThrow(/append-only/);
+  });
+
+  it('journal : consulté par le titulaire et l’admin, ni par le remplaçant ni par le secrétariat', async () => {
+    const access = (await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }))).json();
+    const rep = await login(ctx.app, 'salma@cabinet.ma');
+    const secretary = await staffSession(ctx, 'secretary');
+    expect((await get(`/team/${access.id}/activity`, admin)).statusCode).toBe(200);
+    expect((await get(`/team/${access.id}/activity`, rep)).statusCode).toBe(403);
+    expect((await get(`/team/${access.id}/activity`, secretary)).statusCode).toBe(403);
+    expect((await get(`/team/${randomUUID()}/activity`, titular)).statusCode).toBe(404);
   });
 
   it('avant sa période : connexion refusée avec la date de début', async () => {

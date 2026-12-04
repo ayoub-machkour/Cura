@@ -26,6 +26,7 @@ import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import { DiskDocumentStorage, FileTooLargeError, type StagedFile } from '../../infra/document-storage';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityRepository } from '../activity/activity.repository';
 import type { PatientAccess } from '../family/patient-access';
 import { assertHealthDataAccess } from '../medical/health-data-access';
 import type { MedicalRepository } from '../medical/medical.repository';
@@ -52,6 +53,7 @@ interface Deps {
   tx: TransactionManager;
   repo: DocumentsRepository;
   medical: MedicalRepository;
+  activity: ActivityRepository;
   access: PatientAccess;
   storage: DiskDocumentStorage;
   logger: AppLogger;
@@ -160,7 +162,7 @@ export class DocumentsService {
           },
           db,
         );
-        await this.trace(patientId, principal, db);
+        await this.trace(patientId, 'document.added', doc.id, principal, db);
         return doc;
       });
       this.log('document.uploaded', saved, principal);
@@ -187,7 +189,7 @@ export class DocumentsService {
       if (!current) throw new NotFoundError('Document');
       this.assertCanManage(current, principal);
       const doc = (await this.deps.repo.update(patientId, documentId, input, db))!;
-      await this.trace(patientId, principal, db);
+      await this.trace(patientId, 'document.updated', documentId, principal, db);
       return doc;
     });
     this.log('document.updated', saved, principal);
@@ -201,7 +203,7 @@ export class DocumentsService {
       if (!current) throw new NotFoundError('Document');
       this.assertCanManage(current, principal);
       await this.deps.repo.delete(patientId, documentId, db);
-      await this.trace(patientId, principal, db);
+      await this.trace(patientId, 'document.deleted', documentId, principal, db);
       return current;
     });
     // Après validation en base : un échec ici laisse au pire un fichier inaccessible (signalé), jamais l'inverse.
@@ -234,8 +236,15 @@ export class DocumentsService {
     );
   }
 
-  private trace(patientId: string, principal: AuthPrincipal, db: Parameters<MedicalRepository['recordChange']>[1]) {
-    return this.deps.medical.recordChange({ patientId, fields: ['documents'], actorUserId: principal.sub, actorRole: principal.role }, db);
+  private async trace(
+    patientId: string,
+    action: 'document.added' | 'document.updated' | 'document.deleted',
+    documentId: string,
+    principal: AuthPrincipal,
+    db: Parameters<MedicalRepository['recordChange']>[1],
+  ) {
+    await this.deps.medical.recordChange({ patientId, fields: ['documents'], actor: principal }, db);
+    await this.deps.activity.record(principal, action, { patientId, subjectId: documentId }, db);
   }
 
   private guard(patientId: string, principal: AuthPrincipal, mode: 'read' | 'write' = 'read') {

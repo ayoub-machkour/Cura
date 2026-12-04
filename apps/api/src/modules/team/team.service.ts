@@ -1,10 +1,14 @@
 /**
  * Équipe du cabinet : le titulaire ouvre des accès DATÉS à un remplaçant ou à un stagiaire.
- * Seuls le titulaire et l'administrateur gèrent l'équipe (jamais un remplaçant).
+ * Seuls le titulaire et l'administrateur gèrent l'équipe (jamais un remplaçant : il ne peut ni
+ * prolonger son propre accès ni en ouvrir d'autres). Ils consultent ce que chacun a fait (journal).
  * Mettre fin à un accès coupe aussitôt les sessions du compte (jetons, temps réel).
  */
 import type {
+  ActivityDto,
   CreateInternRequest,
+  ListActivityQuery,
+  Page,
   CreateReplacementRequest,
   PracticeAccessDto,
   PracticeAccessKind,
@@ -13,11 +17,13 @@ import type {
 } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../common/errors';
+import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { PasswordHasher } from '../../common/security/password-hasher';
 import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityRecord, ActivityRepository } from '../activity/activity.repository';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
 import type { UsersRepository } from '../users/users.repository';
@@ -32,6 +38,7 @@ interface Deps {
   users: UsersRepository;
   hasher: PasswordHasher;
   access: PracticeAccessResolver;
+  activity: ActivityRepository;
   revocations: SessionRevocationStore;
   clock: Clock;
   logger: AppLogger;
@@ -48,6 +55,14 @@ const toDto = (a: PracticeAccessRecord, today: string): PracticeAccessDto => ({
   endsOn: a.endsOn,
   revokedAt: a.revokedAt?.toISOString() ?? null,
   status: accessStatus(a, today),
+});
+
+const toActivityDto = (a: ActivityRecord): ActivityDto => ({
+  id: a.id,
+  at: a.at.toISOString(),
+  action: a.action,
+  asReplacement: a.asReplacement,
+  patient: a.patientId ? { id: a.patientId, firstName: a.patientFirstName ?? '', lastName: a.patientLastName ?? '' } : null,
 });
 
 export class TeamService {
@@ -125,6 +140,16 @@ export class TeamService {
     this.deps.logger.info({ event: 'team.access_added', accessId: id, kind, actorId: actor.sub }, 'practice access added');
     const today = await this.deps.access.today();
     return toDto((await this.deps.team.findById(id))!, today);
+  }
+
+  /** Ce qu'un remplaçant (ou un stagiaire) a fait au cabinet, plus récent d'abord. */
+  async activity(accessId: string, query: ListActivityQuery, actor: AuthPrincipal): Promise<Page<ActivityDto>> {
+    await this.assertManager(actor);
+    const access = await this.deps.team.findById(accessId);
+    if (!access) throw new NotFoundError('Accès');
+    const after = decodeCursor(query.cursor, TimeIdCursor);
+    const rows = await this.deps.activity.listForUser(access.userId, { limit: query.limit, after: after && { at: after[0], id: after[1] } });
+    return toPage(rows, query.limit, toActivityDto, (r) => [r.at.toISOString(), r.id]);
   }
 
   /** Consultation de l'équipe : mêmes personnes que pour la gérer. */

@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import type { Role, UpdateMedicalProfileRequest } from '@cura/shared';
+import type { UpdateMedicalProfileRequest } from '@cura/shared';
+import type { AuthPrincipal } from '../../common/security/tokens';
 import type { Db } from '../../infra/db/transaction';
 
 export interface MedicalProfileRecord {
@@ -64,10 +65,12 @@ export class MedicalRepository {
   }
 
   /** Trace QUI a modifié QUELS champs (jamais les valeurs : pas de copie de données de santé). */
-  async recordChange(change: { patientId: string; fields: string[]; actorUserId: string; actorRole: Role }, db: Db): Promise<void> {
+  /** Trace d'une modification : rubriques, auteur, et s'il agissait comme remplaçant (jamais les valeurs). */
+  async recordChange(change: { patientId: string; fields: string[]; actor: Pick<AuthPrincipal, 'sub' | 'role' | 'rep'> }, db: Db): Promise<void> {
     await db.query(
-      `INSERT INTO patient_medical_profile_changes (patient_id, fields, actor_user_id, actor_role) VALUES ($1, $2, $3, $4)`,
-      [change.patientId, change.fields, change.actorUserId, change.actorRole],
+      `INSERT INTO patient_medical_profile_changes (patient_id, fields, actor_user_id, actor_role, as_replacement)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [change.patientId, change.fields, change.actor.sub, change.actor.role, change.actor.rep === true],
     );
   }
 }

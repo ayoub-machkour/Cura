@@ -1,9 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
+  ActivityDto,
   CreateInternRequest,
   CreateReplacementRequest,
   ErrorResponse,
   IdParams,
+  ListActivityQuery,
+  page,
   PracticeAccessDto,
   TeamDto,
   UpdatePracticeAccessRequest,
@@ -39,6 +42,17 @@ export const teamRoutes =
       ...managers,
       schema: { tags, summary: 'Modifier la période d’un accès', params: IdParams, body: UpdatePracticeAccessRequest, response: { 200: PracticeAccessDto, ...errors } },
     }, async (req) => service.updatePeriod(req.params.id, req.body, principalOf(req)));
+
+    app.get('/team/:id/activity', {
+      ...managers,
+      schema: {
+        tags,
+        summary: 'Ce que ce membre a fait au cabinet (journal, plus récent d’abord)',
+        params: IdParams,
+        querystring: ListActivityQuery,
+        response: { 200: page(ActivityDto), ...errors },
+      },
+    }, async (req) => service.activity(req.params.id, req.query, principalOf(req)));
 
     app.post('/team/:id/end', {
       ...managers,

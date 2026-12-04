@@ -3,12 +3,13 @@
  * Chaque transition : verrou de ligne + contrôle de version + machine à états +
  * historique + événement outbox, dans UNE transaction.
  */
-import type { AppointmentDto, CreateWalkInRequest } from '@cura/shared';
+import type { ActivityAction, AppointmentDto, CreateWalkInRequest } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { BookingRepository, LockedAppointment } from '../booking/booking.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
@@ -16,12 +17,22 @@ import type { PatientAccess } from '../family/patient-access';
 import { toAppointmentDto } from '../booking/booking.service';
 import { checkTransition, TRANSITIONS, type VisitAction } from './visit-state-machine';
 
+/** Transition → action du journal d'activité du cabinet. */
+const ACTIVITY: Record<VisitAction, ActivityAction> = {
+  confirm: 'appointment.confirmed',
+  check_in: 'appointment.checked_in',
+  start: 'appointment.started',
+  complete: 'appointment.completed',
+  no_show: 'appointment.no_show',
+};
+
 interface Deps {
   tx: TransactionManager;
   appointments: BookingRepository;
   doctors: DoctorsRepository;
   types: AppointmentTypesRepository;
   access: PatientAccess;
+  activity: ActivityRepository;
   clock: Clock;
   logger: AppLogger;
 }
@@ -49,6 +60,7 @@ export class VisitsService {
       const to = TRANSITIONS[action].to;
       const updated = await appointments.applyStatus(appt.id, to, now, db);
       await appointments.insertStatusChange({ appointmentId: appt.id, from: appt.status, to, actorUserId: principal.sub }, db);
+      await this.deps.activity.record(principal, ACTIVITY[action], { patientId: appt.patientId, subjectId: appt.id }, db);
       await appointments.insertOutboxEvent(
         {
           aggregateType: 'appointment',
@@ -100,6 +112,7 @@ export class VisitsService {
         db,
       );
       await appointments.insertStatusChange({ appointmentId: visit.id, from: null, to: 'checked_in', actorUserId: principal.sub }, db);
+      await this.deps.activity.record(principal, 'appointment.walk_in', { patientId: input.patientId, subjectId: visit.id }, db);
       await appointments.insertOutboxEvent(
         { aggregateType: 'appointment', aggregateId: visit.id, eventType: 'appointment.booked', payload: { ...toAppointmentDto(visit), actor: 'cabinet' } },
         db,

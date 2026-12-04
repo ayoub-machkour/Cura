@@ -33,9 +33,9 @@ const UPDATABLE: Record<keyof UpdateAppointmentTypeRequest, string> = {
 export class AppointmentTypesRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(input: Omit<CreateAppointmentTypeRequest, 'doctorId'> & { doctorId: string | null }): Promise<AppointmentTypeRecord> {
+  async create(input: Omit<CreateAppointmentTypeRequest, 'doctorId'> & { doctorId: string | null }, db: Db = this.pool): Promise<AppointmentTypeRecord> {
     try {
-      const { rows } = await this.pool.query<AppointmentTypeRecord>(
+      const { rows } = await db.query<AppointmentTypeRecord>(
         `INSERT INTO appointment_types (code, label, duration_minutes, color_hex, bookable_online, default_price_cents, doctor_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${COLUMNS}`,
@@ -53,10 +53,10 @@ export class AppointmentTypesRepository {
     }
   }
 
-  async update(id: string, changes: UpdateAppointmentTypeRequest): Promise<AppointmentTypeRecord | null> {
+  async update(id: string, changes: UpdateAppointmentTypeRequest, db: Db = this.pool): Promise<AppointmentTypeRecord | null> {
     const entries = Object.entries(changes).filter(([, v]) => v !== undefined) as [keyof UpdateAppointmentTypeRequest, unknown][];
     const sets = entries.map(([key], i) => `${UPDATABLE[key]} = $${i + 2}`);
-    const { rows } = await this.pool.query<AppointmentTypeRecord>(
+    const { rows } = await db.query<AppointmentTypeRecord>(
       `UPDATE appointment_types SET ${sets.join(', ')} WHERE id = $1 RETURNING ${COLUMNS}`,
       [id, ...entries.map(([, v]) => v)],
     );

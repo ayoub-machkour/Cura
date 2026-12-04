@@ -118,11 +118,11 @@ export class RecordsService {
       await this.mergeMedical(source, target, actor, db);
       // Profil santé : éléments et mesures rattachés au dossier conservé, habitudes de vie complétées.
       if (await this.deps.healthProfile.mergeInto(source, target, actor.sub, db)) {
-        await this.deps.medical.recordChange({ patientId: target, fields: ['health.merged'], actorUserId: actor.sub, actorRole: actor.role }, db);
+        await this.deps.medical.recordChange({ patientId: target, fields: ['health.merged'], actor: actor }, db);
       }
       // Documents : rattachés au dossier conservé (les fichiers ne bougent pas).
       if ((await this.deps.documents.mergeInto(source, target, db)) > 0) {
-        await this.deps.medical.recordChange({ patientId: target, fields: ['documents.merged'], actorUserId: actor.sub, actorRole: actor.role }, db);
+        await this.deps.medical.recordChange({ patientId: target, fields: ['documents.merged'], actor: actor }, db);
       }
       await records.moveGuardianships(source, target, db);
       const movedAccounts = await records.moveAccounts(source, target, db);
@@ -158,7 +158,7 @@ export class RecordsService {
     const fromTarget = await medical.find(target, db, true);
     if (!fromTarget) {
       await medical.reassign(source, target, db);
-      await medical.recordChange({ patientId: target, fields: [...MEDICAL_FIELDS], actorUserId: actor.sub, actorRole: actor.role }, db);
+      await medical.recordChange({ patientId: target, fields: [...MEDICAL_FIELDS], actor: actor }, db);
       return;
     }
     const before = fieldsOf(fromTarget);
@@ -167,7 +167,7 @@ export class RecordsService {
     await medical.remove(source, db);
     if (changed.length > 0) {
       await medical.upsert(target, merged, actor.sub, db);
-      await medical.recordChange({ patientId: target, fields: changed, actorUserId: actor.sub, actorRole: actor.role }, db);
+      await medical.recordChange({ patientId: target, fields: changed, actor: actor }, db);
     }
   }
 

@@ -8,6 +8,7 @@ import type { MedicalProfileDto, UpdateMedicalProfileRequest } from '@cura/share
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityRepository } from '../activity/activity.repository';
 import type { PatientAccess } from '../family/patient-access';
 import { assertHealthDataAccess } from './health-data-access';
 import type { MedicalProfileRecord, MedicalRepository } from './medical.repository';
@@ -33,6 +34,7 @@ const toDto = (patientId: string, r: MedicalProfileRecord | null): MedicalProfil
 interface Deps {
   tx: TransactionManager;
   repo: MedicalRepository;
+  activity: ActivityRepository;
   access: PatientAccess;
   logger: AppLogger;
 }
@@ -55,7 +57,8 @@ export class MedicalService {
       const changedFields = FIELDS.filter((f) => !isDeepStrictEqual(before[f], input[f]));
       if (changedFields.length === 0) return { saved: before, changed: changedFields };
       const record = await repo.upsert(patientId, input, principal.sub, db);
-      await repo.recordChange({ patientId, fields: changedFields, actorUserId: principal.sub, actorRole: principal.role }, db);
+      await repo.recordChange({ patientId, fields: changedFields, actor: principal }, db);
+      await this.deps.activity.record(principal, 'medical.updated', { patientId }, db);
       return { saved: toDto(patientId, record), changed: changedFields };
     });
 

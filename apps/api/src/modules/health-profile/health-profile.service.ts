@@ -19,6 +19,7 @@ import { BusinessRuleError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityRepository } from '../activity/activity.repository';
 import type { PatientAccess } from '../family/patient-access';
 import { assertHealthDataAccess } from '../medical/health-data-access';
 import type { MedicalRepository } from '../medical/medical.repository';
@@ -28,6 +29,7 @@ interface Deps {
   tx: TransactionManager;
   repo: HealthProfileRepository;
   medical: MedicalRepository;
+  activity: ActivityRepository;
   access: PatientAccess;
   logger: AppLogger;
 }
@@ -137,8 +139,9 @@ export class HealthProfileService {
     return assertHealthDataAccess({ access, logger, patientExists: (id) => medical.patientExists(id) }, patientId, principal, mode);
   }
 
-  private trace(patientId: string, fields: string[], principal: AuthPrincipal, db: Parameters<MedicalRepository['recordChange']>[1]) {
-    return this.deps.medical.recordChange({ patientId, fields, actorUserId: principal.sub, actorRole: principal.role }, db);
+  private async trace(patientId: string, fields: string[], principal: AuthPrincipal, db: Parameters<MedicalRepository['recordChange']>[1]) {
+    await this.deps.medical.recordChange({ patientId, fields, actor: principal }, db);
+    await this.deps.activity.record(principal, 'health.updated', { patientId }, db);
   }
 
   private log(event: string, patientId: string, principal: AuthPrincipal, field: string): void {

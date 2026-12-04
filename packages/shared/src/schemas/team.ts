@@ -3,8 +3,8 @@
  * Hors de sa période, un remplaçant ou un stagiaire ne peut plus se connecter.
  */
 import { z } from 'zod';
-import { LIMITS, PATTERNS } from '../constraints';
-import { Email, IsoDate, IsoDateTime, Password, PersonName, Uuid } from '../primitives';
+import { ACTIVITY_ACTIONS, LIMITS, PATTERNS } from '../constraints';
+import { Email, IsoDate, IsoDateTime, PaginationQuery, Password, PersonName, Uuid } from '../primitives';
 
 export const PracticeAccessKind = z.enum(['replacement', 'intern']);
 export type PracticeAccessKind = z.infer<typeof PracticeAccessKind>;
@@ -60,3 +60,23 @@ export const TeamDto = z.object({
   accesses: z.array(PracticeAccessDto),
 });
 export type TeamDto = z.infer<typeof TeamDto>;
+
+export const ActivityAction = z.enum(ACTIVITY_ACTIONS);
+export type ActivityAction = z.infer<typeof ActivityAction>;
+
+/**
+ * Une action d'un membre du cabinet. « asReplacement » : faite par un remplaçant pendant sa période,
+ * sur l'agenda du titulaire (traçabilité : ce que le remplaçant a fait reste distinct).
+ */
+export const ActivityDto = z.object({
+  id: Uuid,
+  at: IsoDateTime,
+  action: ActivityAction,
+  asReplacement: z.boolean(),
+  /** Dossier concerné (nom affiché) ; null pour une action hors dossier (soins, tarifs). */
+  patient: z.object({ id: Uuid, firstName: z.string(), lastName: z.string() }).nullable(),
+});
+export type ActivityDto = z.infer<typeof ActivityDto>;
+
+export const ListActivityQuery = PaginationQuery;
+export type ListActivityQuery = z.infer<typeof ListActivityQuery>;

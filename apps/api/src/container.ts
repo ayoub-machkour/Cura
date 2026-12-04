@@ -15,6 +15,7 @@ import { DiskDocumentStorage } from './infra/document-storage';
 import { TransactionManager } from './infra/db/transaction';
 import type { AppLogger } from './infra/logger';
 import { createRedis } from './infra/redis';
+import { ActivityRepository } from './modules/activity/activity.repository';
 import { AppointmentTypesRepository } from './modules/appointment-types/appointment-types.repository';
 import { AppointmentTypesService } from './modules/appointment-types/appointment-types.service';
 import { AuthRepository } from './modules/auth/auth.repository';
@@ -81,6 +82,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
 
   // Repositories (SQL)
   const authRepo = new AuthRepository(pool);
+  // Journal d'activité du cabinet (écrit dans la transaction de chaque action).
+  const activity = new ActivityRepository(pool);
   const patientsRepo = new PatientsRepository(pool);
   const doctorsRepo = new DoctorsRepository(pool);
   const typesRepo = new AppointmentTypesRepository(pool);
@@ -137,9 +140,9 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
       logger: logger.child({ module: 'auth' }),
     }),
-    patients: new PatientsService(patientsRepo, logger.child({ module: 'patients' })),
+    patients: new PatientsService({ tx, repo: patientsRepo, activity, logger: logger.child({ module: 'patients' }) }),
     doctors: new DoctorsService(doctorsRepo, logger.child({ module: 'doctors' })),
-    appointmentTypes: new AppointmentTypesService(typesRepo, logger.child({ module: 'appointment-types' })),
+    appointmentTypes: new AppointmentTypesService({ tx, repo: typesRepo, activity, logger: logger.child({ module: 'appointment-types' }) }),
     slots: new SlotsService({
       slots: slotsRepo,
       doctors: doctorsRepo,
@@ -156,6 +159,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       holds,
       access,
       reminders: remindersRepo,
+      activity,
       clock,
       logger: logger.child({ module: 'booking' }),
       config: {
@@ -172,6 +176,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       doctors: doctorsRepo,
       types: typesRepo,
       access,
+      activity,
       clock,
       logger: logger.child({ module: 'visits' }),
     }),
@@ -205,12 +210,13 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clock,
       logger: logger.child({ module: 'records' }),
     }),
-    medical: new MedicalService({ tx, repo: medicalRepo, access, logger: logger.child({ module: 'medical' }) }),
-    healthProfile: new HealthProfileService({ tx, repo: healthProfileRepo, medical: medicalRepo, access, logger: logger.child({ module: 'health-profile' }) }),
+    medical: new MedicalService({ tx, repo: medicalRepo, activity, access, logger: logger.child({ module: 'medical' }) }),
+    healthProfile: new HealthProfileService({ tx, repo: healthProfileRepo, medical: medicalRepo, activity, access, logger: logger.child({ module: 'health-profile' }) }),
     documents: new DocumentsService({
       tx,
       repo: documentsRepo,
       medical: medicalRepo,
+      activity,
       access,
       storage: documentStorage,
       logger: logger.child({ module: 'documents' }),
@@ -225,6 +231,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       users: usersRepo,
       hasher,
       access: practiceAccess,
+      activity,
       revocations,
       clock,
       logger: logger.child({ module: 'team' }),

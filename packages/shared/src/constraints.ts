@@ -210,3 +210,46 @@ export const DOCUMENT_CATEGORY_LABELS: Record<(typeof DOCUMENT_CATEGORIES)[numbe
   other: 'Autre',
 };
 export const DOCUMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+
+/**
+ * Journal d'activité du cabinet : actions du personnel (jamais les valeurs saisies).
+ * Miroir de la contrainte ck_activity_log_action (migration 0015).
+ */
+export const ACTIVITY_ACTIONS = [
+  'patient.created',
+  'patient.updated',
+  'medical.updated',
+  'health.updated',
+  'document.added',
+  'document.updated',
+  'document.deleted',
+  'appointment.booked',
+  'appointment.cancelled',
+  'appointment.checked_in',
+  'appointment.started',
+  'appointment.completed',
+  'appointment.no_show',
+  'appointment.confirmed',
+  'appointment.walk_in',
+  'care.created',
+  'care.updated',
+] as const;
+export const ACTIVITY_ACTION_LABELS: Record<(typeof ACTIVITY_ACTIONS)[number], string> = {
+  'patient.created': 'Dossier créé',
+  'patient.updated': 'Identité ou coordonnées modifiées',
+  'medical.updated': 'Profil médical modifié',
+  'health.updated': 'Profil santé modifié',
+  'document.added': 'Document ajouté',
+  'document.updated': 'Document renommé ou reclassé',
+  'document.deleted': 'Document supprimé',
+  'appointment.booked': 'Rendez-vous pris',
+  'appointment.cancelled': 'Rendez-vous annulé',
+  'appointment.checked_in': 'Arrivée enregistrée',
+  'appointment.started': 'Consultation commencée',
+  'appointment.completed': 'Consultation terminée',
+  'appointment.no_show': 'Patient déclaré absent',
+  'appointment.confirmed': 'Présence confirmée',
+  'appointment.walk_in': 'Patient sans rendez-vous enregistré',
+  'care.created': 'Soin ajouté',
+  'care.updated': 'Soin ou tarif modifié',
+};

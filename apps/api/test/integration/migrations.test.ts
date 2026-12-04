@@ -37,7 +37,9 @@ describe('migrations', () => {
   it('0013 profil santé : les anciennes listes deviennent des éléments structurés, et reviennent au retour arrière', async () => {
     const migrator = new Migrator(pool, MIGRATIONS);
     // Les migrations suivantes (0014…) sont retirées puis réappliquées avec elle.
-    expect(await migrator.down(2)).toEqual(['0014', '0013']);
+    const versions = (await migrator.status()).map((m) => m.version).sort();
+    const fromV13 = versions.slice(versions.indexOf('0013'));
+    expect(await migrator.down(fromV13.length)).toEqual([...fromV13].reverse());
     const { rows } = await pool.query(
       `INSERT INTO patients (first_name, last_name, birth_date, phone) VALUES ('Migration', 'Test', '1980-01-01', '+212600000777') RETURNING id`,
     );
@@ -48,7 +50,7 @@ describe('migrations', () => {
          VALUES ($1, ARRAY['Pénicilline', 'Lait'], ARRAY['Asthme'], ARRAY['Ventoline'], ARRAY['Appendicectomie'])`,
         [id],
       );
-      expect(await migrator.up()).toEqual(['0013', '0014']);
+      expect(await migrator.up()).toEqual(fromV13);
       const entries = await pool.query(`SELECT kind, label, status FROM health_entries WHERE patient_id = $1 ORDER BY kind, created_at`, [id]);
       expect(entries.rows).toEqual([
         { kind: 'allergy', label: 'Pénicilline', status: null },
@@ -58,7 +60,7 @@ describe('migrations', () => {
         { kind: 'surgery', label: 'Appendicectomie', status: null },
       ]);
 
-      await migrator.down(2);
+      await migrator.down(fromV13.length);
       const back = await pool.query(`SELECT allergies, chronic_conditions, current_medications, past_surgeries FROM patient_medical_profiles WHERE patient_id = $1`, [id]);
       expect(back.rows[0]).toEqual({ allergies: ['Pénicilline', 'Lait'], chronic_conditions: ['Asthme'], current_medications: ['Ventoline'], past_surgeries: ['Appendicectomie'] });
     } finally {

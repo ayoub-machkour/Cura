@@ -38,7 +38,7 @@ export const patientsRoutes =
     app.patch('/patients/me', {
       ...patientOnly,
       schema: { tags: ['patients'], summary: 'Modifier mes coordonnées', body: UpdateMyProfileRequest, response: { 200: PatientDto, ...errors } },
-    }, async (req) => service.update(ownPatientId(req), req.body, principalOf(req).sub));
+    }, async (req) => service.update(ownPatientId(req), req.body, principalOf(req)));
 
     // --- Espace cabinet ---------------------------------------------------------------
     app.get('/patients', {
@@ -54,7 +54,7 @@ export const patientsRoutes =
     app.post('/patients', {
       ...staffOnly,
       schema: { tags: ['patients'], summary: 'Créer un dossier patient', body: CreatePatientRequest, response: { 201: PatientDto, ...errors } },
-    }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req).sub)));
+    }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req))));
 
     app.get('/patients/:id', {
       ...cabinet,
@@ -64,7 +64,7 @@ export const patientsRoutes =
     app.patch('/patients/:id', {
       ...staffOnly,
       schema: { tags: ['patients'], summary: 'Modifier un dossier patient', params: IdParams, body: UpdatePatientRequest, response: { 200: PatientDto, ...errors } },
-    }, async (req) => service.update(req.params.id, req.body, principalOf(req).sub));
+    }, async (req) => service.update(req.params.id, req.body, principalOf(req)));
   };
 
 function ownPatientId(req: Parameters<typeof principalOf>[0]): string {

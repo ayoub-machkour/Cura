@@ -31,6 +31,7 @@ import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ActivityActor, ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { PatientAccess } from '../family/patient-access';
 import type { RemindersRepository } from '../reminders/reminders.repository';
@@ -59,6 +60,8 @@ export interface BookCommand {
   note?: string;
   /** Utilisateur à l'origine de l'action (historique, propriétaire de la pré-réservation). Absent = action système. */
   actorUserId?: string;
+  /** Auteur (journal d'activité du cabinet). */
+  actor?: ActivityActor;
   /** RDV de contrôle : visite d'origine. */
   followUpOfId?: string;
 }
@@ -77,6 +80,7 @@ interface Deps {
   holds: SlotHoldStore;
   access: PatientAccess;
   reminders: RemindersRepository;
+  activity: ActivityRepository;
   clock: Clock;
   logger: AppLogger;
   config: BookingConfig;
@@ -121,6 +125,7 @@ export class BookingService {
       holdToken: body.holdToken,
       note: body.note,
       actorUserId: principal.sub,
+      actor: { sub: principal.sub, role: principal.role, rep: principal.rep },
     };
     if (principal.role === 'patient') {
       if (!principal.pid) throw new ForbiddenError('Aucun dossier patient lié à ce compte');
@@ -214,6 +219,7 @@ export class BookingService {
             { appointmentId: appointment.id, from: null, to: appointment.status, actorUserId: cmd.actorUserId ?? null },
             db,
           );
+          if (cmd.actor) await this.deps.activity.record(cmd.actor, 'appointment.booked', { patientId: cmd.patientId, subjectId: appointment.id }, db);
           // Rappels J-1 / H-2 : créés avec le RDV (même transaction), jamais perdus.
           await this.deps.reminders.schedule(appointment.id, appointment.startsAt, this.deps.clock.now(), db);
 
@@ -274,6 +280,7 @@ export class BookingService {
         { appointmentId: appt.id, from: appt.status, to: 'cancelled', actorUserId: principal.sub },
         db,
       );
+      await this.deps.activity.record(principal, 'appointment.cancelled', { patientId: appt.patientId, subjectId: appt.id }, db);
       await this.deps.reminders.cancelPending(appt.id, db);
       await appointments.insertOutboxEvent(
         {
