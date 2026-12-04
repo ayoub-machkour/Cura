@@ -1,5 +1,5 @@
 import type { AgendaEntryDto, DoctorDto, SlotDto } from '@cura/shared';
-import { formatPhone, formatTime } from '@cura/shared';
+import { formatTime } from '@cura/shared';
 import { CalendarX, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
@@ -19,6 +19,7 @@ import { useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
 import { appointmentText } from '@/features/appointments/text';
 import { agendaText } from './text';
+import { PhoneNumber } from '@/components/ui/phone';
 
 /** Vue « Jour » : rendez-vous et créneaux libres dans l'ordre, avec les actions du guichet. */
 export interface FilterProps {
@@ -153,7 +154,7 @@ function AppointmentRow({
           {typeLabel && <span>{typeLabel}</span>}
           <span className="inline-flex items-center gap-1">
             <Phone className="size-3" aria-hidden />
-            {formatPhone(a.patientPhone)}
+            <PhoneNumber value={a.patientPhone} />
           </span>
           <span>· {ta.source[a.source]}</span>
         </p>

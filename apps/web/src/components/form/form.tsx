@@ -235,6 +235,7 @@ export function PhoneField(props: BoundProps & Omit<ComponentProps<typeof Input>
   return (
     <TextField
       type="tel"
+      dir="ltr"
       autoComplete="tel"
       placeholder="06 12 34 56 78"
       hint={t.phoneHint}

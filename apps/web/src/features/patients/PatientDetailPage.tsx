@@ -1,6 +1,6 @@
 import { CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
 import { ArrowLeft, CalendarPlus, CalendarX, KeyRound, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Form, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -16,7 +16,7 @@ import { useCurrentUser } from '@/features/auth/session';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@cura/shared';
-import { formatPhone, labelsFor } from '@cura/shared';
+import { labelsFor } from '@cura/shared';
 import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
@@ -29,6 +29,7 @@ import { useLocale, useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
 import { appointmentText } from '@/features/appointments/text';
 import { patientText } from './text';
+import { PhoneNumber } from '@/components/ui/phone';
 
 export function PatientDetailPage() {
   const { id = '' } = useParams();
@@ -81,7 +82,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         <CardBody>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
             <Info label={t.birthDate} value={formatBirthDate(patient.birthDate)} />
-            <Info label={t.phone} value={formatPhone(patient.phone)} />
+            <Info label={t.phone} value={<PhoneNumber value={patient.phone} />} />
             <Info label={t.email} value={patient.email} />
             <Info label={t.nationalId} value={patient.nationalId} />
           </dl>
@@ -125,7 +126,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
   );
 }
 
-function Info({ label, value }: { label: string; value: string | null }) {
+function Info({ label, value }: { label: string; value: ReactNode }) {
   const t = useText(patientText);
   return (
     <div>

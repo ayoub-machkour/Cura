@@ -1,5 +1,5 @@
 import type { AgendaEntryDto, DoctorDto, SlotDto } from '@cura/shared';
-import { formatDate, formatPhone, formatTime, localDate } from '@cura/shared';
+import { formatDate, formatTime, localDate } from '@cura/shared';
 import { CalendarX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { StatusFilterBar } from './StatusFilterBar';
 import { useText } from '@/i18n';
 import { appointmentText } from '@/features/appointments/text';
 import { agendaText } from './text';
+import { PhoneNumber } from '@/components/ui/phone';
 
 const WEEK = 7;
 const noon = (day: string) => `${day}T12:00:00Z`;
@@ -178,7 +179,9 @@ export function WeekList({ doctor, start, onOpenDay, filter }: WeekProps) {
                     <td className={cn('px-4 py-2.5', a.status === 'cancelled' && 'line-through')}>
                       {a.patientFirstName} {a.patientLastName}
                     </td>
-                    <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{formatPhone(a.patientPhone)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">
+                      <PhoneNumber value={a.patientPhone} />
+                    </td>
                     <td className="hidden px-4 py-2.5 text-ink-muted md:table-cell">{types.get(a.appointmentTypeId)?.label ?? ''}</td>
                     <td className="px-4 py-2.5">
                       <Badge tone={STATUS[a.status].tone}>{ta.status[a.status]}</Badge>

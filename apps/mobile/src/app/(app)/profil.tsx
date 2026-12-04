@@ -12,6 +12,9 @@ import { errorText } from '@/ui/errors';
 import { Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 import { useTheme } from '@/ui/theme';
 
+/** Numéro lu de gauche à droite même en arabe (isolement Unicode U+2066 … U+2069). */
+const ltr = (s: string) => `\u2066${s}\u2069`;
+
 function Row({ label, value }: { label: string; value: string | null }) {
   const { colors } = useTheme();
   const t = useT();
@@ -56,7 +59,7 @@ export default function Profile() {
       {p && !editing && (
         <Card>
           <AppText variant="label">{t.profile.contact}</AppText>
-          <Row label={t.auth.phone} value={formatPhone(p.phone)} />
+          <Row label={t.auth.phone} value={ltr(formatPhone(p.phone))} />
           <Row label={t.profile.contactEmail} value={p.email} />
           <Row label={t.profile.account} value={user.email} />
           <Button

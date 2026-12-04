@@ -109,7 +109,8 @@ describe('liste des patients', () => {
     await user.type(within(dialog).getByLabelText(/^Téléphone/), '0612345678');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le dossier' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${AMINA.id}`));
-    expect(await screen.findByText('+212 6 12 34 00 01')).toBeInTheDocument();
+    // Toujours de gauche à droite, même en darija (sinon « 01 00 34 12 6 212+ »).
+    expect(await screen.findByText('+212 6 12 34 00 01')).toHaveAttribute('dir', 'ltr');
   });
 });
 

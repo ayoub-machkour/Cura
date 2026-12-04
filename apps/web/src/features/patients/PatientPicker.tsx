@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { ageFrom, formatBirthDate, LIMITS } from '@cura/shared';
-import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientSearch } from './api';
 import { CreatePatientForm } from './PatientForm';
 import { useText } from '@/i18n';
 import { patientText } from './text';
+import { PhoneNumber } from '@/components/ui/phone';
 
 /** Ligne d'identification d'un patient : de quoi distinguer deux homonymes d'un coup d'œil. */
 export function PatientIdentity({ patient }: { patient: PatientDto }) {
@@ -18,7 +18,7 @@ export function PatientIdentity({ patient }: { patient: PatientDto }) {
     <div className="min-w-0">
       <p className="truncate font-medium">{fullName(patient)}</p>
       <p className="truncate text-xs text-ink-muted">
-        {formatBirthDate(patient.birthDate)} ({t.years(ageFrom(patient.birthDate))}) · {formatPhone(patient.phone)}
+        {formatBirthDate(patient.birthDate)} ({t.years(ageFrom(patient.birthDate))}) · <PhoneNumber value={patient.phone} />
       </p>
     </div>
   );

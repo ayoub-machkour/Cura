@@ -240,7 +240,7 @@ describe('profil', () => {
     expect(await screen.findByText('Amina El Amrani')).toBeOnTheScreen();
     expect(screen.getByText('12/04/1990 (', { exact: false })).toBeOnTheScreen();
     expect(screen.getByText('AB123456')).toBeOnTheScreen();
-    expect(screen.getByText('+212 6 12 34 56 78')).toBeOnTheScreen();
+    expect(screen.getByText(/\+212 6 12 34 56 78/)).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Modifier mes coordonnées' }));
     await user.clear(screen.getByLabelText('Téléphone'));
@@ -250,7 +250,7 @@ describe('profil', () => {
 
     expect(await screen.findByText('Vos coordonnées sont à jour.')).toBeOnTheScreen();
     expect(sent).toEqual({ phone: '+212700112233', email: null });
-    expect(screen.getByText('+212 7 00 11 22 33')).toBeOnTheScreen();
+    expect(screen.getByText(/\+212 7 00 11 22 33/)).toBeOnTheScreen();
   });
 });
 

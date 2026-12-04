@@ -9,8 +9,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, Spinner } from '@/components/ui/feedback';
 import { useApi } from '@/lib/api/provider';
 import { formatDateShort, formatTime } from '@cura/shared';
-import { formatPhone } from '@cura/shared';
 import { keys } from '@/lib/query-keys';
+import { PhoneNumber } from '@/components/ui/phone';
 
 const BLOOD_OPTIONS = BLOOD_TYPES.map((t) => ({ value: t, label: t }));
 
@@ -76,7 +76,11 @@ function ProfileView({ profile: p, timezone }: { profile: MedicalProfileDto; tim
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
       <Entry label="Groupe sanguin">{p.bloodType}</Entry>
       <Entry label="Contact d’urgence">
-        {p.emergencyContactName && `${p.emergencyContactName} · ${formatPhone(p.emergencyContactPhone ?? '')}`}
+        {p.emergencyContactName && (
+          <>
+            {p.emergencyContactName} · <PhoneNumber value={p.emergencyContactPhone ?? ''} />
+          </>
+        )}
       </Entry>
       <Entry label="Notes" className="sm:col-span-2">
         {p.notes && <p className="whitespace-pre-line">{p.notes}</p>}

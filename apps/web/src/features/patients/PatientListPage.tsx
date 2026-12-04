@@ -9,11 +9,11 @@ import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
 import { ageFrom, formatBirthDate, LIMITS } from '@cura/shared';
-import { formatPhone } from '@cura/shared';
 import { fullName, searchable, useDebounced, usePatientList } from './api';
 import { CreatePatientForm } from './PatientForm';
 import { useText } from '@/i18n';
 import { patientText } from './text';
+import { PhoneNumber } from '@/components/ui/phone';
 
 export function PatientListPage() {
   const user = useCurrentUser();
@@ -94,7 +94,9 @@ export function PatientListPage() {
                     <td className="px-5 py-3 text-ink-muted tabular-nums">
                       {formatBirthDate(p.birthDate)} ({t.years(ageFrom(p.birthDate))})
                     </td>
-                    <td className="px-5 py-3 tabular-nums">{formatPhone(p.phone)}</td>
+                    <td className="px-5 py-3 tabular-nums">
+                      <PhoneNumber value={p.phone} />
+                    </td>
                     <td className="hidden truncate px-5 py-3 text-ink-muted md:table-cell">{p.email ?? t.notProvided}</td>
                   </tr>
                 ))}
