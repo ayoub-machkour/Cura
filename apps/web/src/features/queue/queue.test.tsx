@@ -112,7 +112,10 @@ describe('file d’attente', () => {
     const amina = QUEUE.waiting[0]!;
     const queue = {
       ...QUEUE,
-      expected: [...QUEUE.expected, entry({ patientId: amina.patientId, patientFirstName: 'Amina', patientLastName: 'Amrani', status: 'scheduled' })],
+      expected: [
+        ...QUEUE.expected,
+        entry({ patientId: amina.patientId, patientFirstName: 'Amina', patientLastName: 'Amrani', status: 'scheduled' }),
+      ],
     };
     renderApp('/file', { user: USERS.secretary, handlers: queueHandlers(() => queue) });
     const expected = await screen.findByRole('list', { name: 'Patients attendus' });
