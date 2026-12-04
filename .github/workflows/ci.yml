@@ -88,6 +88,12 @@ jobs:
       - name: Construction de l'image Nginx + application cabinet
         run: docker build -f apps/web/Dockerfile -t cura-web:ci .
 
+      - name: Sauvegardes · image et scripts
+        run: |
+          docker build -t cura-backup:ci backup
+          docker run --rm --entrypoint sh cura-backup:ci -n /usr/local/bin/cura-backup
+          sh -n backup/restore.sh
+
       - name: Vérification de la configuration Nginx
         run: >
           docker run --rm --add-host api:127.0.0.1
