@@ -80,7 +80,9 @@ export async function registerPushDevice(api: ApiClient): Promise<PushRegistrati
     await api.put<void>('/me/push-tokens', { token, platform: Platform.OS } satisfies RegisterPushTokenRequest);
     registeredToken = token;
     return 'registered';
-  } catch {
+  } catch (err) {
+    // Cause technique visible en développement (ex. Firebase non configuré) ; jamais le jeton.
+    if (__DEV__) console.warn('[push] enregistrement impossible :', err instanceof Error ? err.message : err);
     return 'unavailable';
   }
 }

@@ -295,6 +295,9 @@ export const fr = {
       'Recevez une notification la veille et deux heures avant chaque rendez-vous. Les rappels par email continuent dans tous les cas.',
     descBlocked: 'Les notifications de Cura sont bloquées sur ce téléphone. Autorisez-les dans les réglages pour recevoir les rappels.',
     enable: 'Activer les rappels',
+    failedDenied: 'Autorisation refusée : les rappels arriveront seulement par email.',
+    failedUnavailable:
+      'Les notifications ne sont pas encore disponibles sur cette version de l’application. Les rappels par email continuent.',
     openSettings: 'Ouvrir les réglages',
     channelName: 'Rappels de rendez-vous',
     channelDescription: 'La veille et deux heures avant chaque rendez-vous.',

@@ -42,3 +42,7 @@ yarn-error.*
 
 # Configuration locale (adresse de l'API sur le réseau Wi-Fi), seul .env.example est versionné
 .env
+
+# Clé du compte de service Firebase (envoi des notifications) : SECRET, jamais dans Git.
+*-firebase-adminsdk-*.json
+firebase-service-account*.json

@@ -86,4 +86,14 @@ describe('rappel push', () => {
       platform: 'android',
     });
   });
+
+  it('profil : enregistrement impossible (Firebase non configuré) → explication visible, pas un bouton muet', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    N.getPermissionsAsync.mockResolvedValue({ granted: false, canAskAgain: true } as never);
+    N.requestPermissionsAsync.mockResolvedValue({ granted: true } as never);
+    N.getExpoPushTokenAsync.mockRejectedValue(new Error('Default FirebaseApp is not initialized'));
+    const user = await openProfile(signedIn());
+    await user.press(await screen.findByRole('button', { name: 'Activer les rappels' }));
+    expect(await screen.findByText(/pas encore disponibles sur cette version/)).toBeOnTheScreen();
+  });
 });
