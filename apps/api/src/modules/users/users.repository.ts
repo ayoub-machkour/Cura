@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { Locale } from '@cura/shared';
 import type { UserRole } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 
@@ -36,6 +37,11 @@ export class UsersRepository {
       values,
     );
     return rows;
+  }
+
+  /** Langue du compte : les rappels écrits par le serveur partent dans cette langue. */
+  async setLocale(userId: string, locale: Locale): Promise<void> {
+    await this.pool.query(`UPDATE users SET locale = $2 WHERE id = $1 AND locale <> $2`, [userId, locale]);
   }
 
   async setActive(userId: string, active: boolean, db: Db): Promise<AccountRecord | null> {

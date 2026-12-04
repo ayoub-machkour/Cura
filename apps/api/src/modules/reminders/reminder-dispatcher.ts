@@ -15,7 +15,8 @@ import type { AppLogger } from '../../infra/logger';
 import type { AppointmentActionTokens } from './action-tokens';
 import type { PushSender } from '../../infra/push';
 import type { PushRepository } from '../push/push.repository';
-import { buildReminderEmail } from './reminder-email';
+import type { Locale } from '@cura/shared';
+import { buildReminderEmail, type RenderedEmail } from './reminder-email';
 import { buildReminderPush } from './reminder-push';
 import type { ClaimedReminder, RemindersRepository } from './reminders.repository';
 
@@ -128,7 +129,7 @@ export class ReminderDispatcher {
         return;
       }
 
-      const message = buildReminderEmail({
+      const emailInput = {
         clinicName: this.deps.config.clinicName,
         patientFirstName: ctx.patientFirstName,
         patientLastName: ctx.patientLastName,
@@ -140,13 +141,20 @@ export class ReminderDispatcher {
         confirmUrl: ctx.status === 'scheduled' ? this.actionUrl(ctx.appointmentId, 'confirm', ctx.startsAt) : null,
         cancelUrl: this.actionUrl(ctx.appointmentId, 'cancel', ctx.startsAt),
         manageUrl: `${this.deps.config.appPublicUrl}/rendez-vous`,
-      });
+      };
+      // Chaque destinataire dans sa langue (français ou darija).
+      const messages = new Map<Locale, RenderedEmail>();
+      const messageFor = (locale: Locale) => {
+        let m = messages.get(locale);
+        if (!m) messages.set(locale, (m = buildReminderEmail(emailInput, locale)));
+        return m;
+      };
 
       let emailDelivered = 0;
       let lastError: unknown;
-      for (const to of ctx.emails) {
+      for (const { email: to, locale } of ctx.emails) {
         try {
-          await email.send({ to, ...message });
+          await email.send({ to, ...messageFor(locale) });
           emailDelivered++;
         } catch (err) {
           lastError = err;
@@ -155,7 +163,7 @@ export class ReminderDispatcher {
 
       let pushDelivered = 0;
       if (devices.length > 0) {
-        const content = buildReminderPush({
+        const pushInput = {
           appointmentId: ctx.appointmentId,
           kind: reminder.kind,
           patientFirstName: ctx.patientFirstName,
@@ -164,9 +172,9 @@ export class ReminderDispatcher {
           timezone: ctx.timezone,
           now,
           canConfirm: ctx.status === 'scheduled',
-        });
+        };
         try {
-          const tickets = await this.deps.push.send(devices.map((d) => ({ to: d.token, ...content })));
+          const tickets = await this.deps.push.send(devices.map((d) => ({ to: d.token, ...buildReminderPush(pushInput, d.locale) })));
           const accepted: { ticketId: string; tokenId: string }[] = [];
           const gone: string[] = [];
           tickets.forEach((ticket, i) => {

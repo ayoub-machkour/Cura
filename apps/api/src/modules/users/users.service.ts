@@ -4,7 +4,7 @@
  * jetons en cours invalidés, connexions temps réel coupées.
  */
 import { z } from 'zod';
-import type { AccountDto, ListAccountsQuery, Page } from '@cura/shared';
+import type { AccountDto, ListAccountsQuery, Locale, Page } from '@cura/shared';
 import { STAFF_ROLES } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, NotFoundError } from '../../common/errors';
@@ -38,6 +38,11 @@ interface Deps {
 
 export class UsersService {
   constructor(private readonly deps: Deps) {}
+
+  /** Langue choisie dans l'application (tout compte, pour lui-même). Idempotent. */
+  async setLocale(principal: AuthPrincipal, locale: Locale): Promise<void> {
+    await this.deps.users.setLocale(principal.sub, locale);
+  }
 
   async list(query: ListAccountsQuery): Promise<Page<AccountDto>> {
     const rows = await this.deps.users.list({

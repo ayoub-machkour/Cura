@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { USER_ROLES } from "../constraints";
+import { LOCALES } from "../i18n/locale";
 import {
   BirthDate,
   Email,
@@ -111,3 +112,10 @@ export const AuthSessionResponse = z.object({
   csrfToken: z.string(),
 });
 export type AuthSessionResponse = z.infer<typeof AuthSessionResponse>;
+
+/**
+ * Langue du compte (application patient) : les rappels écrits par le serveur (email, push)
+ * partent dans cette langue.
+ */
+export const UpdateLocaleRequest = z.object({ locale: z.enum(LOCALES) });
+export type UpdateLocaleRequest = z.infer<typeof UpdateLocaleRequest>;

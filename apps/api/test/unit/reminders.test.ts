@@ -53,6 +53,34 @@ describe('contenu de l’email de rappel', () => {
   });
 });
 
+describe('rappel en darija (langue du compte)', () => {
+  it('email : lettres arabes, de droite à gauche, mêmes liens', () => {
+    const email = buildReminderEmail(base, 'ar');
+    expect(email.subject).toBe('تذكير: الموعد ديال Yasmine غدا على 10:00 مع الدكتور Alaoui');
+    expect(email.text).toContain('السبب : Consultation');
+    expect(email.html).toContain('dir="rtl"');
+    expect(email.html).toContain('أكّد الحضور ديالي');
+    expect(email.html).toContain('href="https://app.cura.test/rendez-vous/action?token=x"');
+    // Aucune marque de direction invisible dans les dates.
+    expect(email.text).not.toMatch(new RegExp(`[${String.fromCharCode(0x200e, 0x200f)}]`));
+  });
+
+  it('jour relatif en darija', () => {
+    expect(relativeDayLabel(new Date('2030-01-20T07:00:00Z'), new Date('2030-01-19T22:30:00Z'), 'Europe/Paris', 'ar')).toBe('غدا');
+    expect(relativeDayLabel(new Date('2030-01-20T07:00:00Z'), new Date('2030-01-19T23:30:00Z'), 'Europe/Paris', 'ar')).toBe('اليوم');
+    expect(relativeDayLabel(new Date('2030-01-25T09:00:00Z'), new Date('2030-01-20T09:00:00Z'), 'Europe/Paris', 'ar')).toMatch(/^نهار /);
+  });
+
+  it('push : court, en darija, toujours sans le motif', () => {
+    const content = buildReminderPush(
+      { appointmentId: AID, kind: 'day_before', patientFirstName: 'Yasmine', doctorLastName: 'Alaoui', startsAt: base.startsAt, timezone: 'Europe/Paris', now: base.now, canConfirm: true },
+      'ar',
+    );
+    expect(content).toMatchObject({ title: 'تذكير بالموعد', body: 'Yasmine: غدا على 10:00 مع الدكتور Alaoui' });
+    expect(JSON.stringify(content)).not.toContain('Consultation');
+  });
+});
+
 describe('contenu de la notification push', () => {
   const push = (over: Partial<Parameters<typeof buildReminderPush>[0]> = {}) =>
     buildReminderPush({

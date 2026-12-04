@@ -5,7 +5,9 @@
  * - « aujourd'hui » / « demain » calculés sur le calendrier local, pas sur 24 h glissantes.
  * - Toute valeur insérée dans le HTML est échappée (défense en profondeur contre l'injection).
  * - Version texte fournie pour les messageries sans HTML.
+ * - Dans la langue du destinataire (français ou darija en lettres arabes, de droite à gauche).
  */
+import type { Locale } from '@cura/shared';
 
 export interface ReminderEmailInput {
   clinicName: string;
@@ -34,68 +36,124 @@ const escapeHtml = (value: string) =>
 const localDay = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 
-export function relativeDayLabel(startsAt: Date, now: Date, timeZone: string): string {
+/** Langue d'affichage → locale Intl (chiffres latins en darija, comme dans l'application). */
+const INTL: Record<Locale, string> = { fr: 'fr-FR', ar: 'ar-MA' };
+const DIRECTION_MARKS = new RegExp(`[${String.fromCharCode(0x200e, 0x200f)}]`, 'g');
+const format = (locale: Locale, timeZone: string, options: Intl.DateTimeFormatOptions, date: Date) =>
+  new Intl.DateTimeFormat(INTL[locale], { timeZone, ...options }).format(date).replace(DIRECTION_MARKS, '');
+
+export const formatReminderTime = (date: Date, timeZone: string, locale: Locale = 'fr') =>
+  format(locale, timeZone, { hour: '2-digit', minute: '2-digit' }, date);
+
+export function relativeDayLabel(startsAt: Date, now: Date, timeZone: string, locale: Locale = 'fr'): string {
   const day = localDay(startsAt, timeZone);
-  if (day === localDay(now, timeZone)) return 'aujourd’hui';
-  if (day === localDay(new Date(now.getTime() + 86_400_000), timeZone)) return 'demain';
-  return `le ${new Intl.DateTimeFormat('fr-FR', { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(startsAt)}`;
+  const ar = locale === 'ar';
+  if (day === localDay(now, timeZone)) return ar ? 'اليوم' : 'aujourd’hui';
+  if (day === localDay(new Date(now.getTime() + 86_400_000), timeZone)) return ar ? 'غدا' : 'demain';
+  const date = format(locale, timeZone, { weekday: 'long', day: 'numeric', month: 'long' }, startsAt);
+  return ar ? `نهار ${date}` : `le ${date}`;
 }
 
-export function buildReminderEmail(input: ReminderEmailInput): RenderedEmail {
+/** Textes de l'email dans chaque langue. */
+const TEXT = {
+  fr: {
+    doctor: (name: string) => `Dr ${name}`,
+    subject: (first: string, when: string, time: string, doctor: string) => `Rappel : rendez-vous de ${first} ${when} à ${time} avec ${doctor}`,
+    title: 'Rappel de rendez-vous',
+    hello: 'Bonjour,',
+    intro: (patient: string, whenAt: string) => `Nous vous rappelons le rendez-vous de ${patient} ${whenAt}.`,
+    at: (day: string, time: string) => `${day} à ${time}`,
+    date: 'Date',
+    doctorLabel: 'Médecin',
+    reason: 'Motif',
+    confirm: 'Confirmer ma présence',
+    confirmText: 'Confirmer la présence',
+    confirmed: 'Présence confirmée. Merci !',
+    confirmedText: 'Votre présence est déjà confirmée. Merci !',
+    cancel: 'Annuler',
+    cancelText: 'Annuler le rendez-vous',
+    change: 'Changer de date',
+    warn: 'En cas d’empêchement, merci de prévenir le cabinet afin de libérer le créneau pour un autre patient.',
+    automatic: 'Message automatique, merci de ne pas y répondre.',
+  },
+  ar: {
+    doctor: (name: string) => `الدكتور ${name}`,
+    subject: (first: string, when: string, time: string, doctor: string) => `تذكير: الموعد ديال ${first} ${when} على ${time} مع ${doctor}`,
+    title: 'تذكير بالموعد',
+    hello: 'السلام،',
+    intro: (patient: string, whenAt: string) => `كنفكروك بالموعد ديال ${patient} ${whenAt}.`,
+    at: (day: string, time: string) => `${day} على ${time}`,
+    date: 'التاريخ',
+    doctorLabel: 'الطبيب',
+    reason: 'السبب',
+    confirm: 'أكّد الحضور ديالي',
+    confirmText: 'أكّد الحضور',
+    confirmed: 'الحضور متأكد. شكرا!',
+    confirmedText: 'الحضور ديالك ديجا متأكد. شكرا!',
+    cancel: 'لغي',
+    cancelText: 'لغي الموعد',
+    change: 'بدّل التاريخ',
+    warn: 'إلا ماغاديش تقدر تجي، عافاك علّم العيادة باش يعطيو الوقت لمريض آخر.',
+    automatic: 'ميساج أوتوماتيكي، عافاك ماتجاوبش عليه.',
+  },
+} satisfies Record<Locale, unknown>;
+
+export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = 'fr'): RenderedEmail {
+  const t = TEXT[locale];
   const { timezone: timeZone } = input;
-  const time = new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }).format(input.startsAt);
-  const fullDate = new Intl.DateTimeFormat('fr-FR', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
-    input.startsAt,
-  );
-  const when = relativeDayLabel(input.startsAt, input.now, timeZone);
-  const doctor = `Dr ${input.doctorLastName}`;
+  const time = formatReminderTime(input.startsAt, timeZone, locale);
+  const fullDate = format(locale, timeZone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, input.startsAt);
+  const when = relativeDayLabel(input.startsAt, input.now, timeZone, locale);
+  const doctor = t.doctor(input.doctorLastName);
   const patient = `${input.patientFirstName} ${input.patientLastName}`;
 
-  const subject = `Rappel : rendez-vous de ${input.patientFirstName} ${when} à ${time} avec ${doctor}`;
+  const subject = t.subject(input.patientFirstName, when, time, doctor);
 
   const text = [
-    `Bonjour,`,
+    t.hello,
     ``,
-    `Nous vous rappelons le rendez-vous de ${patient} ${when} à ${time}.`,
+    t.intro(patient, t.at(when, time)),
     ``,
-    `  Date : ${fullDate} à ${time}`,
-    `  Médecin : ${doctor}`,
-    `  Motif : ${input.serviceLabel}`,
+    `  ${t.date} : ${t.at(fullDate, time)}`,
+    `  ${t.doctorLabel} : ${doctor}`,
+    `  ${t.reason} : ${input.serviceLabel}`,
     ``,
-    ...(input.confirmUrl ? [`Confirmer la présence : ${input.confirmUrl}`] : [`Votre présence est déjà confirmée. Merci !`]),
-    `Annuler le rendez-vous : ${input.cancelUrl}`,
-    `Changer de date : ${input.manageUrl}`,
+    ...(input.confirmUrl ? [`${t.confirmText} : ${input.confirmUrl}`] : [t.confirmedText]),
+    `${t.cancelText} : ${input.cancelUrl}`,
+    `${t.change} : ${input.manageUrl}`,
     ``,
-    `En cas d’empêchement, merci de prévenir le cabinet afin de libérer le créneau pour un autre patient.`,
+    t.warn,
     ``,
     `${input.clinicName}`,
-    `Message automatique, merci de ne pas y répondre.`,
+    t.automatic,
   ].join('\n');
 
   const e = escapeHtml;
+  const rtl = locale === 'ar';
+  const cell = rtl ? 'padding:4px 0 4px 12px' : 'padding:4px 12px 4px 0';
   const button = (href: string, label: string, color: string) =>
-    `<a href="${e(href)}" style="display:inline-block;margin:4px 8px 4px 0;padding:12px 20px;border-radius:8px;background:${color};color:#ffffff;text-decoration:none;font-weight:600">${e(label)}</a>`;
+    `<a href="${e(href)}" style="display:inline-block;margin:4px ${rtl ? '0 4px 8px' : '8px 4px 0'};padding:12px 20px;border-radius:8px;background:${color};color:#ffffff;text-decoration:none;font-weight:600">${e(label)}</a>`;
 
   const html = `<!doctype html>
-<html lang="fr"><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933">
+<html lang="${rtl ? 'ar-MA' : 'fr'}" dir="${rtl ? 'rtl' : 'ltr'}"><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933;text-align:${rtl ? 'right' : 'left'}">
 <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px">
 <tr><td>
 <p style="margin:0 0 4px;color:#52606d;font-size:14px">${e(input.clinicName)}</p>
-<h1 style="margin:0 0 16px;font-size:20px">Rappel de rendez-vous</h1>
-<p>Bonjour,</p>
-<p>Nous vous rappelons le rendez-vous de <strong>${e(patient)}</strong> <strong>${e(when)} à ${e(time)}</strong>.</p>
+<h1 style="margin:0 0 16px;font-size:20px">${e(t.title)}</h1>
+<p>${e(t.hello)}</p>
+<p>${e(t.intro(patient, t.at(when, time)))}</p>
 <table role="presentation" style="margin:16px 0;font-size:15px">
-<tr><td style="padding:4px 12px 4px 0;color:#52606d">Date</td><td>${e(fullDate)} à ${e(time)}</td></tr>
-<tr><td style="padding:4px 12px 4px 0;color:#52606d">Médecin</td><td>${e(doctor)}</td></tr>
-<tr><td style="padding:4px 12px 4px 0;color:#52606d">Motif</td><td>${e(input.serviceLabel)}</td></tr>
+<tr><td style="${cell};color:#52606d">${e(t.date)}</td><td>${e(t.at(fullDate, time))}</td></tr>
+<tr><td style="${cell};color:#52606d">${e(t.doctorLabel)}</td><td>${e(doctor)}</td></tr>
+<tr><td style="${cell};color:#52606d">${e(t.reason)}</td><td>${e(input.serviceLabel)}</td></tr>
 </table>
 <p>${
     input.confirmUrl
-      ? button(input.confirmUrl, 'Confirmer ma présence', '#16a34a')
-      : '<span style="color:#16a34a;font-weight:600">Présence confirmée. Merci !</span><br>'
-  }${button(input.cancelUrl, 'Annuler', '#dc2626')}${button(input.manageUrl, 'Changer de date', '#2563eb')}</p>
-<p style="color:#52606d;font-size:13px">En cas d’empêchement, merci de prévenir le cabinet afin de libérer le créneau pour un autre patient.</p>
-<p style="color:#9aa5b1;font-size:12px">Message automatique, merci de ne pas y répondre.</p>
+      ? button(input.confirmUrl, t.confirm, '#16a34a')
+      : `<span style="color:#16a34a;font-weight:600">${e(t.confirmed)}</span><br>`
+  }${button(input.cancelUrl, t.cancel, '#dc2626')}${button(input.manageUrl, t.change, '#2563eb')}</p>
+<p style="color:#52606d;font-size:13px">${e(t.warn)}</p>
+<p style="color:#9aa5b1;font-size:12px">${e(t.automatic)}</p>
 </td></tr></table></body></html>`;
 
   return { subject, text, html };

@@ -96,6 +96,37 @@ describe('rappel par notification push', () => {
     expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 1 });
   });
 
+  it('chacun dans SA langue : le patient en darija (choisie dans l’app), le papa en français', async () => {
+    const papa = await registerPatient(ctx.app);
+    const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
+    const setLocale = await ctx.app.inject({ method: 'PUT', url: '/api/v1/me/locale', headers: as(patient), payload: { locale: 'ar' } });
+    expect(setLocale.statusCode).toBe(204);
+    expect(
+      (await ctx.app.inject({ method: 'PUT', url: '/api/v1/me/locale', headers: as(patient), payload: { locale: 'en' } })).statusCode,
+    ).toBe(400);
+    await registerDevice(patient, device('amina'));
+    await registerDevice(papa, device('papa'));
+    // Le cabinet rattache le papa au dossier d'Amina : il reçoit aussi les rappels.
+    const link = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/patients/${patient.user.patientId!}/guardians`,
+      headers: as(secretary),
+      payload: { email: papa.user.email, relationship: 'child' },
+    });
+    expect(link.statusCode).toBeLessThan(300);
+    await book(secretary, patient.user.patientId!);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+
+    const byDevice = Object.fromEntries(ctx.push.sent.map((m) => [m.to, m]));
+    expect(byDevice[device('amina')]).toMatchObject({ title: 'تذكير بالموعد', body: 'Amina: غدا على 10:00 مع الدكتور Alaoui' });
+    const amina = ctx.email.sent.find((m) => m.to === patient.user.email);
+    expect(amina?.subject).toBe('تذكير: الموعد ديال Amina غدا على 10:00 مع الدكتور Alaoui');
+    expect(amina?.html).toContain('dir="rtl"');
+    expect(byDevice[device('papa')]).toMatchObject({ title: 'Rappel de rendez-vous', body: 'Amina : demain à 10:00 avec Dr Alaoui' });
+    expect(ctx.email.sent.find((m) => m.to === papa.user.email)?.subject).toBe('Rappel : rendez-vous de Amina demain à 10:00 avec Dr Alaoui');
+  });
+
   it('plusieurs téléphones (patient + papa qui gère le dossier) : tous notifiés', async () => {
     const papa = await registerPatient(ctx.app);
     const child = (

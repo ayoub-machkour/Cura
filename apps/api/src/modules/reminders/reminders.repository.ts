@@ -2,7 +2,7 @@
  * Rappels de RDV. SQL uniquement.
  */
 import type { Pool } from 'pg';
-import type { AppointmentStatus } from '@cura/shared';
+import type { AppointmentStatus, Locale } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 import type { DeliverableToken } from '../push/push.repository';
 
@@ -31,9 +31,10 @@ export interface ReminderContext {
   doctorLastName: string;
   timezone: string;
   serviceLabel: string;
-  emails: string[];
-  /** Appareils actifs des comptes concernés (patient et proches gestionnaires). */
-  pushTokens: DeliverableToken[];
+  /** Destinataires, chacun avec sa langue (celle de son compte ; email du dossier : celle du patient). */
+  emails: { email: string; locale: Locale }[];
+  /** Appareils actifs des comptes concernés (patient et proches gestionnaires), avec la langue du compte. */
+  pushTokens: (DeliverableToken & { locale: Locale })[];
 }
 
 export interface ReminderRecord {
@@ -116,20 +117,23 @@ export class RemindersRepository {
     );
     const row = rows[0];
     if (!row) return null;
-    const { rows: emails } = await this.pool.query<{ email: string }>(
-      `SELECT DISTINCT lower(email) AS email FROM (
-         SELECT u.email::text AS email FROM users u WHERE u.patient_id = $1 AND u.is_active
+    // Une adresse présente deux fois (compte et dossier) garde la langue de son compte.
+    const { rows: emails } = await this.pool.query<{ email: string; locale: Locale }>(
+      `SELECT DISTINCT ON (email) email, locale FROM (
+         SELECT lower(u.email::text) AS email, u.locale, 0 AS rank FROM users u WHERE u.patient_id = $1 AND u.is_active
          UNION ALL
-         SELECT u.email::text FROM patient_guardians g JOIN users u ON u.id = g.user_id WHERE g.patient_id = $1 AND u.is_active
+         SELECT lower(u.email::text), u.locale, 0 FROM patient_guardians g JOIN users u ON u.id = g.user_id WHERE g.patient_id = $1 AND u.is_active
          UNION ALL
-         SELECT p.email::text FROM patients p WHERE p.id = $1 AND p.email IS NOT NULL
+         SELECT lower(p.email::text),
+                COALESCE((SELECT u.locale FROM users u WHERE u.patient_id = p.id AND u.is_active LIMIT 1), 'fr'), 1
+           FROM patients p WHERE p.id = $1 AND p.email IS NOT NULL
        ) e
-       ORDER BY 1
+       ORDER BY email, rank
        LIMIT ${MAX_RECIPIENTS}`,
       [row.patientId],
     );
-    const { rows: pushTokens } = await this.pool.query<DeliverableToken>(
-      `SELECT t.id, t.token
+    const { rows: pushTokens } = await this.pool.query<DeliverableToken & { locale: Locale }>(
+      `SELECT t.id, t.token, u.locale
          FROM push_tokens t
          JOIN users u ON u.id = t.user_id AND u.is_active
         WHERE t.disabled_at IS NULL
@@ -139,7 +143,7 @@ export class RemindersRepository {
       [row.patientId],
     );
     const { patientId: _p, ...context } = row;
-    return { ...context, emails: emails.map((e) => e.email), pushTokens };
+    return { ...context, emails, pushTokens };
   }
 
   async markSent(id: string, delivered: { email: number; push: number }): Promise<void> {
