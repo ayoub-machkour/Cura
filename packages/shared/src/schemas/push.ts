@@ -48,3 +48,10 @@ export const ReminderPushData = z.object({
   canConfirm: z.boolean(),
 });
 export type ReminderPushData = z.infer<typeof ReminderPushData>;
+
+/** Données jointes à la notification « le médecin vous appelle » (simple information). */
+export const CalledPushData = z.object({
+  type: z.literal("appointment_called"),
+  appointmentId: Uuid,
+});
+export type CalledPushData = z.infer<typeof CalledPushData>;

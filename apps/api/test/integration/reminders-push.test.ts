@@ -3,7 +3,7 @@
  * RDV le 20 janvier 2030 à 10:00 (Paris) ; J-1 dû le 19 à 09:00 UTC.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Clock } from '../../src/common/clock';
 import { createReminderDispatcher } from '../../src/modules/reminders/create-dispatcher';
 import { RECEIPT_DELAY_MS, type ReminderDispatcher } from '../../src/modules/reminders/reminder-dispatcher';
@@ -256,6 +256,42 @@ describe('résilience multi-canal', () => {
     at(new Date(DAY_BEFORE.getTime() + 60_000));
     await dispatcher.tick();
     expect((await reminders(id))[0]).toMatchObject({ status: 'sent', emailRecipients: 1, pushRecipients: 1 });
+  });
+});
+
+describe('« le médecin vous appelle »', () => {
+  it('le médecin appelle le patient : son téléphone est prévenu (information seule) ; un échec d’envoi ne bloque pas l’appel', async () => {
+    const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
+    await registerDevice(patient, device(1));
+    const id = await book(secretary, patient.user.patientId!);
+    const doctor = await staffSession(ctx, 'doctor', doctorId);
+    at(new Date(START.getTime() - 10 * 60_000));
+    expect((await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/check-in`, headers: as(secretary) })).statusCode).toBe(200);
+    expect(ctx.push.sent).toEqual([]); // l'arrivée ne notifie pas
+
+    ctx.push.failNext = 1; // service de notifications en panne : l'appel passe quand même
+    expect((await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/start`, headers: as(doctor) })).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.failNext).toBe(0));
+    expect(ctx.push.sent).toEqual([]);
+
+    // Une autre visite, service rétabli.
+    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/complete`, headers: as(doctor) });
+    const walkIn = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/walk-ins',
+      headers: as(secretary),
+      payload: { doctorId, patientId: patient.user.patientId, appointmentTypeId: typeId },
+    });
+    expect(walkIn.statusCode).toBe(201);
+    expect((await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${walkIn.json().id}/start`, headers: as(doctor) })).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(1));
+    expect(ctx.push.sent[0]).toEqual({
+      to: device(1),
+      title: 'Le médecin vous appelle',
+      body: 'Amina : c’est votre tour, Dr Alaoui vous attend.',
+      data: { type: 'appointment_called', appointmentId: walkIn.json().id },
+      channelId: 'reminders',
+    });
   });
 });
 

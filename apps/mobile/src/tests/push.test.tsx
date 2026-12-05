@@ -44,6 +44,20 @@ const reminderTap = (actionIdentifier: string) => ({
 });
 
 describe('rappel push', () => {
+  it('« Le médecin vous appelle » : l’appui ouvre l’accueil, sans action sur le rendez-vous', async () => {
+    const api = signedIn().on('PUT /me/push-tokens', { status: 204 });
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001', initialUrl: '/profil' });
+    await screen.findAllByText(/Amina/);
+    await act(async () =>
+      respond({
+        actionIdentifier: Notifications.DEFAULT_ACTION_IDENTIFIER,
+        notification: { request: { identifier: 'n-called', content: { data: { type: 'appointment_called', appointmentId: APPT } } } },
+      }),
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Accueil, tab/, selected: true })).toBeOnTheScreen());
+    expect(api.calls.some((c) => c.route.includes(APPT))).toBe(false);
+  });
+
   it('« Confirmer ma présence » depuis la notification : confirmé, message, retour aux rendez-vous', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const api = signedIn().on('PUT /me/push-tokens', { status: 204 }).on('POST /appointments/:id/confirm', { body: {} });

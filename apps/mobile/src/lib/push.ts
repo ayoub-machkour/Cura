@@ -6,7 +6,7 @@
  * Expo Go ne reçoit pas les notifications distantes (Android, SDK 53 et suivants) : il faut une
  * version de développement (expo-dev-client). Dans Expo Go, l'enregistrement est simplement ignoré.
  */
-import { type Locale, ReminderPushData, type RegisterPushTokenRequest } from '@cura/shared';
+import { CalledPushData, type Locale, ReminderPushData, type RegisterPushTokenRequest } from '@cura/shared';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -103,7 +103,10 @@ export type PushResponseOutcome = { kind: 'open' } | { kind: 'confirmed' } | { k
  * bouton « Confirmer » : confirme la présence (l'API vérifie que le RDV est bien à ce compte).
  */
 export async function handlePushResponse(api: ApiClient, response: Notifications.NotificationResponse): Promise<PushResponseOutcome> {
-  const data = ReminderPushData.safeParse(response.notification.request.content.data);
+  const content = response.notification.request.content.data;
+  // « Le médecin vous appelle » : simple information, l'appui ouvre l'accueil.
+  if (CalledPushData.safeParse(content).success) return { kind: 'open' };
+  const data = ReminderPushData.safeParse(content);
   if (!data.success) return { kind: 'ignored' };
   if (response.actionIdentifier === CONFIRM_ACTION && data.data.canConfirm) {
     await api.post(`/appointments/${data.data.appointmentId}/confirm`, {});
