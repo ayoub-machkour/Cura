@@ -126,28 +126,3 @@ export const GenerateSlotsResponse = z.object({
   outsideCount: z.number().int(),
 });
 export type GenerateSlotsResponse = z.infer<typeof GenerateSlotsResponse>;
-
-/** Vue d'ensemble : créneaux ouverts par jour, sur une période (heures du cabinet). */
-export const SlotSummaryQuery = z
-  .object({ from: IsoDate, to: IsoDate })
-  .refine((v) => v.from <= v.to, { error: "Période invalide", path: ["to"] })
-  .refine(
-    (v) =>
-      (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <=
-      LIMITS.slotGenerationMaxDays,
-    { error: "Période trop longue", path: ["to"] },
-  );
-export type SlotSummaryQuery = z.infer<typeof SlotSummaryQuery>;
-
-export const SlotDaySummary = z.object({
-  date: IsoDate,
-  /** Créneaux du jour (hors créneaux bloqués). */
-  slots: z.number().int(),
-  /** Dont réservés (rendez-vous actif). */
-  booked: z.number().int(),
-  /** Plages réelles du jour : créneaux qui se suivent, regroupés (HH:MM, heure du cabinet). */
-  ranges: z.array(z.object({ start: z.string(), end: z.string() })),
-});
-export type SlotDaySummary = z.infer<typeof SlotDaySummary>;
-export const SlotSummaryDto = z.object({ days: z.array(SlotDaySummary) });
-export type SlotSummaryDto = z.infer<typeof SlotSummaryDto>;

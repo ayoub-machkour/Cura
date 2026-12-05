@@ -262,56 +262,6 @@ export class SlotsRepository {
       outsideCount: outsideIds.length,
     };
   }
-
-  /**
-   * Créneaux par jour (heure du cabinet) : nombre, réservés, et les plages réelles (créneaux qui
-   * se suivent regroupés), pour voir la pause déjeuner et un rendez-vous gardé hors des horaires.
-   */
-  async summary(params: { doctorId: string; timezone: string; from: string; to: string }): Promise<SlotDayRow[]> {
-    const { rows } = await this.pool.query<{ date: string; start: string; end: string; slots: number; booked: number }>(
-      `WITH s AS (
-         SELECT to_char(s.starts_at AT TIME ZONE $2, 'YYYY-MM-DD') AS date,
-                s.starts_at, s.ends_at,
-                EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}) AS booked
-           FROM slots s
-          WHERE s.doctor_id = $1 AND s.status = 'open'
-            AND s.starts_at >= ($3::date::timestamp AT TIME ZONE $2)
-            AND s.starts_at < (($4::date + 1)::timestamp AT TIME ZONE $2)
-       ), breaks AS (
-         SELECT *, CASE WHEN starts_at <= max(ends_at) OVER (PARTITION BY date ORDER BY starts_at
-                                                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
-                        THEN 0 ELSE 1 END AS brk
-           FROM s
-       ), grouped AS (
-         SELECT *, sum(brk) OVER (PARTITION BY date ORDER BY starts_at) AS grp FROM breaks
-       )
-       SELECT date,
-              to_char(min(starts_at) AT TIME ZONE $2, 'HH24:MI') AS start,
-              to_char(max(ends_at) AT TIME ZONE $2, 'HH24:MI') AS "end",
-              count(*)::int AS slots,
-              count(*) FILTER (WHERE booked)::int AS booked
-         FROM grouped
-        GROUP BY date, grp
-        ORDER BY date, min(starts_at)`,
-      [params.doctorId, params.timezone, params.from, params.to],
-    );
-    const days: SlotDayRow[] = [];
-    for (const r of rows) {
-      let day = days.at(-1);
-      if (day?.date !== r.date) days.push((day = { date: r.date, slots: 0, booked: 0, ranges: [] }));
-      day.slots += r.slots;
-      day.booked += r.booked;
-      day.ranges.push({ start: r.start, end: r.end });
-    }
-    return days;
-  }
-}
-
-export interface SlotDayRow {
-  date: string;
-  slots: number;
-  booked: number;
-  ranges: { start: string; end: string }[];
 }
 
 export interface ScheduleParams {

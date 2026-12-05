@@ -76,7 +76,6 @@ export function sessionHandlers(user: UserDto | null) {
     http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
     // Fiche patient : sans lien famille sauf si le test en déclare.
     http.get(api('/patients/:id/family'), () => HttpResponse.json({ managedBy: [], manages: [] })),
-    http.get(api('/doctors/:id/slots/summary'), () => HttpResponse.json({ days: [] })),
     http.get(api('/patients/:id/app-access'), () => HttpResponse.json({ entries: [], pendingCode: null })),
     // Profil santé (médecin) : vide sauf si le test en déclare.
     http.get(api('/patients/:id/health'), ({ params }) =>

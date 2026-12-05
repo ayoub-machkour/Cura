@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { GenerateSlotsRequest, GenerateSlotsResponse, ListAvailableSlotsQuery, Page, Role, SlotDto, SlotSummaryDto, SlotSummaryQuery } from '@cura/shared';
+import type { GenerateSlotsRequest, GenerateSlotsResponse, ListAvailableSlotsQuery, Page, Role, SlotDto } from '@cura/shared';
 import { NotFoundError } from '../../common/errors';
 import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { Clock } from '../../common/clock';
@@ -97,12 +97,5 @@ export class SlotsService {
       outside: o.outside.map((a) => ({ ...a, startsAt: a.startsAt.toISOString() })),
       outsideCount: o.outsideCount,
     };
-  }
-
-  /** Créneaux ouverts par jour sur une période (vue d'ensemble de la page Créneaux). */
-  async summary(doctorId: string, query: SlotSummaryQuery): Promise<SlotSummaryDto> {
-    const doctor = await this.deps.doctors.findById(doctorId);
-    if (!doctor) throw new NotFoundError('Médecin');
-    return { days: await this.deps.slots.summary({ doctorId, timezone: doctor.timezone, from: query.from, to: query.to }) };
   }
 }

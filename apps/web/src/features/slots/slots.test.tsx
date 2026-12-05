@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addDays, localDate } from '@cura/shared';
 import { api, DOCTOR, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 
@@ -144,54 +143,20 @@ describe('horaires du médecin (créneaux)', () => {
     expect(within(screen.getByRole('group', { name: 'Jours' })).getAllByRole('button', { pressed: true })).toHaveLength(6);
   });
 
-  it('vue d’ensemble : une ligne par semaine, horaires habituels avec la pause, puis les exceptions et les jours fermés', async () => {
-    const today = localDate(new Date(), DOCTOR.timezone);
-    const monday = addDays(today, 1 - (((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1));
-    const week2 = (i: number) => addDays(monday, 7 + i);
-    const hours = [
-      { start: '09:00', end: '12:00' },
-      { start: '14:00', end: '16:00' },
-    ];
-    let applied = false;
+  it('horaires mémorisés : la page rouverte reprend les plages appliquées', async () => {
     const handlers = [
-      http.get(api(`/doctors/${DOCTOR.id}/slots/summary`), () =>
-        HttpResponse.json({
-          days: applied
-            ? [
-                ...[0, 1, 2, 4].map((i) => ({ date: week2(i), slots: 10, booked: 1, ranges: hours })),
-                // Jeudi : un rendez-vous gardé à 19:00, hors des horaires.
-                { date: week2(3), slots: 11, booked: 2, ranges: [...hours, { start: '19:00', end: '19:30' }] },
-              ]
-            : [],
-        }),
-      ),
       http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), async ({ request }) => {
         const body = (await request.json()) as { dryRun: boolean };
-        if (!body.dryRun) applied = true;
-        return HttpResponse.json(outcome({ dryRun: body.dryRun, created: 50, createdDays: [week2(0)] }), { status: 201 });
+        return HttpResponse.json(outcome({ dryRun: body.dryRun, created: 12 }), { status: 201 });
       }),
     ];
     const view = renderApp('/creneaux', { user: USERS.secretary, handlers });
     const { user } = view;
-    const overview = await screen.findByRole('list', { name: 'Créneaux ouverts' });
-    expect(await within(overview).findAllByText('Aucun créneau cette semaine')).toHaveLength(4);
+    await screen.findByRole('heading', { name: 'Créneaux' });
     await setInput(user, rangeInput(2, 'Fin'), '16:00');
     await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
     await user.click(await screen.findByRole('button', { name: 'Appliquer ces horaires' }));
-
-    const short = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-    const week = (await within(overview).findByText(`Semaine du ${short(week2(0))}`)).closest('li')!;
-    expect(within(week).getByText('09:00–12:00 · 14:00–16:00')).toBeInTheDocument();
-    expect(week).toHaveTextContent('Lun–Mer, Ven :');
-    expect(week).toHaveTextContent(`Jeu ${short(week2(3))} : 09:00–12:00 · 14:00–16:00 · 19:00–19:30`);
-    expect(week).toHaveTextContent('Fermé : Sam, Dim');
-    expect(within(week).getByText('6 rendez-vous')).toBeInTheDocument();
-    expect(within(week).getByText('nouveaux créneaux')).toBeInTheDocument();
-    expect(
-      within(overview)
-        .getAllByRole('listitem')
-        .filter((li) => li.parentElement === overview),
-    ).toHaveLength(4);
+    expect(await screen.findByText('Horaires appliqués')).toBeInTheDocument();
 
     // Page rouverte : les plages appliquées sont reprises.
     view.unmount();
