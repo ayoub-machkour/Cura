@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { AuthSessionResponse, ClaimAccountRequest, ErrorResponse, IdParams, InvitationResponse, STAFF_ROLES } from '@cura/shared';
+import { z } from 'zod';
+import { AppAccessDto, AppAccessParams, AuthSessionResponse, ClaimAccountRequest, ErrorResponse, IdParams, InvitationResponse, STAFF_ROLES } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import { type CookieConfig, setSessionCookies } from '../../http/cookies';
 import type { OnboardingService } from './onboarding.service';
@@ -17,7 +18,31 @@ export const onboardingRoutes =
         params: IdParams,
         response: { 201: InvitationResponse, ...errors },
       },
-    }, async (req, reply) => reply.code(201).send(await service.createInvitation(req.params.id, principalOf(req).sub)));
+    }, async (req, reply) => reply.code(201).send(await service.createInvitation(req.params.id, principalOf(req))));
+
+    app.get('/patients/:id/app-access', {
+      onRequest: [app.authenticate, app.authorize(...STAFF_ROLES)],
+      schema: {
+        tags: ['patients'],
+        summary: 'Qui accède au dossier depuis l’application (compte du patient, proches), avec le code utilisé et qui l’a généré',
+        params: IdParams,
+        response: { 200: AppAccessDto, ...errors },
+      },
+    }, async (req) => service.appAccess(req.params.id));
+
+    // Retirer un accès : médecin ou administrateur (jamais celui qui a pu générer le code au guichet).
+    app.delete('/patients/:id/app-access/:userId', {
+      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      schema: {
+        tags: ['patients'],
+        summary: 'Retirer l’accès d’un compte au dossier (compte du patient désactivé, ou proche détaché)',
+        params: AppAccessParams,
+        response: { 204: z.null(), ...errors },
+      },
+    }, async (req, reply) => {
+      await service.revokeAccess(req.params.id, req.params.userId, principalOf(req));
+      return reply.code(204).send(null);
+    });
 
     app.post('/auth/claim', {
       config: { rateLimit: { max: authRateLimit, timeWindow: '1 minute' } },

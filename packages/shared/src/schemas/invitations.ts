@@ -4,7 +4,8 @@
  * naissance dans l'app, et retrouve tout son historique.
  */
 import { z } from "zod";
-import { BirthDate, Email, IsoDateTime, Password } from "../primitives";
+import { FAMILY_RELATIONSHIPS, STAFF_ROLES } from "../constraints";
+import { BirthDate, Email, IsoDateTime, Password, Uuid } from "../primitives";
 
 /** Alphabet sans caractères ambigus (pas de 0/O, 1/I/L) : lisible à l'oral et à l'écrit. */
 export const INVITATION_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -49,3 +50,57 @@ export const ClaimAccountRequest = z.object({
   password: Password,
 });
 export type ClaimAccountRequest = z.infer<typeof ClaimAccountRequest>;
+
+/**
+ * Email partiellement masqué (« am***@gmail.com ») : assez pour que le patient reconnaisse
+ * (ou non) une adresse, sans l'exposer en entier.
+ */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "***";
+  const local = email.slice(0, at);
+  return `${local.slice(0, Math.min(2, local.length - 1) || 1)}***${email.slice(at)}`;
+}
+
+/** Membre du personnel qui a généré un code (nom, ou email à défaut) et son rôle. */
+export const CodeIssuer = z.object({
+  label: z.string(),
+  role: z.enum(STAFF_ROLES),
+});
+export type CodeIssuer = z.infer<typeof CodeIssuer>;
+
+/**
+ * Qui accède au dossier depuis l'application : le compte du patient lui-même, ou le compte
+ * famille d'un proche. Avec le code utilisé (généré par qui, quand) : un accès obtenu par un
+ * membre du personnel avec son propre email se voit ici.
+ */
+export const AppAccessEntry = z.object({
+  userId: Uuid,
+  kind: z.enum(["own_account", "family"]),
+  /** Email masqué du compte. */
+  email: z.string(),
+  /** Lien de parenté (accès famille uniquement). */
+  relationship: z.enum(FAMILY_RELATIONSHIPS).nullable(),
+  since: IsoDateTime,
+  lastLoginAt: IsoDateTime.nullable(),
+  /** null : accès sans code (ex. dossier créé par le proche lui-même dans l'application). */
+  code: z
+    .object({ issuedBy: CodeIssuer.nullable(), issuedAt: IsoDateTime })
+    .nullable(),
+});
+export type AppAccessEntry = z.infer<typeof AppAccessEntry>;
+
+export const AppAccessDto = z.object({
+  entries: z.array(AppAccessEntry),
+  /** Code généré, pas encore utilisé ni expiré. */
+  pendingCode: z
+    .object({
+      issuedBy: CodeIssuer.nullable(),
+      issuedAt: IsoDateTime,
+      expiresAt: IsoDateTime,
+    })
+    .nullable(),
+});
+export type AppAccessDto = z.infer<typeof AppAccessDto>;
+
+export const AppAccessParams = z.object({ id: Uuid, userId: Uuid });

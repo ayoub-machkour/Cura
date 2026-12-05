@@ -409,6 +409,8 @@ export const ACTIVITY_ACTIONS = [
   "appointment.walk_in",
   "care.created",
   "care.updated",
+  "invitation.created",
+  "app_access.revoked",
 ] as const;
 export const ACTIVITY_ACTION_LABELS: Record<
   (typeof ACTIVITY_ACTIONS)[number],
@@ -431,4 +433,6 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "appointment.walk_in": "Patient sans rendez-vous enregistré",
   "care.created": "Soin ajouté",
   "care.updated": "Soin ou tarif modifié",
+  "invitation.created": "Code d’application généré",
+  "app_access.revoked": "Accès à l’application retiré",
 };

@@ -14,19 +14,24 @@
  */
 import { randomInt } from 'node:crypto';
 import {
+  type AppAccessDto,
   type ClaimAccountRequest,
+  type CodeIssuer,
   type FamilyMemberDto,
   INVITATION_ALPHABET,
   INVITATION_CODE_LENGTH,
   type InvitationResponse,
   LIMITS,
   type LinkDependentRequest,
+  maskEmail,
 } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, NotFoundError } from '../../common/errors';
 import type { PasswordHasher } from '../../common/security/password-hasher';
 import { type AuthPrincipal, sha256Hex } from '../../common/security/tokens';
+import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { TransactionManager } from '../../infra/db/transaction';
+import type { EmailSender } from '../../infra/email';
 import type { AppLogger } from '../../infra/logger';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { AuthService, ClientContext, Session } from '../auth/auth.service';
@@ -34,6 +39,8 @@ import type { FamilyRepository } from '../family/family.repository';
 import { cannotLinkSelf, ownPatientId, tooManyDependents } from '../family/family.service';
 import type { PatientsRepository } from '../patients/patients.repository';
 import { toPatientDto } from '../patients/patients.service';
+import type { ActivityRepository } from '../activity/activity.repository';
+import { buildAccessAlertEmail } from './access-alert-email';
 import type { OnboardingRepository } from './onboarding.repository';
 
 export const INVITATION_TTL_DAYS = 7;
@@ -57,9 +64,15 @@ interface Deps {
   users: AuthRepository;
   auth: AuthService;
   hasher: PasswordHasher;
+  activity: ActivityRepository;
+  revocations: SessionRevocationStore;
+  email: EmailSender;
+  clinicName: string;
   clock: Clock;
   logger: AppLogger;
 }
+
+const issuer = (label: string | null, role: CodeIssuer['role'] | null): CodeIssuer | null => (label && role ? { label, role } : null);
 
 export class OnboardingService {
   constructor(private readonly deps: Deps) {}
@@ -69,8 +82,9 @@ export class OnboardingService {
    * Il sert soit à activer le compte du patient lui-même, soit à rattacher ce dossier au
    * compte famille d'un proche (ex. un parent âgé déjà inscrit, géré par son fils).
    */
-  async createInvitation(patientId: string, actorId: string): Promise<InvitationResponse> {
-    const { tx, onboarding, clock, logger } = this.deps;
+  async createInvitation(patientId: string, actor: AuthPrincipal): Promise<InvitationResponse> {
+    const { tx, onboarding, activity, clock, logger } = this.deps;
+    const actorId = actor.sub;
     const code = generateInvitationCode();
     const expiresAt = new Date(clock.now().getTime() + INVITATION_TTL_DAYS * 86_400_000);
 
@@ -78,6 +92,7 @@ export class OnboardingService {
       if (!(await onboarding.lockPatient(patientId, db))) throw new NotFoundError('Patient');
       await onboarding.revokeActive(patientId, db); // un seul code valide à la fois
       await onboarding.insert({ patientId, codeHash: sha256Hex(code), createdBy: actorId, expiresAt }, db);
+      await activity.record(actor, 'invitation.created', { patientId }, db);
     });
 
     // Le code n'apparaît JAMAIS dans les logs.
@@ -107,8 +122,8 @@ export class OnboardingService {
       }
 
       const user = await users.createUser({ email: input.email, passwordHash, role: 'patient', patientId: invitation.patientId }, db);
-      await onboarding.markUsed(invitation.id, db);
-      return { kind: 'ok' as const, user };
+      await onboarding.markUsed(invitation.id, { userId: user.id, purpose: 'account' }, db);
+      return { kind: 'ok' as const, user, patientId: invitation.patientId };
     });
 
     if (outcome.kind !== 'ok') {
@@ -120,6 +135,7 @@ export class OnboardingService {
     }
 
     logger.info({ event: 'onboarding.account_claimed', userId: outcome.user.id, patientId: outcome.user.patientId }, 'account claimed');
+    await this.alertPatient(outcome.patientId, input.email, 'account');
     return auth.startSession(outcome.user, ctx);
   }
 
@@ -150,7 +166,7 @@ export class OnboardingService {
       if ((await family.lockGuardianAndCount(principal.sub, db)) >= LIMITS.maxDependents) throw tooManyDependents();
 
       await family.link({ userId: principal.sub, patientId: invitation.patientId, relationship: input.relationship, createdBy: principal.sub }, db);
-      await onboarding.markUsed(invitation.id, db);
+      await onboarding.markUsed(invitation.id, { userId: principal.sub, purpose: 'family_link' }, db);
       return { kind: 'ok' as const, patientId: invitation.patientId };
     });
 
@@ -165,6 +181,69 @@ export class OnboardingService {
     const patient = await patients.findById(outcome.patientId);
     if (!patient) throw new NotFoundError('Patient');
     logger.info({ event: 'family.dependent_linked', userId: principal.sub, patientId: outcome.patientId }, 'dependent linked');
+    const guardian = await this.deps.users.findUserById(principal.sub);
+    if (guardian) await this.alertPatient(outcome.patientId, guardian.email, 'family_link');
     return { patient: toPatientDto(patient), relationship: input.relationship };
+  }
+
+  /** Qui accède au dossier depuis l'application, et grâce à quel code (généré par qui). */
+  async appAccess(patientId: string): Promise<AppAccessDto> {
+    const { onboarding, patients, clock } = this.deps;
+    if (!(await patients.findById(patientId))) throw new NotFoundError('Patient');
+    const [rows, pending] = await Promise.all([onboarding.appAccess(patientId), onboarding.pendingInvitation(patientId, clock.now())]);
+    return {
+      entries: rows.map((r) => ({
+        userId: r.userId,
+        kind: r.kind,
+        email: maskEmail(r.email),
+        relationship: r.relationship,
+        since: r.since.toISOString(),
+        lastLoginAt: r.lastLoginAt?.toISOString() ?? null,
+        code: r.codeIssuedAt ? { issuedBy: issuer(r.issuerLabel, r.issuerRole), issuedAt: r.codeIssuedAt.toISOString() } : null,
+      })),
+      pendingCode: pending
+        ? { issuedBy: issuer(pending.issuerLabel, pending.issuerRole), issuedAt: pending.issuedAt.toISOString(), expiresAt: pending.expiresAt.toISOString() }
+        : null,
+    };
+  }
+
+  /**
+   * Retire l'accès d'un compte au dossier (ex. compte activé par quelqu'un d'autre que le patient).
+   * Compte du patient : désactivé, sessions fermées tout de suite ; le dossier peut être réactivé
+   * avec un nouveau code. Compte famille : le proche garde son compte, sans ce dossier.
+   */
+  async revokeAccess(patientId: string, userId: string, actor: AuthPrincipal): Promise<void> {
+    const { tx, onboarding, activity, revocations, clock, logger } = this.deps;
+    const kind = await tx.run(async (db) => {
+      const removed = await onboarding.revokeAccess(patientId, userId, db);
+      if (!removed) throw new NotFoundError('Accès');
+      await activity.record(actor, 'app_access.revoked', { patientId, subjectId: userId }, db);
+      return removed;
+    });
+    if (kind === 'own_account') {
+      try {
+        await revocations.revokeIssuedBefore(userId, clock.now());
+      } catch (err) {
+        logger.error({ err, userId }, 'immediate session revocation failed (redis) · access ends at token expiry');
+      }
+    }
+    logger.warn({ event: 'onboarding.access_revoked', patientId, userId, kind, actorId: actor.sub }, 'app access revoked');
+  }
+
+  /**
+   * Prévient le patient (email du dossier et de son compte) qu'un accès vient d'être ouvert,
+   * sauf à l'adresse qui vient de l'obtenir. Un échec d'envoi ne bloque jamais l'activation.
+   */
+  private async alertPatient(patientId: string, accountEmail: string, purpose: 'account' | 'family_link'): Promise<void> {
+    const { onboarding, email, clinicName, logger } = this.deps;
+    try {
+      const recipients = (await onboarding.alertRecipients(patientId)).filter((r) => r.email !== accountEmail.toLowerCase());
+      for (const r of recipients) {
+        await email.send({ to: r.email, ...buildAccessAlertEmail({ clinicName, patientFirstName: r.firstName, accountEmail, purpose }) });
+      }
+      logger.info({ event: 'onboarding.access_alert_sent', patientId, purpose, recipients: recipients.length }, 'access alert sent');
+    } catch (err) {
+      logger.error({ err: { message: err instanceof Error ? err.message : String(err) }, patientId }, 'access alert failed');
+    }
   }
 }
