@@ -1,8 +1,10 @@
 import { ageFrom, formatBirthDate, formatPhone, labelsFor, type PatientDto, UpdateMyProfileRequest } from '@cura/shared';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppearanceSettings } from '@/features/appearance/AppearanceSettings';
 import { useMyRecord, useUpdateMyRecord } from '@/features/appointments/api';
+import { useFamily } from '@/features/booking/api';
 import { LanguageSettings } from '@/features/language/LanguageSettings';
 import { PushSettings } from '@/features/push/PushSettings';
 import { useLocale, useT } from '@/i18n';
@@ -82,6 +84,7 @@ export default function Profile() {
         />
       )}
 
+      <FamilySummary />
       <PushSettings />
       <LanguageSettings />
       <AppearanceSettings />
@@ -96,6 +99,21 @@ export default function Profile() {
         }}
       />
     </Screen>
+  );
+}
+
+/** Ma famille : qui ce compte gère, et l'accès à l'écran pour ajouter ou retirer un proche. */
+function FamilySummary() {
+  const t = useT();
+  const members = useFamily().data ?? [];
+  return (
+    <Card>
+      <AppText variant="label">{t.family.title}</AppText>
+      <AppText variant="muted">
+        {members.length === 0 ? t.family.summaryNone : t.family.summary(members.map((m) => m.patient.firstName).join(', '))}
+      </AppText>
+      <Button title={t.family.manage} variant="secondary" onPress={() => router.push('/profil/famille')} />
+    </Card>
   );
 }
 

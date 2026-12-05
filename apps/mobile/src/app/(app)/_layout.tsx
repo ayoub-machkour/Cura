@@ -61,7 +61,7 @@ function AppTabs() {
           tabBarAccessibilityLabel: unread > 0 ? t.tabs.notificationsUnread(unreadBadge(unread), unread) : t.tabs.notifications,
         }}
       />
-      <Tabs.Screen name="profil" options={{ title: t.tabs.profile, tabBarIcon: icon('person-circle-outline') }} />
+      <Tabs.Screen name="profil" options={{ title: t.tabs.profile, tabBarIcon: icon('person-circle-outline'), popToTopOnBlur: true }} />
     </Tabs>
   );
 }
