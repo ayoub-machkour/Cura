@@ -15,9 +15,11 @@ import { getLocale, messages } from '@/i18n';
 
 /** Canal Android déclaré par l'API dans ses rappels (channelId). */
 export const REMINDERS_CHANNEL = 'reminders';
-/** Catégories envoyées par l'API (categoryId) : avec le bouton « Confirmer », ou sans. */
+/**
+ * Catégorie envoyée par l'API (categoryId) pour un rappel avec le bouton « Confirmer ». Un rappel
+ * déjà confirmé n'a pas de catégorie : Android refuse une catégorie sans action.
+ */
 export const REMINDER_CATEGORY = 'appointment_reminder';
-export const CONFIRMED_REMINDER_CATEGORY = 'appointment_reminder_confirmed';
 export const CONFIRM_ACTION = 'confirm';
 
 let configured: Promise<void> | null = null;
@@ -47,7 +49,6 @@ export function configureNotifications(): Promise<void> {
     await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY, [
       { identifier: CONFIRM_ACTION, buttonTitle: t.confirmButton, options: { opensAppToForeground: true } },
     ]);
-    await Notifications.setNotificationCategoryAsync(CONFIRMED_REMINDER_CATEGORY, []);
   })().catch((err: unknown) => {
     configured = null;
     throw err;

@@ -30,7 +30,11 @@ jest.mock('expo-notifications', () => {
     DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
     setNotificationHandler: jest.fn(),
     setNotificationChannelAsync: jest.fn(async () => null),
-    setNotificationCategoryAsync: jest.fn(async () => ({})),
+    // Comme Android : une catégorie sans action est refusée.
+    setNotificationCategoryAsync: jest.fn(async (_id: string, actions: unknown[]) => {
+      if (actions.length === 0) throw new Error('Invalid arguments provided for notification category. Must provide at least one action.');
+      return {};
+    }),
     getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true, status: 'undetermined' })),
     requestPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied' })),
     getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: 'ExponentPushToken[test-device-0001]' })),

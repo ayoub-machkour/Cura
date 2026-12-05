@@ -119,7 +119,8 @@ describe('contenu de la notification push', () => {
   });
 
   it('RDV déjà confirmé : catégorie sans bouton « Confirmer »', () => {
-    expect(push({ canConfirm: false })).toMatchObject({ categoryId: 'appointment_reminder_confirmed', data: { canConfirm: false } });
+    expect(push({ canConfirm: false })).toMatchObject({ data: { canConfirm: false } });
+    expect(push({ canConfirm: false })).not.toHaveProperty('categoryId');
     expect(push().categoryId).toBe('appointment_reminder');
   });
 });

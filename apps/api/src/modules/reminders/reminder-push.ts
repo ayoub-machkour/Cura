@@ -24,8 +24,8 @@ export interface ReminderPushContent {
   title: string;
   body: string;
   data: ReminderPushData;
-  /** Catégorie iOS/Android déclarée par l'app : avec ou sans bouton « Confirmer ». */
-  categoryId: 'appointment_reminder' | 'appointment_reminder_confirmed';
+  /** Catégorie déclarée par l'app, avec le bouton « Confirmer » ; absente si déjà confirmé (Android refuse une catégorie sans action). */
+  categoryId?: 'appointment_reminder';
   /** Canal Android (créé par l'app) : l'utilisateur peut régler les rappels séparément. */
   channelId: 'reminders';
 }
@@ -40,7 +40,7 @@ export function buildReminderPush(input: ReminderPushInput, locale: Locale = 'fr
       ? `${input.patientFirstName}: ${when} على ${time} مع الدكتور ${input.doctorLastName}`
       : `${input.patientFirstName} : ${when} à ${time} avec Dr ${input.doctorLastName}`,
     data: { type: 'appointment_reminder', appointmentId: input.appointmentId, kind: input.kind, canConfirm: input.canConfirm },
-    categoryId: input.canConfirm ? 'appointment_reminder' : 'appointment_reminder_confirmed',
+    ...(input.canConfirm ? { categoryId: 'appointment_reminder' as const } : {}),
     channelId: 'reminders',
   };
 }

@@ -152,7 +152,8 @@ describe('rappel par notification push', () => {
     await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/confirm`, headers: as(patient) });
     at(TWO_HOURS_BEFORE);
     await dispatcher.tick();
-    expect(ctx.push.sent.at(-1)).toMatchObject({ categoryId: 'appointment_reminder_confirmed', data: { canConfirm: false, kind: 'two_hours_before' } });
+    expect(ctx.push.sent.at(-1)).toMatchObject({ data: { canConfirm: false, kind: 'two_hours_before' } });
+    expect(ctx.push.sent.at(-1)).not.toHaveProperty('categoryId');
   });
 
   it('compte désactivé : ses appareils ne reçoivent plus rien', async () => {
