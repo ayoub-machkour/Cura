@@ -231,7 +231,7 @@ describe('profil', () => {
     let sent: unknown;
     const api = signedIn().on('PATCH /patients/me', ({ body }) => {
       sent = body;
-      return { body: { ...PATIENT_RECORD, phone: '+212700112233', email: null } };
+      return { body: { ...PATIENT_RECORD, phone: '+212700112233', email: null, coverage: 'cnops' } };
     });
     const user = userEvent.setup();
     await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
@@ -246,10 +246,12 @@ describe('profil', () => {
     await user.clear(screen.getByLabelText('Téléphone'));
     await user.type(screen.getByLabelText('Téléphone'), '07 00 11 22 33');
     await user.clear(screen.getByLabelText('Email de contact'));
+    await user.press(screen.getByRole('radio', { name: 'CNOPS' }));
     await user.press(screen.getByRole('button', { name: 'Enregistrer' }));
 
     expect(await screen.findByText('Vos coordonnées sont à jour.')).toBeOnTheScreen();
-    expect(sent).toEqual({ phone: '+212700112233', email: null });
+    expect(sent).toEqual({ phone: '+212700112233', email: null, coverage: 'cnops' });
+    expect(screen.getByText('CNOPS')).toBeOnTheScreen();
     expect(screen.getByText(/\+212 7 00 11 22 33/)).toBeOnTheScreen();
   });
 });

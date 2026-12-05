@@ -266,6 +266,8 @@ export const ar: Messages = {
     contactEmailHint: 'باش توصلك التذكيرات ديال المواعيد',
     account: 'الحساب',
     editContact: 'بدّل معلومات الاتصال',
+    coverage: 'التغطية (التعاضدية)',
+    coverageHint: 'غير النوع. التذكيرات غادي تقول ليك ما تنساش البطاقة وورقة العلاج.',
     signOut: 'خروج',
   },
   family: {

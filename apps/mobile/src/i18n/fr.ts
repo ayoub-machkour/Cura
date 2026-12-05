@@ -285,6 +285,8 @@ export const fr = {
     contactEmailHint: 'Pour les rappels de rendez-vous',
     account: 'Compte',
     editContact: 'Modifier mes coordonnées',
+    coverage: 'Couverture (mutuelle)',
+    coverageHint: 'Le type seulement. Les rappels vous diront de ne pas oublier votre carte et votre feuille de soins.',
     signOut: 'Se déconnecter',
   },
   family: {

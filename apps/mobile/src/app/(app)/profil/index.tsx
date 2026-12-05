@@ -1,4 +1,4 @@
-import { ageFrom, formatBirthDate, formatPhone, labelsFor, type PatientDto, UpdateMyProfileRequest } from '@cura/shared';
+import { ageFrom, formatBirthDate, formatPhone, labelsFor, PATIENT_COVERAGES, type PatientDto, UpdateMyProfileRequest } from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -11,7 +11,7 @@ import { useLocale, useT } from '@/i18n';
 import { useSession, useUser } from '@/lib/session';
 import { AppText, Banner, Button, Card, Loading, Screen } from '@/ui/components';
 import { errorText } from '@/ui/errors';
-import { Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
+import { ChoiceField, Form, PhoneField, SubmitButton, TextField, useZodForm } from '@/ui/form';
 import { useTheme } from '@/ui/theme';
 
 /** Numéro lu de gauche à droite même en arabe (isolement Unicode U+2066 … U+2069). */
@@ -63,6 +63,7 @@ export default function Profile() {
           <AppText variant="label">{t.profile.contact}</AppText>
           <Row label={t.auth.phone} value={ltr(formatPhone(p.phone))} />
           <Row label={t.profile.contactEmail} value={p.email} />
+          <Row label={t.profile.coverage} value={p.coverage ? labelsFor(locale).coverage[p.coverage] : null} />
           <Row label={t.profile.account} value={user.email} />
           <Button
             title={t.profile.editContact}
@@ -121,7 +122,10 @@ function FamilySummary() {
 function EditContact({ patient, onDone }: { patient: PatientDto; onDone: (saved: boolean) => void }) {
   const update = useUpdateMyRecord();
   const t = useT();
-  const form = useZodForm(UpdateMyProfileRequest, { defaultValues: { phone: patient.phone, email: patient.email ?? '' } });
+  const locale = useLocale();
+  const form = useZodForm(UpdateMyProfileRequest, {
+    defaultValues: { phone: patient.phone, email: patient.email ?? '', coverage: patient.coverage ?? undefined },
+  });
   return (
     <Card>
       <Form form={form}>
@@ -134,11 +138,17 @@ function EditContact({ patient, onDone }: { patient: PatientDto; onDone: (saved:
           autoComplete="email"
           hint={t.profile.contactEmailHint}
         />
+        <ChoiceField
+          name="coverage"
+          label={t.profile.coverage}
+          options={PATIENT_COVERAGES.map((c) => ({ value: c, label: labelsFor(locale).coverage[c] }))}
+        />
+        <AppText variant="small">{t.profile.coverageHint}</AppText>
         <SubmitButton
           form={form}
           title={t.common.save}
           onSubmit={async (v) => {
-            await update.mutateAsync({ phone: v.phone, email: v.email ?? null });
+            await update.mutateAsync({ phone: v.phone, email: v.email ?? null, coverage: v.coverage ?? null });
             onDone(true);
           }}
         />
