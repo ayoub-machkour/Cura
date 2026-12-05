@@ -1,8 +1,17 @@
-import { type DoctorDto, GenerateSlotsRequest, type GenerateSlotsResponse, LIMITS, type SlotSummaryDto } from '@cura/shared';
+import {
+  type DoctorDto,
+  formatDateShort,
+  formatTime,
+  GenerateSlotsRequest,
+  type GenerateSlotsResponse,
+  LIMITS,
+  MAX_TIME_RANGES,
+  type SlotSummaryDto,
+} from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { useState } from 'react';
-import { useController, useFormContext } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { useController, useFieldArray, useFormContext } from 'react-hook-form';
 import { CheckboxField, Form, NumberField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -26,33 +35,52 @@ export function SlotsPage() {
 }
 
 /**
- * Ouverture des créneaux d'une période, dans le fuseau du médecin. Idempotent côté API :
- * relancer la même plage ne crée aucun doublon. Une plage par envoi (ex. matin, puis après-midi).
+ * Horaires d'une période, dans le fuseau du médecin. Ils REMPLACENT ceux qui existaient : on
+ * montre d'abord le résultat (aperçu calculé par l'API, rien d'enregistré), puis on confirme.
+ * Les créneaux qui portent un rendez-vous ne sont jamais supprimés : ils sont listés s'ils sortent
+ * des nouveaux horaires.
  */
 function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
   const api = useApi();
   const qc = useQueryClient();
   const t = useText(slotText);
-  const today = localDate(new Date(), doctor.timezone);
+  const tz = doctor.timezone;
+  const today = localDate(new Date(), tz);
+  const [preview, setPreview] = useState<{ values: GenerateSlotsRequest; outcome: GenerateSlotsResponse } | null>(null);
   const [result, setResult] = useState<GenerateSlotsResponse | null>(null);
-  const remembered = loadRange(doctor.id);
+  const [remembered] = useState(() => loadRange(doctor.id));
   const generate = useMutation({
     mutationFn: (body: GenerateSlotsRequest) => api.post<GenerateSlotsResponse>(`/doctors/${doctor.id}/slots/generate`, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.doctor(doctor.id) }),
   });
   const form = useZodForm(GenerateSlotsRequest, {
     defaultValues: {
       from: today,
       to: addDays(today, 27),
       weekdays: [1, 2, 3, 4, 5],
-      dayStart: '09:00',
-      dayEnd: '12:00',
+      ranges: [
+        { start: '09:00', end: '12:00' },
+        { start: '14:00', end: '18:00' },
+      ],
       slotMinutes: 20,
       onlineBookable: true,
-      // La dernière plage utilisée sur ce poste (jours, heures, durée), pas les dates.
+      // Les derniers horaires utilisés sur ce poste (jours, plages, durée), pas les dates.
       ...remembered,
     },
   });
+  // Toute modification du formulaire rend l'aperçu caduc.
+  useEffect(() => {
+    const sub = form.watch(() => setPreview(null));
+    return () => sub.unsubscribe();
+  }, [form]);
+
+  const apply = async () => {
+    if (!preview) return;
+    const outcome = await generate.mutateAsync({ ...preview.values, dryRun: false });
+    saveRange(doctor.id, preview.values);
+    setPreview(null);
+    setResult(outcome);
+    await qc.invalidateQueries({ queryKey: keys.doctor(doctor.id) });
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -62,22 +90,21 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
       </div>
 
       {result && (
-        <Alert tone={result.created > 0 ? 'success' : 'info'} title={result.created > 0 ? t.created(result.created) : t.nothingNew}>
-          {result.createdDays.length > 0 && <p>{t.createdOn(result.createdDays.map(dayMonthYear).join(', '))}</p>}
-          {result.alreadyOpen > 0 && <p>{t.alreadyOpen(result.alreadyOpen)}</p>}
+        <Alert tone="success" title={t.applied}>
+          <Outcome outcome={result} timezone={tz} />
         </Alert>
       )}
 
       <Card>
-        <CardHeader title={t.newRange} description={t.rangeHint(doctor.timezone)} />
+        <CardHeader title={t.newRange} description={t.rangeHint(tz)} />
         <CardBody>
           {remembered && <p className="mb-3 text-xs text-ink-muted">{t.remembered}</p>}
           <Form
             form={form}
             onSubmit={async (values) => {
               setResult(null);
-              setResult(await generate.mutateAsync(values));
-              saveRange(doctor.id, values);
+              const outcome = await generate.mutateAsync({ ...values, dryRun: true });
+              setPreview({ values, outcome });
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
@@ -85,9 +112,8 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
               <TextField name="to" label={t.to} type="date" hint={t.maxDays(LIMITS.slotGenerationMaxDays)} required />
             </div>
             <WeekdaysField />
+            <RangesField />
             <div className="grid gap-4 sm:grid-cols-3">
-              <TextField name="dayStart" label={t.dayStart} type="time" step={300} required />
-              <TextField name="dayEnd" label={t.dayEnd} type="time" step={300} required />
               <NumberField
                 name="slotMinutes"
                 label={t.slotMinutes}
@@ -97,12 +123,31 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
               />
             </div>
             <CheckboxField name="onlineBookable" label={t.online} hint={t.onlineHint} />
-            <div className="flex justify-end">
-              <Button type="submit" loading={form.formState.isSubmitting}>
-                {t.create}
-              </Button>
-            </div>
+            <p className="text-xs text-ink-muted">{t.replaceRule}</p>
+            {!preview && (
+              <div className="flex justify-end">
+                <Button type="submit" loading={form.formState.isSubmitting}>
+                  {t.previewButton}
+                </Button>
+              </div>
+            )}
           </Form>
+
+          {preview && (
+            <div className="mt-4 space-y-3 rounded-md border border-warning bg-warning-soft p-4" role="region" aria-label={t.previewTitle}>
+              <p className="font-semibold">{t.previewTitle}</p>
+              <Outcome outcome={preview.outcome} timezone={tz} />
+              {generate.isError && <Alert tone="danger">{errorMessage(generate.error)}</Alert>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" onClick={() => setPreview(null)}>
+                  {t.edit}
+                </Button>
+                <Button onClick={() => void apply()} loading={generate.isPending}>
+                  {t.confirm}
+                </Button>
+              </div>
+            </div>
+          )}
         </CardBody>
       </Card>
 
@@ -111,11 +156,80 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
   );
 }
 
+/** Ce que les horaires changent (aperçu) ou ont changé (après confirmation). */
+function Outcome({ outcome, timezone }: { outcome: GenerateSlotsResponse; timezone: string }) {
+  const t = useText(slotText);
+  const nothing = outcome.created === 0 && outcome.removed === 0;
+  return (
+    <div className="space-y-1 text-sm">
+      {nothing ? (
+        <p>{t.noChange(outcome.unchanged)}</p>
+      ) : (
+        <ul className="list-inside list-disc">
+          <li>{t.willCreate(outcome.created, outcome.dryRun)}</li>
+          <li>{t.willRemove(outcome.removed, outcome.dryRun)}</li>
+          <li>{t.unchanged(outcome.unchanged)}</li>
+        </ul>
+      )}
+      {outcome.createdDays.length > 0 && !outcome.dryRun && <p>{t.createdOn(outcome.createdDays.map(dayMonthYear).join(', '))}</p>}
+      {outcome.skipped > 0 && <p>{t.skipped(outcome.skipped)}</p>}
+      {outcome.outsideCount > 0 && (
+        <div className="pt-1">
+          <p className="font-medium text-danger">{t.outside(outcome.outsideCount)}</p>
+          <ul className="mt-1 space-y-0.5">
+            {outcome.outside.map((a) => (
+              <li key={a.appointmentId}>
+                {formatDateShort(a.startsAt, timezone)} {formatTime(a.startsAt, timezone)} · {a.patientFirstName} {a.patientLastName}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Plages de la journée : le matin, l'après-midi… (pause déjeuner = deux plages). */
+function RangesField() {
+  const t = useText(slotText);
+  const { control } = useFormContext<GenerateSlotsRequest>();
+  const ranges = useFieldArray({ control, name: 'ranges' });
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-medium">{t.ranges}</legend>
+      <p className="text-xs text-ink-muted">{t.rangesHint}</p>
+      {ranges.fields.map((field, i) => (
+        <div key={field.id} className="flex flex-wrap items-end gap-3">
+          <TextField name={`ranges.${i}.start`} label={t.rangeStart(i + 1)} type="time" step={300} required />
+          <TextField name={`ranges.${i}.end`} label={t.rangeEnd(i + 1)} type="time" step={300} required />
+          {ranges.fields.length > 1 && (
+            <Button variant="ghost" size="sm" onClick={() => ranges.remove(i)} aria-label={t.removeRange(i + 1)}>
+              {t.remove}
+            </Button>
+          )}
+        </div>
+      ))}
+      {ranges.fields.length < MAX_TIME_RANGES && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            const last = ranges.fields.at(-1);
+            ranges.append({ start: last?.end ?? '14:00', end: '18:00' });
+          }}
+        >
+          {t.addRange}
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
 
-/** Plage mémorisée sur ce poste (aucune donnée de patient) : jours, heures, durée, réservable en ligne. */
-type RememberedRange = Pick<GenerateSlotsRequest, 'weekdays' | 'dayStart' | 'dayEnd' | 'slotMinutes' | 'onlineBookable'>;
-const storageKey = (doctorId: string) => `cura.slots.range.${doctorId}`;
+/** Horaires mémorisés sur ce poste (aucune donnée de patient) : jours, plages, durée, réservable en ligne. */
+type RememberedRange = Pick<GenerateSlotsRequest, 'weekdays' | 'ranges' | 'slotMinutes' | 'onlineBookable'>;
+const storageKey = (doctorId: string) => `cura.slots.schedule.${doctorId}`;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function loadRange(doctorId: string): RememberedRange | null {
@@ -126,10 +240,10 @@ function loadRange(doctorId: string): RememberedRange | null {
       !Array.isArray(v.weekdays) ||
       v.weekdays.length === 0 ||
       !v.weekdays.every((d) => Number.isInteger(d) && d >= 1 && d <= 7) ||
-      typeof v.dayStart !== 'string' ||
-      !TIME.test(v.dayStart) ||
-      typeof v.dayEnd !== 'string' ||
-      !TIME.test(v.dayEnd) ||
+      !Array.isArray(v.ranges) ||
+      v.ranges.length === 0 ||
+      v.ranges.length > MAX_TIME_RANGES ||
+      !v.ranges.every((r) => typeof r?.start === 'string' && TIME.test(r.start) && typeof r.end === 'string' && TIME.test(r.end)) ||
       typeof v.slotMinutes !== 'number' ||
       v.slotMinutes < LIMITS.slotDurationMinutes.min ||
       v.slotMinutes > LIMITS.slotDurationMinutes.max ||
@@ -137,7 +251,12 @@ function loadRange(doctorId: string): RememberedRange | null {
     ) {
       return null;
     }
-    return { weekdays: v.weekdays, dayStart: v.dayStart, dayEnd: v.dayEnd, slotMinutes: v.slotMinutes, onlineBookable: v.onlineBookable };
+    return {
+      weekdays: v.weekdays,
+      ranges: v.ranges.map((r) => ({ start: r.start, end: r.end })),
+      slotMinutes: v.slotMinutes,
+      onlineBookable: v.onlineBookable,
+    };
   } catch {
     return null;
   }
@@ -145,13 +264,7 @@ function loadRange(doctorId: string): RememberedRange | null {
 
 function saveRange(doctorId: string, v: GenerateSlotsRequest) {
   try {
-    const range: RememberedRange = {
-      weekdays: v.weekdays,
-      dayStart: v.dayStart,
-      dayEnd: v.dayEnd,
-      slotMinutes: v.slotMinutes,
-      onlineBookable: v.onlineBookable,
-    };
+    const range: RememberedRange = { weekdays: v.weekdays, ranges: v.ranges, slotMinutes: v.slotMinutes, onlineBookable: v.onlineBookable };
     localStorage.setItem(storageKey(doctorId), JSON.stringify(range));
   } catch {
     // Stockage indisponible (navigation privée) : on garde simplement les valeurs par défaut.

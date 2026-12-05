@@ -1,68 +1,131 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { localDate } from '@cura/shared';
 import { api, DOCTOR, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
-import { localDate } from '@cura/shared';
 
-const setField = async (user: ReturnType<typeof renderApp>['user'], label: RegExp, value: string) => {
+const setField = async (user: ReturnType<typeof renderApp>['user'], label: RegExp | string, value: string) => {
   const input = screen.getByLabelText(label);
   await user.clear(input);
   await user.type(input, value);
 };
 
-describe('génération des créneaux', () => {
+const outcome = (over: Record<string, unknown> = {}) => ({
+  dryRun: true,
+  created: 0,
+  removed: 0,
+  unchanged: 0,
+  skipped: 0,
+  createdDays: [],
+  outside: [],
+  outsideCount: 0,
+  ...over,
+});
+
+describe('horaires du médecin (créneaux)', () => {
   beforeEach(() => localStorage.clear());
 
-  it('envoie la plage, les jours choisis et la durée ; affiche le nombre créé', async () => {
-    let body: unknown;
+  it('matin et après-midi, jours choisis : aperçu d’abord (rien d’enregistré), puis application confirmée', async () => {
+    const bodies: Record<string, unknown>[] = [];
     const { user } = renderApp('/creneaux', {
       user: USERS.secretary,
       handlers: [
         http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), async ({ request }) => {
-          body = await request.json();
-          return HttpResponse.json({ created: 72, alreadyOpen: 0, createdDays: ['2030-06-03'] }, { status: 201 });
+          const body = (await request.json()) as Record<string, unknown>;
+          bodies.push(body);
+          return HttpResponse.json(
+            outcome({
+              dryRun: body.dryRun,
+              created: 40,
+              removed: 312,
+              unchanged: 180,
+              createdDays: ['2030-06-03'],
+              outsideCount: 1,
+              outside: [
+                {
+                  appointmentId: 'c0000000-0000-4000-8000-000000000001',
+                  startsAt: '2030-06-03T19:00:00Z',
+                  patientFirstName: 'Samira',
+                  patientLastName: 'Alami',
+                },
+              ],
+            }),
+            { status: 201 },
+          );
         }),
       ],
     });
     await screen.findByRole('heading', { name: 'Créneaux' });
+    // Par défaut : le matin et l'après-midi.
+    expect(screen.getByLabelText(/^Début de la plage 1/)).toHaveValue('09:00');
+    expect(screen.getByLabelText(/^Fin de la plage 2/)).toHaveValue('18:00');
+
     await setField(user, /^Date de début/, '2030-06-03');
     await setField(user, /^Date de fin/, '2030-06-28');
     await user.click(screen.getByRole('button', { name: 'Mer' })); // retire le mercredi
-    await user.click(screen.getByRole('button', { name: 'Sam' })); // ajoute le samedi
-    await setField(user, /^Heure de début/, '14:00');
-    await setField(user, /^Heure de fin/, '18:00');
+    await setField(user, /^Fin de la plage 2/, '16:00');
     await setField(user, /^Durée d’un créneau/, '30');
-    await user.click(screen.getByLabelText('Réservables depuis l’application'));
-    await user.click(screen.getByRole('button', { name: 'Créer les créneaux' }));
+    await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
 
-    expect(await screen.findByText('72 créneau(x) créé(s)')).toBeInTheDocument();
-    expect(body).toEqual({
-      from: '2030-06-03',
-      to: '2030-06-28',
-      weekdays: [1, 2, 4, 5, 6],
-      dayStart: '14:00',
-      dayEnd: '18:00',
-      slotMinutes: 30,
-      onlineBookable: false,
-    });
+    const preview = await screen.findByRole('region', { name: 'Résultat sur la période (rien n’est encore enregistré)' });
+    expect(within(preview).getByText('40 créneau(x) seront créés')).toBeInTheDocument();
+    expect(within(preview).getByText(/312 créneau\(x\) libre\(s\) seront retirés/)).toBeInTheDocument();
+    expect(within(preview).getByText(/1 rendez-vous hors de ces horaires/)).toBeInTheDocument();
+    expect(within(preview).getByText(/Samira Alami/)).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        from: '2030-06-03',
+        to: '2030-06-28',
+        weekdays: [1, 2, 4, 5],
+        ranges: [
+          { start: '09:00', end: '12:00' },
+          { start: '14:00', end: '16:00' },
+        ],
+        slotMinutes: 30,
+        onlineBookable: true,
+        dryRun: true,
+      },
+    ]);
+
+    await user.click(within(preview).getByRole('button', { name: 'Appliquer ces horaires' }));
+    expect(await screen.findByText('Horaires appliqués')).toBeInTheDocument();
+    expect(bodies[1]).toMatchObject({ dryRun: false, weekdays: [1, 2, 4, 5] });
+    expect(screen.getByText('Nouveaux créneaux le 03/06/2030.')).toBeInTheDocument();
   });
 
-  it('règles partagées : période ordonnée et plage assez longue pour un créneau, au moins un jour', async () => {
+  it('modifier le formulaire annule l’aperçu ; une plage de plus, ou en moins', async () => {
+    const { user } = renderApp('/creneaux', {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), () => HttpResponse.json(outcome({ unchanged: 90 }), { status: 201 })),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Voir le résultat' }));
+    expect(await screen.findByText(/Aucun changement : les 90 créneaux/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retirer la plage 2' }));
+    await waitFor(() => expect(screen.queryByText(/Aucun changement/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Ajouter une plage' }));
+    expect(screen.getByLabelText(/^Début de la plage 2/)).toHaveValue('12:00');
+  });
+
+  it('règles partagées : période ordonnée, plage assez longue, plages sans chevauchement, au moins un jour', async () => {
     const { user } = renderApp('/creneaux', { user: USERS.admin });
     await screen.findByRole('heading', { name: 'Créneaux' });
     await setField(user, /^Date de début/, '2030-06-10');
     await setField(user, /^Date de fin/, '2030-06-01');
-    await setField(user, /^Heure de début/, '09:00');
-    await setField(user, /^Heure de fin/, '09:10');
+    await setField(user, /^Fin de la plage 1/, '09:10');
+    await setField(user, /^Début de la plage 2/, '08:00');
     for (const day of ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven']) await user.click(screen.getByRole('button', { name: day }));
-    await user.click(screen.getByRole('button', { name: 'Créer les créneaux' }));
+    await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
 
     expect(await screen.findByText('La date de fin doit être postérieure ou égale à la date de début')).toBeInTheDocument();
+    expect(screen.getByText('La plage doit contenir au moins un créneau')).toBeInTheDocument();
+    expect(screen.getByText('Les plages doivent se suivre sans se chevaucher')).toBeInTheDocument();
     expect(screen.getByText('Choisissez au moins un jour.')).toBeInTheDocument();
   });
 
-  it('médecin : page non accessible (génération réservée à l’accueil et à l’admin)', async () => {
+  it('médecin : page non accessible (horaires gérés par l’accueil et l’admin)', async () => {
     renderApp('/creneaux', { user: USERS.doctor });
     expect(await screen.findByText('Accès réservé')).toBeInTheDocument();
   });
@@ -76,48 +139,35 @@ describe('génération des créneaux', () => {
     expect(within(screen.getByRole('group', { name: 'Jours' })).getAllByRole('button', { pressed: true })).toHaveLength(6);
   });
 
-  it('tout existait déjà : le dit clairement ; nouveaux jours visibles dans la vue d’ensemble ; la plage est mémorisée', async () => {
+  it('vue d’ensemble mise à jour après application (nouveaux jours signalés) ; horaires mémorisés', async () => {
     const today = localDate(new Date(), DOCTOR.timezone);
-    let created = false;
+    let applied = false;
     const handlers = [
       http.get(api(`/doctors/${DOCTOR.id}/slots/summary`), () =>
-        HttpResponse.json({
-          days: created ? [{ date: today, slots: 12, booked: 3, firstStart: '14:00', lastEnd: '18:00' }] : [],
-        }),
+        HttpResponse.json({ days: applied ? [{ date: today, slots: 12, booked: 3, firstStart: '09:00', lastEnd: '16:00' }] : [] }),
       ),
-      http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), () => {
-        const first = !created;
-        created = true;
-        return HttpResponse.json(
-          first ? { created: 12, alreadyOpen: 40, createdDays: [today] } : { created: 0, alreadyOpen: 52, createdDays: [] },
-          { status: 201 },
-        );
+      http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), async ({ request }) => {
+        const body = (await request.json()) as { dryRun: boolean };
+        if (!body.dryRun) applied = true;
+        return HttpResponse.json(outcome({ dryRun: body.dryRun, created: 12, createdDays: [today] }), { status: 201 });
       }),
     ];
     const view = renderApp('/creneaux', { user: USERS.secretary, handlers });
     const { user } = view;
-    await screen.findByRole('heading', { name: 'Créneaux' });
     expect(await screen.findAllByText('Aucun créneau')).toHaveLength(28);
-    await setField(user, /^Heure de début/, '14:00');
-    await setField(user, /^Heure de fin/, '18:00');
-    await user.click(screen.getByRole('button', { name: 'Créer les créneaux' }));
+    await setField(user, /^Fin de la plage 2/, '16:00');
+    await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    await user.click(await screen.findByRole('button', { name: 'Appliquer ces horaires' }));
 
-    expect(await screen.findByText('12 créneau(x) créé(s)')).toBeInTheDocument();
-    expect(screen.getByText(`Nouveaux créneaux le ${today.split('-').reverse().join('/')}.`)).toBeInTheDocument();
-    expect(screen.getByText(/40 créneau\(x\) demandé\(s\) existaient déjà/)).toBeInTheDocument();
     const overview = screen.getByRole('list', { name: 'Créneaux ouverts' });
-    expect(await within(overview).findByText('14:00 → 18:00')).toBeInTheDocument();
+    expect(await within(overview).findByText('09:00 → 16:00')).toBeInTheDocument();
     expect(within(overview).getByText('12 créneau(x) · 3 réservé(s)')).toBeInTheDocument();
     expect(within(overview).getByText('nouveau')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Créer les créneaux' }));
-    expect(await screen.findByText('Aucun nouveau créneau')).toBeInTheDocument();
-
-    // Page rouverte : les heures choisies sont reprises.
+    // Page rouverte : les plages appliquées sont reprises.
     view.unmount();
     renderApp('/creneaux', { user: USERS.secretary, handlers });
-    expect(await screen.findByLabelText(/^Heure de début/)).toHaveValue('14:00');
-    expect(screen.getByLabelText(/^Heure de fin/)).toHaveValue('18:00');
-    expect(screen.getByText('Jours, heures et durée : ceux de votre dernière plage.')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Fin de la plage 2/)).toHaveValue('16:00');
+    expect(screen.getByText('Jours, plages et durée : ceux de vos derniers horaires.')).toBeInTheDocument();
   });
 });
