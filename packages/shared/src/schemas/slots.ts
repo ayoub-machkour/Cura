@@ -71,5 +71,37 @@ export const GenerateSlotsRequest = z
   });
 export type GenerateSlotsRequest = z.infer<typeof GenerateSlotsRequest>;
 
-export const GenerateSlotsResponse = z.object({ created: z.number().int() });
+export const GenerateSlotsResponse = z.object({
+  created: z.number().int(),
+  /** Créneaux demandés qui existaient déjà (ou chevauchaient un créneau existant) : conservés tels quels. */
+  alreadyOpen: z.number().int(),
+  /** Jours où au moins un créneau a été créé (date du cabinet). */
+  createdDays: z.array(IsoDate),
+});
 export type GenerateSlotsResponse = z.infer<typeof GenerateSlotsResponse>;
+
+/** Vue d'ensemble : créneaux ouverts par jour, sur une période (heures du cabinet). */
+export const SlotSummaryQuery = z
+  .object({ from: IsoDate, to: IsoDate })
+  .refine((v) => v.from <= v.to, { error: "Période invalide", path: ["to"] })
+  .refine(
+    (v) =>
+      (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <=
+      LIMITS.slotGenerationMaxDays,
+    { error: "Période trop longue", path: ["to"] },
+  );
+export type SlotSummaryQuery = z.infer<typeof SlotSummaryQuery>;
+
+export const SlotDaySummary = z.object({
+  date: IsoDate,
+  /** Créneaux du jour (hors créneaux bloqués). */
+  slots: z.number().int(),
+  /** Dont réservés (rendez-vous actif). */
+  booked: z.number().int(),
+  /** Début du premier et fin du dernier créneau (HH:MM, heure du cabinet). */
+  firstStart: z.string(),
+  lastEnd: z.string(),
+});
+export type SlotDaySummary = z.infer<typeof SlotDaySummary>;
+export const SlotSummaryDto = z.object({ days: z.array(SlotDaySummary) });
+export type SlotSummaryDto = z.infer<typeof SlotSummaryDto>;

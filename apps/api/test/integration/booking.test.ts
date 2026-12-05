@@ -282,8 +282,25 @@ describe('créneaux et agenda (cabinet)', () => {
     expect(first.statusCode).toBe(201);
     expect(first.json().created).toBe(5 * 6); // 5 jours × 6 créneaux de 30 min
 
+    expect(first.json().alreadyOpen).toBe(0);
+    expect(first.json().createdDays).toEqual(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08']);
+
+    // Relancée : rien de nouveau, et la réponse dit combien existaient déjà.
     const again = await ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload });
-    expect(again.json().created).toBe(0);
+    expect(again.json()).toEqual({ created: 0, alreadyOpen: 30, createdDays: [] });
+
+    // Une semaine de plus : seuls les jours nouveaux sont créés, les autres signalés « déjà ouverts ».
+    const longer = await ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: { ...payload, to: '2027-01-11' } });
+    expect(longer.json()).toEqual({ created: 6, alreadyOpen: 30, createdDays: ['2027-01-11'] });
+
+    // Vue d'ensemble par jour, en heure du cabinet ; le samedi et le dimanche sont absents.
+    const summary = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(admin) });
+    expect(summary.json().days).toEqual([
+      { date: '2027-01-08', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' },
+      { date: '2027-01-11', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' },
+    ]);
+    const patient = await registerPatient(ctx.app);
+    expect((await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(patient) })).statusCode).toBe(403);
 
     // 09:00 à Paris en hiver (UTC+1) = 08:00 UTC.
     const { rows } = await ctx.c.pool.query(`SELECT min(starts_at) AS first FROM slots WHERE doctor_id = $1`, [doctor]);

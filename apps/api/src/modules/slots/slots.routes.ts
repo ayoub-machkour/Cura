@@ -6,6 +6,8 @@ import {
   GenerateSlotsResponse,
   ListAvailableSlotsQuery,
   SlotPage,
+  SlotSummaryDto,
+  SlotSummaryQuery,
 } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import type { SlotsService } from './slots.service';
@@ -25,6 +27,17 @@ export const slotsRoutes =
         response: { 200: SlotPage, ...errors },
       },
     }, async (req) => service.listAvailable(req.params.doctorId, req.query, principalOf(req).role));
+
+    app.get('/doctors/:doctorId/slots/summary', {
+      onRequest: [app.authenticate, app.authorize('admin', 'secretary')],
+      schema: {
+        tags: ['slots'],
+        summary: 'Créneaux ouverts par jour sur une période (nombre, réservés, heures)',
+        params: DoctorParams,
+        querystring: SlotSummaryQuery,
+        response: { 200: SlotSummaryDto, ...errors },
+      },
+    }, async (req) => service.summary(req.params.doctorId, req.query));
 
     app.post('/doctors/:doctorId/slots/generate', {
       onRequest: [app.authenticate, app.authorize('admin', 'secretary')],

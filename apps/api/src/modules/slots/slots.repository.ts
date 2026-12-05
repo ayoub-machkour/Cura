@@ -145,17 +145,23 @@ export class SlotsRepository {
     dayEnd: string;
     slotMinutes: number;
     onlineBookable: boolean;
-  }): Promise<number> {
-    const { rowCount } = await this.pool.query(
-      `INSERT INTO slots (doctor_id, starts_at, ends_at, online_bookable)
-       SELECT $1,
-              (d + $6::time + make_interval(mins => $8::int * i)) AT TIME ZONE $2,
-              (d + $6::time + make_interval(mins => $8::int * (i + 1))) AT TIME ZONE $2,
-              $9::boolean
-         FROM generate_series($3::date::timestamp, $4::date::timestamp, interval '1 day') AS d,
-              generate_series(0, floor(extract(epoch FROM ($7::time - $6::time)) / 60 / $8::int)::int - 1) AS i
-        WHERE extract(isodow FROM d)::int = ANY($5::int[])
-       ON CONFLICT DO NOTHING`,
+  }): Promise<{ created: number; requested: number; createdDays: string[] }> {
+    const { rows } = await this.pool.query<{ created: number; requested: number; createdDays: string[] }>(
+      `WITH wanted AS (
+         SELECT (d + $6::time + make_interval(mins => $8::int * i)) AT TIME ZONE $2 AS starts_at,
+                (d + $6::time + make_interval(mins => $8::int * (i + 1))) AT TIME ZONE $2 AS ends_at
+           FROM generate_series($3::date::timestamp, $4::date::timestamp, interval '1 day') AS d,
+                generate_series(0, floor(extract(epoch FROM ($7::time - $6::time)) / 60 / $8::int)::int - 1) AS i
+          WHERE extract(isodow FROM d)::int = ANY($5::int[])
+       ), inserted AS (
+         INSERT INTO slots (doctor_id, starts_at, ends_at, online_bookable)
+         SELECT $1, starts_at, ends_at, $9::boolean FROM wanted
+         ON CONFLICT DO NOTHING
+         RETURNING starts_at
+       )
+       SELECT (SELECT count(*)::int FROM inserted) AS created,
+              (SELECT count(*)::int FROM wanted) AS requested,
+              COALESCE((SELECT array_agg(DISTINCT to_char(starts_at AT TIME ZONE $2, 'YYYY-MM-DD') ORDER BY to_char(starts_at AT TIME ZONE $2, 'YYYY-MM-DD')) FROM inserted), '{}') AS "createdDays"`,
       [
         params.doctorId,
         params.timezone,
@@ -168,6 +174,33 @@ export class SlotsRepository {
         params.onlineBookable,
       ],
     );
-    return rowCount ?? 0;
+    return rows[0]!;
   }
+
+  /** Créneaux par jour (heure du cabinet) : nombre, réservés, premier début et dernière fin. */
+  async summary(params: { doctorId: string; timezone: string; from: string; to: string }): Promise<SlotDayRow[]> {
+    const { rows } = await this.pool.query<SlotDayRow>(
+      `SELECT to_char(s.starts_at AT TIME ZONE $2, 'YYYY-MM-DD') AS date,
+              count(*)::int AS slots,
+              count(*) FILTER (WHERE EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}))::int AS booked,
+              to_char(min(s.starts_at AT TIME ZONE $2), 'HH24:MI') AS "firstStart",
+              to_char(max(s.ends_at AT TIME ZONE $2), 'HH24:MI') AS "lastEnd"
+         FROM slots s
+        WHERE s.doctor_id = $1 AND s.status = 'open'
+          AND s.starts_at >= ($3::date::timestamp AT TIME ZONE $2)
+          AND s.starts_at < (($4::date + 1)::timestamp AT TIME ZONE $2)
+        GROUP BY 1
+        ORDER BY 1`,
+      [params.doctorId, params.timezone, params.from, params.to],
+    );
+    return rows;
+  }
+}
+
+export interface SlotDayRow {
+  date: string;
+  slots: number;
+  booked: number;
+  firstStart: string;
+  lastEnd: string;
 }

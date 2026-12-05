@@ -1,4 +1,4 @@
-import type { GenerateSlotsRequest, ListAvailableSlotsQuery, Page, Role, SlotDto } from '@cura/shared';
+import type { GenerateSlotsRequest, GenerateSlotsResponse, ListAvailableSlotsQuery, Page, Role, SlotDto, SlotSummaryDto, SlotSummaryQuery } from '@cura/shared';
 import { NotFoundError } from '../../common/errors';
 import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { Clock } from '../../common/clock';
@@ -54,15 +54,22 @@ export class SlotsService {
     return toPage(rows, query.limit, toSlotDto, (r) => [r.startsAt.toISOString(), r.id]);
   }
 
-  async generate(doctorId: string, input: GenerateSlotsRequest, actorId: string): Promise<{ created: number }> {
+  async generate(doctorId: string, input: GenerateSlotsRequest, actorId: string): Promise<GenerateSlotsResponse> {
     const doctor = await this.deps.doctors.findById(doctorId);
     if (!doctor) throw new NotFoundError('Médecin');
 
-    const created = await this.deps.slots.generate({ ...input, doctorId, timezone: doctor.timezone });
+    const { created, requested, createdDays } = await this.deps.slots.generate({ ...input, doctorId, timezone: doctor.timezone });
     this.deps.logger.info(
-      { event: 'slots.generated', doctorId, from: input.from, to: input.to, created, actorId },
+      { event: 'slots.generated', doctorId, from: input.from, to: input.to, created, alreadyOpen: requested - created, actorId },
       'slots generated',
     );
-    return { created };
+    return { created, alreadyOpen: requested - created, createdDays };
+  }
+
+  /** Créneaux ouverts par jour sur une période (vue d'ensemble de la page Créneaux). */
+  async summary(doctorId: string, query: SlotSummaryQuery): Promise<SlotSummaryDto> {
+    const doctor = await this.deps.doctors.findById(doctorId);
+    if (!doctor) throw new NotFoundError('Médecin');
+    return { days: await this.deps.slots.summary({ doctorId, timezone: doctor.timezone, from: query.from, to: query.to }) };
   }
 }
