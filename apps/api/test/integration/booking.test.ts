@@ -288,7 +288,7 @@ describe('créneaux et agenda (cabinet)', () => {
 
     // Vue d'ensemble par jour, en heure du cabinet ; samedi et dimanche absents.
     const summary = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(admin) });
-    expect(summary.json().days).toEqual([{ date: '2027-01-08', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' }]);
+    expect(summary.json().days).toEqual([{ date: '2027-01-08', slots: 6, booked: 0, ranges: [{ start: '09:00', end: '12:00' }] }]);
     const patient = await registerPatient(ctx.app);
     expect((await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(patient) })).statusCode).toBe(403);
 
@@ -326,7 +326,8 @@ describe('créneaux et agenda (cabinet)', () => {
     await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${cancelled.json().id}/cancel`, headers: as(cancelledBy), payload: {} });
 
     // Les vrais horaires : 09:00 à 12:00 et 14:00 à 18:00, du lundi au vendredi.
-    const real = { ...week, weekdays: [1, 2, 3, 4, 5], ranges: [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }] };
+    const hours = [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }];
+    const real = { ...week, weekdays: [1, 2, 3, 4, 5], ranges: hours };
     const before = await summary();
     const preview = (await apply({ ...real, dryRun: true })).json();
     expect(preview).toMatchObject({ dryRun: true, created: 0, unchanged: 5 * 14, outsideCount: 1 });
@@ -338,8 +339,9 @@ describe('créneaux et agenda (cabinet)', () => {
     const applied = (await apply(real)).json();
     expect(applied).toMatchObject({ dryRun: false, removed: preview.removed, unchanged: 70, outsideCount: 1 });
     expect(await summary()).toEqual([
-      { date: '2027-01-04', slots: 15, booked: 2, firstStart: '09:00', lastEnd: '19:30' }, // + le RDV gardé de 19:00
-      ...['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map((date) => ({ date, slots: 14, booked: 0, firstStart: '09:00', lastEnd: '18:00' })),
+      // Lundi : la pause déjeuner est visible, et le RDV gardé de 19:00 forme sa propre plage.
+      { date: '2027-01-04', slots: 15, booked: 2, ranges: [hours[0], hours[1], { start: '19:00', end: '19:30' }] },
+      ...['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map((date) => ({ date, slots: 14, booked: 0, ranges: hours })),
     ]);
     // Rien n'est réservable à 13:00 ni le samedi ; le créneau du RDV annulé est seulement retiré.
     const { rows } = await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot]);

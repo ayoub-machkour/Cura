@@ -292,17 +292,65 @@ function saveRange(doctorId: string, v: GenerateSlotsRequest) {
 
 const OVERVIEW_WEEKS = 4;
 
-/** Créneaux déjà ouverts, jour par jour : on voit tout de suite ce qu'une plage a ajouté. */
+type DaySummary = SlotSummaryDto['days'][number];
+/** Jour ISO de la semaine : 1 = lundi … 7 = dimanche. */
+const isoWeekday = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+const rangesLabel = (ranges: DaySummary['ranges']) => ranges.map((r) => `${r.start}\u2013${r.end}`).join(' \u00b7 ');
+
+/** « Lun–Ven », « Lun, Mer, Ven », « Lun–Mer, Ven » : jours qui se suivent regroupés. */
+function daysLabel(days: number[], names: readonly string[]): string {
+  const runs: number[][] = [];
+  for (const d of days) {
+    const run = runs.at(-1);
+    if (run && run.at(-1) === d - 1) run.push(d);
+    else runs.push([d]);
+  }
+  return runs
+    .map((r) => (r.length >= 3 ? `${names[r[0]! - 1]}\u2013${names[r.at(-1)! - 1]}` : r.map((d) => names[d - 1]).join(', ')))
+    .join(', ');
+}
+
+/**
+ * Une semaine résumée : les horaires les plus fréquents, puis seulement ce qui s'en écarte
+ * (un jour aux horaires différents, un rendez-vous gardé hors des plages) et les jours fermés.
+ */
+function summarizeWeek(dates: string[], byDate: Map<string, DaySummary>) {
+  const open = dates.flatMap((date) => {
+    const d = byDate.get(date);
+    return d ? [{ date, day: d, key: rangesLabel(d.ranges) }] : [];
+  });
+  const counts = new Map<string, number>();
+  for (const o of open) counts.set(o.key, (counts.get(o.key) ?? 0) + 1);
+  const usual = [...counts].reduce<[string, number] | null>((best, c) => (!best || c[1] > best[1] ? c : best), null)?.[0];
+  return {
+    usual: usual === undefined ? null : { days: open.filter((o) => o.key === usual).map((o) => isoWeekday(o.date)), ranges: usual },
+    exceptions: open.filter((o) => o.key !== usual).map((o) => ({ date: o.date, ranges: o.key })),
+    closed: dates.filter((date) => !byDate.has(date)).map(isoWeekday),
+    booked: open.reduce((n, o) => n + o.day.booked, 0),
+  };
+}
+
+/**
+ * Horaires déjà ouverts, une ligne par semaine : on vérifie d'un coup d'œil le résultat
+ * (pause déjeuner, jours fermés, exceptions) ; le détail des rendez-vous est dans l'Agenda.
+ */
 function Overview({ doctor, from, newDays }: { doctor: DoctorDto; from: string; newDays: Set<string> }) {
   const api = useApi();
   const t = useText(slotText);
-  const to = addDays(from, OVERVIEW_WEEKS * 7 - 1);
+  const monday = addDays(from, 1 - isoWeekday(from));
+  const to = addDays(monday, OVERVIEW_WEEKS * 7 - 1);
   const summary = useQuery({
     queryKey: keys.slotSummary(doctor.id, from, to),
     queryFn: ({ signal }) => api.get<SlotSummaryDto>(`/doctors/${doctor.id}/slots/summary`, { from, to }, signal),
   });
   const byDate = new Map(summary.data?.days.map((d) => [d.date, d]));
-  const days = Array.from({ length: OVERVIEW_WEEKS * 7 }, (_, i) => addDays(from, i));
+  const weeks = Array.from({ length: OVERVIEW_WEEKS }, (_, w) => {
+    const start = addDays(monday, w * 7);
+    // Les jours déjà passés de la semaine en cours ne comptent pas.
+    const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => d >= from);
+    return { start, dates, ...summarizeWeek(dates, byDate), isNew: dates.some((d) => newDays.has(d)) };
+  });
+  const short = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
   return (
     <Card>
       <CardHeader
@@ -311,7 +359,7 @@ function Overview({ doctor, from, newDays }: { doctor: DoctorDto; from: string; 
           <>
             {t.overviewHint(OVERVIEW_WEEKS)}{' '}
             <Link to="/agenda" className="text-primary hover:underline">
-              Agenda
+              {t.toAgenda}
             </Link>
           </>
         }
@@ -322,36 +370,42 @@ function Overview({ doctor, from, newDays }: { doctor: DoctorDto; from: string; 
         ) : summary.isError ? (
           <Alert tone="danger">{errorMessage(summary.error)}</Alert>
         ) : (
-          <ul aria-label={t.overview} className="grid gap-1.5 sm:grid-cols-2">
-            {days.map((date) => {
-              const d = byDate.get(date);
-              const weekday = t.weekdays[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7];
-              return (
-                <li
-                  key={date}
-                  className={cn(
-                    'flex items-center gap-3 rounded-md border px-3 py-1.5 text-sm',
-                    newDays.has(date) ? 'border-success bg-success-soft' : 'border-border',
-                    !d && 'text-ink-subtle',
-                  )}
-                >
-                  <span className="w-24 shrink-0 font-medium">
-                    {weekday} {date.slice(8, 10)}/{date.slice(5, 7)}
-                  </span>
-                  {d ? (
-                    <span className="min-w-0 flex-1">
+          <ul aria-label={t.overview} className="space-y-2">
+            {weeks.map((w) => (
+              <li
+                key={w.start}
+                className={cn('rounded-md border px-3 py-2 text-sm', w.isNew ? 'border-success bg-success-soft' : 'border-border')}
+              >
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-medium">{t.weekOf(short(w.start))}</span>
+                  {w.usual ? (
+                    <span>
+                      {daysLabel(w.usual.days, t.weekdays)} :{' '}
                       <bdi dir="ltr" className="tabular-nums">
-                        {d.firstStart} → {d.lastEnd}
+                        {w.usual.ranges}
                       </bdi>
-                      <span className="block text-xs text-ink-muted">{t.daySlots(d.slots, d.booked)}</span>
                     </span>
                   ) : (
-                    <span className="flex-1">{t.closed}</span>
+                    <span className="text-ink-subtle">{t.closed}</span>
                   )}
-                  {newDays.has(date) && <span className="text-xs font-semibold text-success">{t.isNew}</span>}
-                </li>
-              );
-            })}
+                  {w.booked > 0 && <span className="text-ink-muted">{t.booked(w.booked)}</span>}
+                  {w.isNew && <span className="text-xs font-semibold text-success">{t.isNew}</span>}
+                </div>
+                {(w.exceptions.length > 0 || (w.usual && w.closed.length > 0)) && (
+                  <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">
+                    {w.exceptions.map((e) => (
+                      <li key={e.date}>
+                        {t.weekdays[isoWeekday(e.date) - 1]} {short(e.date)} :{' '}
+                        <bdi dir="ltr" className="tabular-nums">
+                          {e.ranges}
+                        </bdi>
+                      </li>
+                    ))}
+                    {w.usual && w.closed.length > 0 && <li>{t.closedDays(daysLabel(w.closed, t.weekdays))}</li>}
+                  </ul>
+                )}
+              </li>
+            ))}
           </ul>
         )}
       </CardBody>

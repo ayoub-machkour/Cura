@@ -145,9 +145,8 @@ export const SlotDaySummary = z.object({
   slots: z.number().int(),
   /** Dont réservés (rendez-vous actif). */
   booked: z.number().int(),
-  /** Début du premier et fin du dernier créneau (HH:MM, heure du cabinet). */
-  firstStart: z.string(),
-  lastEnd: z.string(),
+  /** Plages réelles du jour : créneaux qui se suivent, regroupés (HH:MM, heure du cabinet). */
+  ranges: z.array(z.object({ start: z.string(), end: z.string() })),
 });
 export type SlotDaySummary = z.infer<typeof SlotDaySummary>;
 export const SlotSummaryDto = z.object({ days: z.array(SlotDaySummary) });
