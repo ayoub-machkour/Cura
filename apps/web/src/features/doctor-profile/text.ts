@@ -42,7 +42,8 @@ export const profileText = localized(
       'Position introuvable dans ce texte. Un lien court (maps.app.goo.gl) doit d’abord être ouvert : copiez ensuite l’adresse affichée par le navigateur.',
     useHere: 'Utiliser ma position actuelle',
     useHereHint: 'Seulement si vous êtes au cabinet.',
-    geoFailed: 'Position introuvable pour le moment (signal GPS ou Wi-Fi). Réessayez, ou collez un lien Google Maps.',
+    geoFailed:
+      'Position introuvable. Sur un ordinateur, activez la localisation de Windows (Paramètres, Confidentialité, Localisation), puis réessayez ; ou collez un lien Google Maps.',
     geoDenied:
       'Le navigateur a refusé la localisation pour ce site. Autorisez-la (icône à gauche de l’adresse), ou collez un lien Google Maps.',
     geoInsecure: 'Le navigateur ne donne la position que sur une adresse sécurisée (https). Collez plutôt un lien Google Maps.',
@@ -93,7 +94,7 @@ export const profileText = localized(
       'مالقيناش البلاصة فهاد النص. الرابط القصير (maps.app.goo.gl) خاصو يتحل الأول: من بعد نسخ العنوان اللي كيبان فالمتصفح.',
     useHere: 'استعمل البلاصة ديالي دابا',
     useHereHint: 'غير إلا كنتي فالعيادة.',
-    geoFailed: 'ماقدرناش نلقاو البلاصة دابا (GPS ولا Wi-Fi). عاود جرب، ولا لصق رابط Google Maps.',
+    geoFailed: 'ماقدرناش نلقاو البلاصة. فالحاسوب، شعل الموقع فWindows (الإعدادات، الخصوصية، الموقع) وعاود جرب؛ ولا لصق رابط Google Maps.',
     geoDenied: 'المتصفح رفض الموقع لهاد الموقع. سمح بيه (الأيقونة على اليسار ديال العنوان)، ولا لصق رابط Google Maps.',
     geoInsecure: 'المتصفح كيعطي الموقع غير فعنوان آمن (https). لصق رابط Google Maps بلاصتو.',
     located: 'البلاصة تسجلات',

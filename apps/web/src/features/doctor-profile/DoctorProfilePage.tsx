@@ -268,17 +268,23 @@ function LocationField() {
     if (!window.isSecureContext) return setProblem(t.geoInsecure);
     if (!('geolocation' in navigator)) return setProblem(t.geoFailed);
     setLocating(true);
+    const found = (pos: GeolocationPosition) => {
+      setLocating(false);
+      setProblem(null);
+      field.onChange(parseLocation(`${pos.coords.latitude}, ${pos.coords.longitude}`));
+    };
+    const failed = (err: GeolocationPositionError) => {
+      setLocating(false);
+      setProblem(err.code === err.PERMISSION_DENIED ? t.geoDenied : t.geoFailed);
+    };
+    // D'abord la position précise (GPS) ; sans réponse, la position approximative (Wi-Fi, réseau).
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setProblem(null);
-        field.onChange(parseLocation(`${pos.coords.latitude}, ${pos.coords.longitude}`));
-      },
+      found,
       (err) => {
-        setLocating(false);
-        setProblem(err.code === err.PERMISSION_DENIED ? t.geoDenied : t.geoFailed);
+        if (err.code === err.PERMISSION_DENIED) return failed(err);
+        navigator.geolocation.getCurrentPosition(found, failed, { enableHighAccuracy: false, timeout: 20_000, maximumAge: 300_000 });
       },
-      { enableHighAccuracy: true, timeout: 15_000 },
+      { enableHighAccuracy: true, timeout: 10_000 },
     );
   };
 
