@@ -6,10 +6,15 @@ import { api, DOCTOR, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 
 const setField = async (user: ReturnType<typeof renderApp>['user'], label: RegExp | string, value: string) => {
-  const input = screen.getByLabelText(label);
+  await setInput(user, screen.getByLabelText(label), value);
+};
+const setInput = async (user: ReturnType<typeof renderApp>['user'], input: HTMLElement, value: string) => {
   await user.clear(input);
   await user.type(input, value);
 };
+/** Champ « Début » ou « Fin » d'une plage (bloc « Plage n »). */
+const rangeInput = (n: number, which: 'Début' | 'Fin') =>
+  within(screen.getByRole('group', { name: `Plage ${n}` })).getByLabelText(new RegExp(`^${which}`));
 
 const outcome = (over: Record<string, unknown> = {}) => ({
   dryRun: true,
@@ -58,13 +63,13 @@ describe('horaires du médecin (créneaux)', () => {
     });
     await screen.findByRole('heading', { name: 'Créneaux' });
     // Par défaut : le matin et l'après-midi.
-    expect(screen.getByLabelText(/^Début de la plage 1/)).toHaveValue('09:00');
-    expect(screen.getByLabelText(/^Fin de la plage 2/)).toHaveValue('18:00');
+    expect(rangeInput(1, 'Début')).toHaveValue('09:00');
+    expect(rangeInput(2, 'Fin')).toHaveValue('18:00');
 
     await setField(user, /^Date de début/, '2030-06-03');
     await setField(user, /^Date de fin/, '2030-06-28');
     await user.click(screen.getByRole('button', { name: 'Mer' })); // retire le mercredi
-    await setField(user, /^Fin de la plage 2/, '16:00');
+    await setInput(user, rangeInput(2, 'Fin'), '16:00');
     await setField(user, /^Durée d’un créneau/, '30');
     await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
 
@@ -106,7 +111,7 @@ describe('horaires du médecin (créneaux)', () => {
     await user.click(screen.getByRole('button', { name: 'Retirer la plage 2' }));
     await waitFor(() => expect(screen.queryByText(/Aucun changement/)).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Ajouter une plage' }));
-    expect(screen.getByLabelText(/^Début de la plage 2/)).toHaveValue('12:00');
+    expect(rangeInput(2, 'Début')).toHaveValue('12:00');
   });
 
   it('règles partagées : période ordonnée, plage assez longue, plages sans chevauchement, au moins un jour', async () => {
@@ -114,8 +119,8 @@ describe('horaires du médecin (créneaux)', () => {
     await screen.findByRole('heading', { name: 'Créneaux' });
     await setField(user, /^Date de début/, '2030-06-10');
     await setField(user, /^Date de fin/, '2030-06-01');
-    await setField(user, /^Fin de la plage 1/, '09:10');
-    await setField(user, /^Début de la plage 2/, '08:00');
+    await setInput(user, rangeInput(1, 'Fin'), '09:10');
+    await setInput(user, rangeInput(2, 'Début'), '08:00');
     for (const day of ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven']) await user.click(screen.getByRole('button', { name: day }));
     await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
 
@@ -155,7 +160,7 @@ describe('horaires du médecin (créneaux)', () => {
     const view = renderApp('/creneaux', { user: USERS.secretary, handlers });
     const { user } = view;
     expect(await screen.findAllByText('Aucun créneau')).toHaveLength(28);
-    await setField(user, /^Fin de la plage 2/, '16:00');
+    await setInput(user, rangeInput(2, 'Fin'), '16:00');
     await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
     await user.click(await screen.findByRole('button', { name: 'Appliquer ces horaires' }));
 
@@ -167,7 +172,8 @@ describe('horaires du médecin (créneaux)', () => {
     // Page rouverte : les plages appliquées sont reprises.
     view.unmount();
     renderApp('/creneaux', { user: USERS.secretary, handlers });
-    expect(await screen.findByLabelText(/^Fin de la plage 2/)).toHaveValue('16:00');
+    expect(await screen.findByRole('group', { name: 'Plage 2' })).toBeInTheDocument();
+    expect(rangeInput(2, 'Fin')).toHaveValue('16:00');
     expect(screen.getByText('Jours, plages et durée : ceux de vos derniers horaires.')).toBeInTheDocument();
   });
 });

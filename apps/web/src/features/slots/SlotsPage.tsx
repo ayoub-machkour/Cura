@@ -192,30 +192,43 @@ function Outcome({ outcome, timezone }: { outcome: GenerateSlotsResponse; timezo
 /** Plages de la journée : le matin, l'après-midi… (pause déjeuner = deux plages). */
 function RangesField() {
   const t = useText(slotText);
-  const { control } = useFormContext<GenerateSlotsRequest>();
+  const { control, getValues } = useFormContext<GenerateSlotsRequest>();
   const ranges = useFieldArray({ control, name: 'ranges' });
   return (
     <fieldset className="space-y-2">
       <legend className="font-medium">{t.ranges}</legend>
       <p className="text-xs text-ink-muted">{t.rangesHint}</p>
-      {ranges.fields.map((field, i) => (
-        <div key={field.id} className="flex flex-wrap items-end gap-3">
-          <TextField name={`ranges.${i}.start`} label={t.rangeStart(i + 1)} type="time" step={300} required />
-          <TextField name={`ranges.${i}.end`} label={t.rangeEnd(i + 1)} type="time" step={300} required />
-          {ranges.fields.length > 1 && (
-            <Button variant="ghost" size="sm" onClick={() => ranges.remove(i)} aria-label={t.removeRange(i + 1)}>
-              {t.remove}
-            </Button>
-          )}
-        </div>
-      ))}
+      {/* Une plage par bloc ; les blocs se placent côte à côte et passent à la ligne seulement si la place manque. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+        {ranges.fields.map((field, i) => (
+          <fieldset key={field.id} className="rounded-md border border-border p-3 pt-2">
+            <legend className="sr-only">{t.rangeTitle(i + 1)}</legend>
+            <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
+              <span className="text-sm font-medium" aria-hidden>
+                {t.rangeTitle(i + 1)}
+              </span>
+              {ranges.fields.length > 1 && (
+                <Button variant="ghost" size="sm" onClick={() => ranges.remove(i)} aria-label={t.removeRange(i + 1)}>
+                  {t.remove}
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 items-start gap-3">
+              <TextField name={`ranges.${i}.start`} label={t.rangeStart} type="time" step={300} required />
+              <TextField name={`ranges.${i}.end`} label={t.rangeEnd} type="time" step={300} required />
+            </div>
+          </fieldset>
+        ))}
+      </div>
       {ranges.fields.length < MAX_TIME_RANGES && (
         <Button
           variant="secondary"
           size="sm"
           onClick={() => {
-            const last = ranges.fields.at(-1);
-            ranges.append({ start: last?.end ?? '14:00', end: '18:00' });
+            // Plage suivante proposée juste après la dernière, sur deux heures (dans la journée).
+            const start = getValues('ranges').at(-1)?.end ?? '14:00';
+            const startMin = Math.min(toMin(start), 22 * 60);
+            ranges.append({ start: fromMin(startMin), end: fromMin(Math.min(startMin + 120, 23 * 60 + 55)) });
           }}
         >
           {t.addRange}
@@ -226,6 +239,8 @@ function RangesField() {
 }
 
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** Horaires mémorisés sur ce poste (aucune donnée de patient) : jours, plages, durée, réservable en ligne. */
 type RememberedRange = Pick<GenerateSlotsRequest, 'weekdays' | 'ranges' | 'slotMinutes' | 'onlineBookable'>;
