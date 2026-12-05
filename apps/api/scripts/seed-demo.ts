@@ -148,21 +148,18 @@ async function main() {
 
   console.log('Créneaux (3 semaines, lundi → samedi)');
   const today = new Date();
-  for (const [dayStart, dayEnd] of [
-    ['09:00', '12:30'],
-    ['14:30', '18:00'],
-  ]) {
-    const { created } = await post<{ created: number }>(`/doctors/${doctor.id}/slots/generate`, {
-      from: isoDay(today),
-      to: isoDay(addDays(today, 21)),
-      weekdays: [1, 2, 3, 4, 5, 6],
-      dayStart,
-      dayEnd,
-      slotMinutes: 30,
-      onlineBookable: true,
-    });
-    console.log(`  + ${created} créneau(x) ${dayStart}–${dayEnd}`);
-  }
+  const { created } = await post<{ created: number }>(`/doctors/${doctor.id}/slots/generate`, {
+    from: isoDay(today),
+    to: isoDay(addDays(today, 21)),
+    weekdays: [1, 2, 3, 4, 5, 6],
+    ranges: [
+      { start: '09:00', end: '12:30' },
+      { start: '14:30', end: '18:00' },
+    ],
+    slotMinutes: 30,
+    onlineBookable: true,
+  });
+  console.log(`  + ${created} créneau(x) 09:00–12:30 et 14:30–18:00`);
 
   console.log('Patients');
   const patients: Patient[] = [];

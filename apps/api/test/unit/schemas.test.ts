@@ -83,13 +83,20 @@ describe('CreateAppointmentTypeRequest', () => {
 });
 
 describe('GenerateSlotsRequest', () => {
-  const base = { from: '2026-12-01', to: '2026-12-07', weekdays: [1, 2, 3, 4, 5], dayStart: '08:00', dayEnd: '12:00', slotMinutes: 20 };
+  const base = { from: '2026-12-01', to: '2026-12-07', weekdays: [1, 2, 3, 4, 5], ranges: [{ start: '08:00', end: '12:00' }], slotMinutes: 20 };
   it('accepte une semaine type', () => expect(GenerateSlotsRequest.safeParse(base).success).toBe(true));
   it('rejette une période inversée', () => expect(GenerateSlotsRequest.safeParse({ ...base, from: '2026-12-08' }).success).toBe(false));
   it('rejette une période > 92 jours', () => expect(GenerateSlotsRequest.safeParse({ ...base, to: '2027-06-01' }).success).toBe(false));
   it('rejette une plage plus courte qu’un créneau', () =>
-    expect(GenerateSlotsRequest.safeParse({ ...base, dayEnd: '08:10' }).success).toBe(false));
-  it('rejette une heure invalide', () => expect(GenerateSlotsRequest.safeParse({ ...base, dayStart: '25:00' }).success).toBe(false));
+    expect(GenerateSlotsRequest.safeParse({ ...base, ranges: [{ start: '08:00', end: '08:10' }] }).success).toBe(false));
+  it('rejette une heure invalide', () => expect(GenerateSlotsRequest.safeParse({ ...base, ranges: [{ start: '25:00', end: '26:00' }] }).success).toBe(false));
+  it('matin et après-midi : accepté ; plages qui se chevauchent ou dans le désordre : refusées', () => {
+    const day = (ranges: { start: string; end: string }[]) => GenerateSlotsRequest.safeParse({ ...base, ranges }).success;
+    expect(day([{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }])).toBe(true);
+    expect(day([{ start: '09:00', end: '12:00' }, { start: '11:00', end: '18:00' }])).toBe(false);
+    expect(day([{ start: '14:00', end: '18:00' }, { start: '09:00', end: '12:00' }])).toBe(false);
+    expect(day([])).toBe(false);
+  });
 });
 
 describe('BookAppointmentRequest', () => {

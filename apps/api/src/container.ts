@@ -145,6 +145,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     doctors: new DoctorsService(doctorsRepo, logger.child({ module: 'doctors' }), { repo: new DoctorProfileRepository(pool), tx }),
     appointmentTypes: new AppointmentTypesService({ tx, repo: typesRepo, activity, logger: logger.child({ module: 'appointment-types' }) }),
     slots: new SlotsService({
+      tx,
       slots: slotsRepo,
       doctors: doctorsRepo,
       types: typesRepo,

@@ -284,7 +284,7 @@ describe('GET /doctors/:doctorId/slots', () => {
 });
 
 describe('POST /doctors/:doctorId/slots/generate', () => {
-  const body = { from: '2027-01-04', to: '2027-01-05', weekdays: [1, 2], dayStart: '09:00', dayEnd: '10:00', slotMinutes: 20 };
+  const body = { from: '2027-01-04', to: '2027-01-05', weekdays: [1, 2], ranges: [{ start: '09:00', end: '10:00' }], slotMinutes: 20 };
   const generate = (s: Session, id: string, payload: object = body) =>
     ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${id}/slots/generate`, headers: as(s), payload });
 

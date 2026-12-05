@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import type { GenerateSlotsRequest, GenerateSlotsResponse, ListAvailableSlotsQuery, Page, Role, SlotDto, SlotSummaryDto, SlotSummaryQuery } from '@cura/shared';
 import { NotFoundError } from '../../common/errors';
 import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
@@ -5,7 +6,11 @@ import type { Clock } from '../../common/clock';
 import type { AppLogger } from '../../infra/logger';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
-import type { SlotRecord, SlotsRepository } from './slots.repository';
+import type { ScheduleOutcome, SlotRecord, SlotsRepository } from './slots.repository';
+import type { TransactionManager } from '../../infra/db/transaction';
+
+/** Aperçu : on annule la transaction après le calcul. */
+const DRY_RUN = Symbol('dry-run');
 
 export const toSlotDto = (s: SlotRecord): SlotDto => ({
   id: s.id,
@@ -17,6 +22,7 @@ export const toSlotDto = (s: SlotRecord): SlotDto => ({
 export class SlotsService {
   constructor(
     private readonly deps: {
+      tx: TransactionManager;
       slots: SlotsRepository;
       doctors: DoctorsRepository;
       types: AppointmentTypesRepository;
@@ -54,16 +60,43 @@ export class SlotsService {
     return toPage(rows, query.limit, toSlotDto, (r) => [r.startsAt.toISOString(), r.id]);
   }
 
-  async generate(doctorId: string, input: GenerateSlotsRequest, actorId: string): Promise<GenerateSlotsResponse> {
-    const doctor = await this.deps.doctors.findById(doctorId);
+  /**
+   * Applique des horaires sur une période (ils remplacent les précédents). En aperçu (`dryRun`),
+   * tout est calculé dans la transaction puis annulé : le résultat montré est exactement celui
+   * qu'aurait l'application à cet instant.
+   */
+  async generate(doctorId: string, input: z.output<typeof GenerateSlotsRequest>, actorId: string): Promise<GenerateSlotsResponse> {
+    const { tx, slots, doctors, clock, logger } = this.deps;
+    const doctor = await doctors.findById(doctorId);
     if (!doctor) throw new NotFoundError('Médecin');
 
-    const { created, requested, createdDays } = await this.deps.slots.generate({ ...input, doctorId, timezone: doctor.timezone });
-    this.deps.logger.info(
-      { event: 'slots.generated', doctorId, from: input.from, to: input.to, created, alreadyOpen: requested - created, actorId },
-      'slots generated',
-    );
-    return { created, alreadyOpen: requested - created, createdDays };
+    const params = { ...input, doctorId, timezone: doctor.timezone, now: clock.now() };
+    let outcome: ScheduleOutcome | undefined;
+    try {
+      await tx.run(async (db) => {
+        outcome = await slots.replaceSchedule(params, db);
+        if (input.dryRun) throw DRY_RUN;
+      });
+    } catch (err) {
+      if (err !== DRY_RUN) throw err;
+    }
+    const o = outcome!;
+    if (!input.dryRun) {
+      logger.info(
+        { event: 'slots.schedule_applied', doctorId, from: input.from, to: input.to, created: o.created, removed: o.removed, unchanged: o.unchanged, skipped: o.skipped, outside: o.outsideCount, actorId },
+        'schedule applied',
+      );
+    }
+    return {
+      dryRun: input.dryRun,
+      created: o.created,
+      removed: o.removed,
+      unchanged: o.unchanged,
+      skipped: o.skipped,
+      createdDays: o.createdDays,
+      outside: o.outside.map((a) => ({ ...a, startsAt: a.startsAt.toISOString() })),
+      outsideCount: o.outsideCount,
+    };
   }
 
   /** Créneaux ouverts par jour sur une période (vue d'ensemble de la page Créneaux). */

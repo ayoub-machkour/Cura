@@ -135,46 +135,111 @@ export class SlotsRepository {
    * des changements d'heure). Les créneaux déjà existants ou chevauchants sont ignorés
    * (ON CONFLICT DO NOTHING couvre aussi la contrainte d'exclusion) : opération idempotente.
    */
-  async generate(params: {
-    doctorId: string;
-    timezone: string;
-    from: string;
-    to: string;
-    weekdays: number[];
-    dayStart: string;
-    dayEnd: string;
-    slotMinutes: number;
-    onlineBookable: boolean;
-  }): Promise<{ created: number; requested: number; createdDays: string[] }> {
-    const { rows } = await this.pool.query<{ created: number; requested: number; createdDays: string[] }>(
-      `WITH wanted AS (
-         SELECT (d + $6::time + make_interval(mins => $8::int * i)) AT TIME ZONE $2 AS starts_at,
-                (d + $6::time + make_interval(mins => $8::int * (i + 1))) AT TIME ZONE $2 AS ends_at
-           FROM generate_series($3::date::timestamp, $4::date::timestamp, interval '1 day') AS d,
-                generate_series(0, floor(extract(epoch FROM ($7::time - $6::time)) / 60 / $8::int)::int - 1) AS i
-          WHERE extract(isodow FROM d)::int = ANY($5::int[])
-       ), inserted AS (
-         INSERT INTO slots (doctor_id, starts_at, ends_at, online_bookable)
-         SELECT $1, starts_at, ends_at, $9::boolean FROM wanted
-         ON CONFLICT DO NOTHING
-         RETURNING starts_at
-       )
-       SELECT (SELECT count(*)::int FROM inserted) AS created,
-              (SELECT count(*)::int FROM wanted) AS requested,
-              COALESCE((SELECT array_agg(DISTINCT to_char(starts_at AT TIME ZONE $2, 'YYYY-MM-DD') ORDER BY to_char(starts_at AT TIME ZONE $2, 'YYYY-MM-DD')) FROM inserted), '{}') AS "createdDays"`,
+  /**
+   * Remplace les horaires d'un médecin sur une période (dans la transaction `db`), à partir de `now` :
+   * - créneau existant identique à un créneau voulu : conservé (rouvert s'il avait été retiré, option
+   *   « réservable en ligne » mise à jour) ;
+   * - créneau libre hors des nouveaux horaires : supprimé, ou retiré (status « blocked ») s'il garde
+   *   l'historique d'un rendez-vous annulé ou absent (le lien vers le rendez-vous est obligatoire) ;
+   * - créneau qui porte un rendez-vous actif : JAMAIS touché, signalé s'il sort des horaires ;
+   * - créneaux voulus manquants : créés (sauf s'ils chevauchent un créneau conservé).
+   * Les créneaux de la période sont verrouillés : une réservation simultanée attend la fin.
+   */
+  async replaceSchedule(params: ScheduleParams, db: Db): Promise<ScheduleOutcome> {
+    const { rows: wanted } = await db.query<{ startsAt: Date; endsAt: Date }>(
+      `SELECT starts_at AS "startsAt", ends_at AS "endsAt" FROM (
+         SELECT (d + r.s::time + make_interval(mins => $6::int * i)) AT TIME ZONE $1 AS starts_at,
+                (d + r.s::time + make_interval(mins => $6::int * (i + 1))) AT TIME ZONE $1 AS ends_at
+           FROM generate_series($2::date::timestamp, $3::date::timestamp, interval '1 day') AS d
+          CROSS JOIN unnest($4::text[], $5::text[]) AS r(s, e)
+          CROSS JOIN LATERAL generate_series(0, floor(extract(epoch FROM (r.e::time - r.s::time)) / 60 / $6::int)::int - 1) AS i
+          WHERE extract(isodow FROM d)::int = ANY($7::int[])
+       ) w
+       WHERE starts_at > $8
+       ORDER BY starts_at`,
       [
-        params.doctorId,
         params.timezone,
         params.from,
         params.to,
-        params.weekdays,
-        params.dayStart,
-        params.dayEnd,
+        params.ranges.map((r) => r.start),
+        params.ranges.map((r) => r.end),
         params.slotMinutes,
-        params.onlineBookable,
+        params.weekdays,
+        params.now,
       ],
     );
-    return rows[0]!;
+
+    const { rows: existing } = await db.query<{ id: string; startsAt: Date; endsAt: Date; status: 'open' | 'blocked'; booked: boolean; referenced: boolean }>(
+      `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status,
+              EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}) AS booked,
+              EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id) AS referenced
+         FROM slots s
+        WHERE s.doctor_id = $1
+          AND s.starts_at > $4
+          AND s.starts_at >= ($2::date::timestamp AT TIME ZONE $5)
+          AND s.starts_at < (($3::date + 1)::timestamp AT TIME ZONE $5)
+        ORDER BY s.starts_at
+          FOR UPDATE OF s`,
+      [params.doctorId, params.from, params.to, params.now, params.timezone],
+    );
+
+    const key = (a: Date, b: Date) => `${a.getTime()}:${b.getTime()}`;
+    const missing = new Map(wanted.map((w) => [key(w.startsAt, w.endsAt), w]));
+    const keep: string[] = [];
+    const remove: string[] = [];
+    const retire: string[] = [];
+    const outsideIds: string[] = [];
+    for (const slot of existing) {
+      const k = key(slot.startsAt, slot.endsAt);
+      if (missing.has(k)) {
+        missing.delete(k);
+        keep.push(slot.id);
+      } else if (slot.booked) {
+        outsideIds.push(slot.id);
+      } else if (slot.referenced) {
+        if (slot.status === 'open') retire.push(slot.id);
+      } else {
+        remove.push(slot.id);
+      }
+    }
+
+    if (keep.length > 0) {
+      await db.query(`UPDATE slots SET status = 'open', online_bookable = $2 WHERE id = ANY($1::uuid[])`, [keep, params.onlineBookable]);
+    }
+    if (remove.length > 0) await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [remove]);
+    if (retire.length > 0) await db.query(`UPDATE slots SET status = 'blocked' WHERE id = ANY($1::uuid[])`, [retire]);
+
+    const toCreate = [...missing.values()];
+    const { rows: created } = toCreate.length
+      ? await db.query<{ day: string }>(
+          `INSERT INTO slots (doctor_id, starts_at, ends_at, online_bookable)
+           SELECT $1, s, e, $4 FROM unnest($2::timestamptz[], $3::timestamptz[]) AS t(s, e)
+           ON CONFLICT DO NOTHING
+           RETURNING to_char(starts_at AT TIME ZONE $5, 'YYYY-MM-DD') AS day`,
+          [params.doctorId, toCreate.map((w) => w.startsAt), toCreate.map((w) => w.endsAt), params.onlineBookable, params.timezone],
+        )
+      : { rows: [] };
+
+    const { rows: outside } = outsideIds.length
+      ? await db.query<OutsideRow>(
+          `SELECT a.id AS "appointmentId", a.starts_at AS "startsAt", p.first_name AS "patientFirstName", p.last_name AS "patientLastName"
+             FROM appointments a JOIN patients p ON p.id = a.patient_id
+            WHERE a.slot_id = ANY($1::uuid[]) AND ${ACTIVE_APPOINTMENT_SQL}
+            ORDER BY a.starts_at
+            LIMIT 50`,
+          [outsideIds],
+        )
+      : { rows: [] };
+
+    return {
+      created: created.length,
+      removed: remove.length + retire.length,
+      unchanged: keep.length,
+      skipped: toCreate.length - created.length,
+      createdDays: [...new Set(created.map((r) => r.day))].sort(),
+      outside,
+      outsideCount: outsideIds.length,
+    };
   }
 
   /** Créneaux par jour (heure du cabinet) : nombre, réservés, premier début et dernière fin. */
@@ -203,4 +268,33 @@ export interface SlotDayRow {
   booked: number;
   firstStart: string;
   lastEnd: string;
+}
+
+export interface ScheduleParams {
+  doctorId: string;
+  timezone: string;
+  from: string;
+  to: string;
+  weekdays: number[];
+  ranges: { start: string; end: string }[];
+  slotMinutes: number;
+  onlineBookable: boolean;
+  now: Date;
+}
+
+export interface OutsideRow {
+  appointmentId: string;
+  startsAt: Date;
+  patientFirstName: string;
+  patientLastName: string;
+}
+
+export interface ScheduleOutcome {
+  created: number;
+  removed: number;
+  unchanged: number;
+  skipped: number;
+  createdDays: string[];
+  outside: OutsideRow[];
+  outsideCount: number;
 }

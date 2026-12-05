@@ -272,39 +272,83 @@ describe('parcours HTTP patient', () => {
 });
 
 describe('créneaux et agenda (cabinet)', () => {
-  it('génère des créneaux dans le fuseau du médecin, de façon idempotente', async () => {
+  it('horaires dans le fuseau du médecin ; relancés à l’identique : rien ne change', async () => {
     const admin = await staffSession(ctx, 'admin');
     const doctor = await seedDoctor(ctx.c.pool, 'Europe/Paris');
     // Du lundi 4 au dimanche 10 janvier 2027 : 5 jours ouvrés.
-    const payload = { from: '2027-01-04', to: '2027-01-10', weekdays: [1, 2, 3, 4, 5], dayStart: '09:00', dayEnd: '12:00', slotMinutes: 30 };
+    const payload = { from: '2027-01-04', to: '2027-01-10', weekdays: [1, 2, 3, 4, 5], ranges: [{ start: '09:00', end: '12:00' }], slotMinutes: 30 };
+    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: body });
 
-    const first = await ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload });
+    const first = await apply(payload);
     expect(first.statusCode).toBe(201);
-    expect(first.json().created).toBe(5 * 6); // 5 jours × 6 créneaux de 30 min
-
-    expect(first.json().alreadyOpen).toBe(0);
+    expect(first.json()).toMatchObject({ dryRun: false, created: 5 * 6, removed: 0, unchanged: 0, outsideCount: 0 });
     expect(first.json().createdDays).toEqual(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08']);
 
-    // Relancée : rien de nouveau, et la réponse dit combien existaient déjà.
-    const again = await ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload });
-    expect(again.json()).toEqual({ created: 0, alreadyOpen: 30, createdDays: [] });
+    expect((await apply(payload)).json()).toMatchObject({ created: 0, removed: 0, unchanged: 30 });
 
-    // Une semaine de plus : seuls les jours nouveaux sont créés, les autres signalés « déjà ouverts ».
-    const longer = await ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: { ...payload, to: '2027-01-11' } });
-    expect(longer.json()).toEqual({ created: 6, alreadyOpen: 30, createdDays: ['2027-01-11'] });
-
-    // Vue d'ensemble par jour, en heure du cabinet ; le samedi et le dimanche sont absents.
+    // Vue d'ensemble par jour, en heure du cabinet ; samedi et dimanche absents.
     const summary = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(admin) });
-    expect(summary.json().days).toEqual([
-      { date: '2027-01-08', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' },
-      { date: '2027-01-11', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' },
-    ]);
+    expect(summary.json().days).toEqual([{ date: '2027-01-08', slots: 6, booked: 0, firstStart: '09:00', lastEnd: '12:00' }]);
     const patient = await registerPatient(ctx.app);
     expect((await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-08&to=2027-01-11`, headers: as(patient) })).statusCode).toBe(403);
 
     // 09:00 à Paris en hiver (UTC+1) = 08:00 UTC.
     const { rows } = await ctx.c.pool.query(`SELECT min(starts_at) AS first FROM slots WHERE doctor_id = $1`, [doctor]);
     expect((rows[0].first as Date).toISOString()).toBe('2027-01-04T08:00:00.000Z');
+  });
+
+  it('nouveaux horaires : ils REMPLACENT les anciens (aperçu d’abord), sans jamais toucher un rendez-vous', async () => {
+    const admin = await staffSession(ctx, 'admin');
+    const doctor = await seedDoctor(ctx.c.pool, 'UTC');
+    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: body });
+    const summary = async () =>
+      (await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctor}/slots/summary?from=2027-01-04&to=2027-01-10`, headers: as(admin) })).json().days;
+
+    // Ancien planning trop large : 09:00 à 22:00, du lundi au samedi.
+    const week = { from: '2027-01-04', to: '2027-01-10', slotMinutes: 30 };
+    await apply({ ...week, weekdays: [1, 2, 3, 4, 5, 6], ranges: [{ start: '09:00', end: '22:00' }] });
+
+    // Un patient a réservé lundi 19:00 (hors des futurs horaires), un autre lundi 10:00 (dans les horaires).
+    const slotAt = async (iso: string) =>
+      (await ctx.c.pool.query(`SELECT id FROM slots WHERE doctor_id = $1 AND starts_at = $2`, [doctor, iso])).rows[0].id as string;
+    const book = async (iso: string, firstName: string) => {
+      const p = await registerPatient(ctx.app, { firstName });
+      const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(p), payload: { slotId: await slotAt(iso), appointmentTypeId: typeId, idempotencyKey: randomUUID() } });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as string;
+    };
+    const evening = await book('2027-01-04T19:00:00.000Z', 'Samira'); // 19:00 (médecin en UTC)
+    await book('2027-01-04T10:00:00.000Z', 'Youssef'); // 10:00
+    // Un RDV annulé garde le lien vers son créneau (mardi 20:00) : le créneau sera retiré, pas supprimé.
+    const cancelledSlot = await slotAt('2027-01-05T20:00:00.000Z');
+    const cancelledBy = await registerPatient(ctx.app);
+    const cancelled = await ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(cancelledBy), payload: { slotId: cancelledSlot, appointmentTypeId: typeId, idempotencyKey: randomUUID() } });
+    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${cancelled.json().id}/cancel`, headers: as(cancelledBy), payload: {} });
+
+    // Les vrais horaires : 09:00 à 12:00 et 14:00 à 18:00, du lundi au vendredi.
+    const real = { ...week, weekdays: [1, 2, 3, 4, 5], ranges: [{ start: '09:00', end: '12:00' }, { start: '14:00', end: '18:00' }] };
+    const before = await summary();
+    const preview = (await apply({ ...real, dryRun: true })).json();
+    expect(preview).toMatchObject({ dryRun: true, created: 0, unchanged: 5 * 14, outsideCount: 1 });
+    // Lun-ven : 26 créneaux par jour avant, 14 gardés ; samedi : 26 retirés ; le RDV de 19:00 reste.
+    expect(preview.removed).toBe(5 * 26 + 26 - 5 * 14 - 1);
+    expect(preview.outside).toEqual([expect.objectContaining({ appointmentId: evening, patientFirstName: 'Samira', startsAt: '2027-01-04T19:00:00.000Z' })]);
+    expect(await summary()).toEqual(before); // l'aperçu n'a rien changé
+
+    const applied = (await apply(real)).json();
+    expect(applied).toMatchObject({ dryRun: false, removed: preview.removed, unchanged: 70, outsideCount: 1 });
+    expect(await summary()).toEqual([
+      { date: '2027-01-04', slots: 15, booked: 2, firstStart: '09:00', lastEnd: '19:30' }, // + le RDV gardé de 19:00
+      ...['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map((date) => ({ date, slots: 14, booked: 0, firstStart: '09:00', lastEnd: '18:00' })),
+    ]);
+    // Rien n'est réservable à 13:00 ni le samedi ; le créneau du RDV annulé est seulement retiré.
+    const { rows } = await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot]);
+    expect(rows[0].status).toBe('blocked');
+
+    // On rouvre le mardi soir : le créneau retiré est rouvert tel quel.
+    const reopened = (await apply({ ...real, ranges: [...real.ranges, { start: '19:00', end: '20:30' }] })).json();
+    expect(reopened.created).toBe(5 * 3 - 1 - 1); // le créneau rouvert et celui du RDV gardé ne sont pas « créés »
+    expect((await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot])).rows[0].status).toBe('open');
   });
 
   it('les créneaux réservés disparaissent de la liste des disponibilités (paginée)', async () => {
