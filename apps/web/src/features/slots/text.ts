@@ -30,7 +30,9 @@ export const slotText = localized(
     rangeEnd: 'Fin',
     addRange: 'Ajouter une plage',
     removeRange: (n: number) => `Retirer la plage ${n}`,
-    remove: 'Retirer',
+    remove: 'Retirer cette plage',
+    removeHint:
+      'Enlève cette plage du formulaire (ex. médecin présent le matin seulement). Rien n’est enregistré avant « Appliquer ces horaires ».',
     overview: 'Créneaux ouverts',
     overviewHint: (weeks: number) =>
       `Les ${weeks} prochaines semaines. Les nouveaux jours sont signalés. Détail et rendez-vous dans l’Agenda.`,
@@ -76,7 +78,8 @@ export const slotText = localized(
     rangeEnd: 'النهاية',
     addRange: 'زيد فترة',
     removeRange: (n) => `حيّد الفترة ${n}`,
-    remove: 'حيّد',
+    remove: 'حيّد هاد الفترة',
+    removeHint: 'كتحيّد هاد الفترة من الاستمارة (مثلا الطبيب كاين غير فالصباح). والو ماكيتسجل قبل « طبّق هاد الأوقات ».',
     overview: 'الأوقات المحلولة',
     overviewHint: (weeks) => `${weeks} سيمانات الجايين. الأيام الجديدة مبيّنة. التفاصيل والمواعيد فالأجندة.`,
     closed: 'حتى وقت',

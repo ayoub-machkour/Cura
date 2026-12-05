@@ -201,19 +201,23 @@ function RangesField() {
       {/* Une plage par bloc ; les blocs se placent côte à côte et passent à la ligne seulement si la place manque. */}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
         {ranges.fields.map((field, i) => (
-          <fieldset key={field.id} className="rounded-md border border-border p-3 pt-2">
-            <legend className="sr-only">{t.rangeTitle(i + 1)}</legend>
-            <div className="mb-2 flex min-h-8 items-center justify-between gap-2">
-              <span className="text-sm font-medium" aria-hidden>
-                {t.rangeTitle(i + 1)}
-              </span>
-              {ranges.fields.length > 1 && (
-                <Button variant="ghost" size="sm" onClick={() => ranges.remove(i)} aria-label={t.removeRange(i + 1)}>
-                  {t.remove}
-                </Button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 items-start gap-3">
+          <fieldset key={field.id} className="relative rounded-md border border-border p-3 pt-2">
+            {/* Titre unique du bloc (lu aussi par les lecteurs d'écran). */}
+            <legend className="float-left mb-2 flex min-h-8 items-center text-sm font-medium">{t.rangeTitle(i + 1)}</legend>
+            {/* Retire la plage du FORMULAIRE seulement : rien n'est enregistré avant « Appliquer ces horaires ». */}
+            {ranges.fields.length > 1 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute end-2 top-2"
+                onClick={() => ranges.remove(i)}
+                aria-label={t.removeRange(i + 1)}
+                title={t.removeHint}
+              >
+                {t.remove}
+              </Button>
+            )}
+            <div className="clear-both grid grid-cols-2 items-start gap-3">
               <TextField name={`ranges.${i}.start`} label={t.rangeStart} type="time" step={300} required />
               <TextField name={`ranges.${i}.end`} label={t.rangeEnd} type="time" step={300} required />
             </div>
