@@ -83,10 +83,38 @@ describe('profil et cabinet (présentation lue par les patients)', () => {
   it('lien court ou texte sans position : explication, rien d’enregistré', async () => {
     const { handlers } = profileApi();
     const { user } = renderApp('/profil-medecin', { user: USERS.doctor, handlers });
-    await user.click(await screen.findByLabelText('Lien Google Maps ou coordonnées'));
-    await user.paste('https://maps.app.goo.gl/AbCdEf123');
+    const input = await screen.findByLabelText('Lien Google Maps ou coordonnées');
+    await user.click(input);
+    await user.paste('https://share.google/e8Y4KUPOvTE68bVDn');
+    expect(screen.getByText(/Ce lien court \(share.google, maps.app.goo.gl\) ne contient pas la position/)).toBeInTheDocument();
+    await user.clear(input);
+    await user.paste('Cabinet du docteur');
     expect(screen.getByText(/Position introuvable dans ce texte/)).toBeInTheDocument();
     expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();
+    // Coordonnées copiées depuis Google Maps (clic droit) : acceptées.
+    await user.clear(input);
+    await user.paste('33.57310, -7.58984');
+    expect(await screen.findByText('Position enregistrée')).toBeInTheDocument();
+  });
+
+  it('années dans le futur ou trop anciennes, textes sans lettres : refusés avant l’envoi', async () => {
+    const { sent, handlers } = profileApi();
+    const { user } = renderApp('/profil-medecin', { user: USERS.doctor, handlers });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter une expérience' }));
+    await user.type(screen.getByRole('textbox', { name: /^Poste/ }), '1234');
+    await user.type(screen.getByRole('spinbutton', { name: 'De' }), '2080');
+    await user.type(screen.getByRole('spinbutton', { name: /^À/ }), '2099');
+    await user.click(screen.getByRole('button', { name: 'Ajouter un diplôme' }));
+    await user.type(screen.getByRole('textbox', { name: /^Diplôme/ }), 'Doctorat en médecine');
+    await user.type(screen.getByRole('spinbutton', { name: 'Année d’obtention' }), '1111');
+    await user.type(screen.getByLabelText('Ville'), '75000');
+
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le profil' }));
+    const year = new Date().getFullYear();
+    expect(await screen.findAllByText(`Année dans le futur (${year} au plus tard)`)).toHaveLength(2);
+    expect(screen.getByText('Année trop ancienne (1950 au plus tôt)')).toBeInTheDocument();
+    expect(screen.getAllByText('Écrivez un texte (des lettres)')).toHaveLength(2);
+    expect(sent).toEqual([]);
   });
 
   it('profil existant : parcours dans l’ordre, retirer un élément et la position', async () => {

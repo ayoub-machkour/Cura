@@ -20,27 +20,58 @@ const orNull = <T extends z.ZodType>(schema: T) =>
     .nullish()
     .transform((v): z.output<T> | null => (v === undefined ? null : v));
 
+/** Année en cours : une année de diplôme ou d'expérience ne peut pas être dans le futur. */
+export const currentYear = () => new Date().getFullYear();
+
 const Year = orNull(
   z
     .number({ error: "Saisissez une année" })
     .int("Année invalide")
-    .min(LIMITS.credentialYear.min, "Année invalide")
-    .max(LIMITS.credentialYear.max, "Année invalide"),
+    .min(
+      LIMITS.credentialYear.min,
+      `Année trop ancienne (${LIMITS.credentialYear.min} au plus tôt)`,
+    )
+    .refine((y) => y <= currentYear(), {
+      error: () => `Année dans le futur (${currentYear()} au plus tard)`,
+    }),
 );
+
+/**
+ * Contenu des textes du profil (lu par les patients) :
+ * - de vrais mots (au moins 2 lettres), pas « 1234 » ni « !!!! » ;
+ * - pas de caractère répété 5 fois de suite (« aaaaa », « ----- ») ;
+ * - pas de lien ni d'email : profil factuel, sans publicité (déontologie), et pas d'hameçonnage.
+ */
+const LETTER = /\p{L}/gu;
+const REPEATED = /(.)\1{4,}/u;
+const LINK = /(https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[a-z]{2,})/iu;
+const content = (v: string | null, ctx: z.RefinementCtx) => {
+  if (v === null) return;
+  if ((v.match(LETTER) ?? []).length < 2)
+    ctx.addIssue({ code: "custom", message: "Écrivez un texte (des lettres)" });
+  else if (REPEATED.test(v))
+    ctx.addIssue({ code: "custom", message: "Caractère répété trop de fois" });
+  else if (LINK.test(v))
+    ctx.addIssue({ code: "custom", message: "Pas de lien ni d’adresse email" });
+};
+/** Nom de ville : lettres, espaces, tirets, apostrophes et points (« Aït Melloul », « Sidi-Bennour »). */
+const CITY = /^[\p{L}\p{M}\s'’.-]+$/u;
 
 const optionalText = (max: number) =>
   orNull(
     z
       .string()
       .pipe(safeText(max))
-      .transform((v) => (v === "" ? null : v)),
+      .transform((v) => (v === "" ? null : v))
+      .superRefine(content),
   );
 
 const requiredText = (min: number, max: number) =>
   z
     .string({ error: "Obligatoire" })
     .pipe(safeText(max))
-    .pipe(z.string().min(min, "Trop court"));
+    .pipe(z.string().min(min, "Trop court"))
+    .superRefine(content);
 
 export const DoctorCredential = z
   .object({
@@ -57,7 +88,15 @@ export const DoctorCredential = z
     (c) =>
       c.startYear === null || c.endYear === null || c.endYear >= c.startYear,
     { error: "L’année de fin précède l’année de début", path: ["endYear"] },
-  );
+  )
+  .refine((c) => c.kind !== "experience" || c.startYear !== null, {
+    error: "Indiquez l’année de début",
+    path: ["startYear"],
+  })
+  .refine((c) => c.kind !== "diploma" || c.endYear === null, {
+    error: "Un diplôme n’a qu’une année d’obtention",
+    path: ["endYear"],
+  });
 export type DoctorCredential = z.infer<typeof DoctorCredential>;
 
 /** Position exacte du cabinet (degrés décimaux, 6 décimales : environ 10 cm). */
@@ -73,10 +112,13 @@ export const CabinetInfo = z
       (v) => v === null || v.length >= LIMITS.cabinetAddress.min,
       { error: "Adresse trop courte" },
     ),
-    city: optionalText(LIMITS.cabinetCity.max).refine(
-      (v) => v === null || v.length >= LIMITS.cabinetCity.min,
-      { error: "Ville trop courte" },
-    ),
+    city: optionalText(LIMITS.cabinetCity.max)
+      .refine((v) => v === null || v.length >= LIMITS.cabinetCity.min, {
+        error: "Ville trop courte",
+      })
+      .refine((v) => v === null || CITY.test(v), {
+        error: "Nom de ville : lettres uniquement",
+      }),
     /** « 3e étage, porte de gauche », « parking dans la cour »… */
     accessInfo: optionalText(LIMITS.cabinetAccessInfo.max),
     phone: orNull(PhoneE164),

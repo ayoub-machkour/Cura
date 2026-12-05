@@ -80,7 +80,7 @@ describe('profil du médecin', () => {
     expect((await save(null, PROFILE)).statusCode).toBe(401);
   });
 
-  it('validation : HTML, années incohérentes, langue inconnue, position incomplète, trop d’éléments → 400, rien d’enregistré', async () => {
+  it('validation : HTML, années incohérentes ou futures, textes sans mots, liens, langue inconnue, position incomplète, trop d’éléments → 400, rien d’enregistré', async () => {
     const invalid = [
       { ...PROFILE, bio: '<script>alert(1)</script>' },
       { ...PROFILE, credentials: [{ ...PROFILE.credentials[1], startYear: 2014, endYear: 2009 }] },
@@ -90,6 +90,12 @@ describe('profil du médecin', () => {
       { ...PROFILE, cabinet: { ...PROFILE.cabinet, phone: '0612' } },
       { ...PROFILE, credentials: Array.from({ length: 21 }, () => PROFILE.credentials[0]) },
       { ...PROFILE, rating: 5 },
+      // Années futures ou absurdes, textes sans mots, liens (publicité) : refusés par le serveur aussi.
+      { ...PROFILE, credentials: [{ ...PROFILE.credentials[1], startYear: 2080, endYear: 2099 }] },
+      { ...PROFILE, credentials: [{ ...PROFILE.credentials[0], startYear: 1111 }] },
+      { ...PROFILE, credentials: [{ ...PROFILE.credentials[1], title: '9999' }] },
+      { ...PROFILE, bio: 'Prenez rendez-vous sur www.mon-cabinet.ma' },
+      { ...PROFILE, cabinet: { ...PROFILE.cabinet, city: '75000' } },
     ];
     for (const body of invalid) expect((await save(doctor, body)).statusCode).toBe(400);
     expect((await read()).json().updatedAt).toBeNull();

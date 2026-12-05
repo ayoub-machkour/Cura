@@ -36,10 +36,11 @@ export const profileText = localized(
     phone: 'Téléphone du cabinet',
     location: 'Position exacte (itinéraire)',
     locationHint:
-      'Collez le lien Google Maps du cabinet (bouton « Partager » puis « Copier le lien », ouvert dans le navigateur) ou ses coordonnées (33.5731, -7.5898).',
+      'Le plus simple et le plus précis : dans Google Maps, faites un clic droit sur le cabinet (sur téléphone : appui long), puis cliquez sur les coordonnées affichées en premier (ex. 33.57310, -7.58984) : elles sont copiées, collez-les ici. Un lien Google Maps complet (google.com/maps/…) fonctionne aussi.',
     locationInput: 'Lien Google Maps ou coordonnées',
-    locationNotFound:
-      'Position introuvable dans ce texte. Un lien court (maps.app.goo.gl) doit d’abord être ouvert : copiez ensuite l’adresse affichée par le navigateur.',
+    locationNotFound: 'Position introuvable dans ce texte. Collez des coordonnées (33.57310, -7.58984) ou un lien google.com/maps complet.',
+    shortLink:
+      'Ce lien court (share.google, maps.app.goo.gl) ne contient pas la position. Dans Google Maps, faites un clic droit sur le cabinet, cliquez sur les coordonnées, puis collez-les ici.',
     useHere: 'Utiliser ma position actuelle',
     useHereHint: 'Seulement si vous êtes au cabinet.',
     geoFailed:
@@ -88,10 +89,11 @@ export const profileText = localized(
     phone: 'تيليفون العيادة',
     location: 'البلاصة بالضبط (الطريق)',
     locationHint:
-      'لصق الرابط ديال Google Maps ديال العيادة (« Partager » ومن بعد « Copier le lien »، محلول فالمتصفح) ولا الإحداثيات (33.5731, -7.5898).',
+      'الطريقة الساهلة والدقيقة: فGoogle Maps، دير كليك يمين على العيادة (فالتيليفون: ضغطة طويلة)، ومن بعد كليكي على الإحداثيات اللي كيبانو اللولين (مثلا 33.57310, -7.58984): كيتنسخو، لصقهم هنا. الرابط الكامل ديال Google Maps (google.com/maps/…) حتى هو كيخدم.',
     locationInput: 'رابط Google Maps ولا الإحداثيات',
-    locationNotFound:
-      'مالقيناش البلاصة فهاد النص. الرابط القصير (maps.app.goo.gl) خاصو يتحل الأول: من بعد نسخ العنوان اللي كيبان فالمتصفح.',
+    locationNotFound: 'مالقيناش البلاصة فهاد النص. لصق الإحداثيات (33.57310, -7.58984) ولا رابط google.com/maps كامل.',
+    shortLink:
+      'هاد الرابط القصير (share.google، maps.app.goo.gl) مافيهش البلاصة. فGoogle Maps، دير كليك يمين على العيادة، كليكي على الإحداثيات، ومن بعد لصقهم هنا.',
     useHere: 'استعمل البلاصة ديالي دابا',
     useHereHint: 'غير إلا كنتي فالعيادة.',
     geoFailed: 'ماقدرناش نلقاو البلاصة. فالحاسوب، شعل الموقع فWindows (الإعدادات، الخصوصية، الموقع) وعاود جرب؛ ولا لصق رابط Google Maps.',

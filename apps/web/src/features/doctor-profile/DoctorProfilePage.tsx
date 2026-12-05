@@ -8,6 +8,7 @@
  */
 import {
   CREDENTIAL_KINDS,
+  currentYear,
   type CredentialKindValue,
   DOCTOR_LANGUAGES,
   type DoctorDto,
@@ -113,10 +114,22 @@ function ProfileForm({ doctor, profile }: { doctor: DoctorDto; profile: DoctorPr
 
         <Section title={t.cabinet}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField name="cabinet.address" label={t.address} hint={t.addressHint} className="sm:col-span-2" />
-            <TextField name="cabinet.city" label={t.city} />
+            <TextField
+              name="cabinet.address"
+              label={t.address}
+              hint={t.addressHint}
+              maxLength={LIMITS.cabinetAddress.max}
+              className="sm:col-span-2"
+            />
+            <TextField name="cabinet.city" label={t.city} maxLength={LIMITS.cabinetCity.max} />
             <PhoneField name="cabinet.phone" label={t.phone} />
-            <TextField name="cabinet.accessInfo" label={t.access} hint={t.accessHint} className="sm:col-span-2" />
+            <TextField
+              name="cabinet.accessInfo"
+              label={t.access}
+              hint={t.accessHint}
+              maxLength={LIMITS.cabinetAccessInfo.max}
+              className="sm:col-span-2"
+            />
           </div>
           <LocationField />
         </Section>
@@ -221,14 +234,30 @@ function Career() {
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField name={`credentials.${i}.title`} label={diploma ? t.diplomaTitle : t.experienceTitle} required />
-                  <TextField name={`credentials.${i}.institution`} label={t.institution} />
+                  <TextField
+                    name={`credentials.${i}.title`}
+                    label={diploma ? t.diplomaTitle : t.experienceTitle}
+                    required
+                    maxLength={LIMITS.credentialTitle.max}
+                  />
+                  <TextField name={`credentials.${i}.institution`} label={t.institution} maxLength={LIMITS.credentialInstitution.max} />
                   {diploma ? (
-                    <NumberField name={`credentials.${i}.startYear`} label={t.diplomaYear} min={LIMITS.credentialYear.min} />
+                    <NumberField
+                      name={`credentials.${i}.startYear`}
+                      label={t.diplomaYear}
+                      min={LIMITS.credentialYear.min}
+                      max={currentYear()}
+                    />
                   ) : (
                     <div className="grid grid-cols-2 gap-4">
-                      <NumberField name={`credentials.${i}.startYear`} label={t.from} min={LIMITS.credentialYear.min} />
-                      <NumberField name={`credentials.${i}.endYear`} label={t.to} hint={t.toHint} min={LIMITS.credentialYear.min} />
+                      <NumberField name={`credentials.${i}.startYear`} label={t.from} min={LIMITS.credentialYear.min} max={currentYear()} />
+                      <NumberField
+                        name={`credentials.${i}.endYear`}
+                        label={t.to}
+                        hint={t.toHint}
+                        min={LIMITS.credentialYear.min}
+                        max={currentYear()}
+                      />
                     </div>
                   )}
                 </div>
@@ -256,7 +285,9 @@ function LocationField() {
     setText(value);
     if (value.trim() === '') return setProblem(null);
     const found = parseLocation(value);
-    setProblem(found ? null : t.locationNotFound);
+    // Liens courts : la position n'y figure pas (il faudrait les ouvrir, ce que la page ne peut pas faire).
+    const short = /(share\.google|goo\.gl)\//i.test(value);
+    setProblem(found ? null : short ? t.shortLink : t.locationNotFound);
     if (found) {
       field.onChange(found);
       setText('');
