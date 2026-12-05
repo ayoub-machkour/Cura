@@ -3,6 +3,7 @@ export const keys = {
   queue: (doctorId: string) => ['doctor', doctorId, 'queue'] as const,
   agenda: (doctorId: string, from: string, to: string) => ['doctor', doctorId, 'agenda', from, to] as const,
   slots: (doctorId: string, from: string, to: string) => ['doctor', doctorId, 'slots', from, to] as const,
+  slotSummary: (doctorId: string, from: string, to: string) => ['doctor', doctorId, 'slot-summary', from, to] as const,
   /** Tout ce qui concerne un médecin (file, agenda, créneaux). */
   doctor: (doctorId: string) => ['doctor', doctorId] as const,
   appointmentTypes: (doctorId: string | null) => ['appointment-types', doctorId] as const,
