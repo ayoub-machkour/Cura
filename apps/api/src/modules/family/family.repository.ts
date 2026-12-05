@@ -79,7 +79,7 @@ export class FamilyRepository {
   async listDependents(userId: string): Promise<DependentRecord[]> {
     const { rows } = await this.pool.query<DependentRecord>(
       `SELECT p.id, p.first_name AS "firstName", p.last_name AS "lastName", p.birth_date AS "birthDate", p.sex,
-              p.phone, p.email::text AS email, p.national_id AS "nationalId", p.created_at AS "createdAt",
+              p.phone, p.email::text AS email, p.national_id AS "nationalId", p.coverage, p.created_at AS "createdAt",
               g.relationship
          FROM patient_guardians g
          JOIN patients p ON p.id = g.patient_id AND p.deleted_at IS NULL

@@ -58,6 +58,15 @@ describe('contenu de l’email de rappel', () => {
     expect(noLocation.html).not.toContain('Itinéraire');
   });
 
+  it('couverture connue : rappel d’apporter la carte et la feuille de soins ; rien sans couverture', () => {
+    const cnss = buildReminderEmail({ ...base, coverage: 'cnss' });
+    expect(cnss.text).toContain('N’oubliez pas votre carte CNSS (AMO) et votre feuille de soins.');
+    expect(cnss.html).toContain('N’oubliez pas votre carte CNSS (AMO)');
+    expect(buildReminderEmail({ ...base, coverage: 'private' }).text).toContain('votre attestation d’assurance');
+    expect(buildReminderEmail({ ...base, coverage: 'cnops' }, 'ar').text).toContain('ما تنساش البطاقة ديال CNOPS وورقة العلاج.');
+    for (const coverage of [null, 'none'] as const) expect(buildReminderEmail({ ...base, coverage }).text).not.toContain('N’oubliez pas');
+  });
+
   it('échappe toute valeur insérée dans le HTML', () => {
     const email = buildReminderEmail({ ...base, clinicName: 'Cabinet <b>"Cura"</b>', serviceLabel: 'Soin & suivi' });
     expect(email.html).toContain('Cabinet &lt;b&gt;&quot;Cura&quot;&lt;/b&gt;');
@@ -116,6 +125,11 @@ describe('contenu de la notification push', () => {
     const content = push();
     expect(JSON.stringify(content)).not.toContain('Consultation');
     expect(content.data).toEqual({ type: 'appointment_reminder', appointmentId: AID, kind: 'day_before', canConfirm: true });
+  });
+
+  it('couverture connue : la notification rappelle aussi la carte', () => {
+    expect(push({ coverage: 'cnops' }).body).toBe('Yasmine : demain à 10:00 avec Dr Alaoui\nN’oubliez pas votre carte CNOPS et votre feuille de soins.');
+    expect(push({ coverage: 'none' }).body).toBe('Yasmine : demain à 10:00 avec Dr Alaoui');
   });
 
   it('RDV déjà confirmé : catégorie sans bouton « Confirmer »', () => {

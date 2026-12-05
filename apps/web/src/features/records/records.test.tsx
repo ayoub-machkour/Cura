@@ -14,6 +14,7 @@ const person = (n: number, over: Partial<PatientDto> = {}): PatientDto => ({
   phone: '+212612345678',
   email: null,
   nationalId: null,
+  coverage: null,
   createdAt: '2030-01-01T00:00:00Z',
   ...over,
 });

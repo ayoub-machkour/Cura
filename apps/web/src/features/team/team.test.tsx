@@ -204,6 +204,7 @@ describe('stagiaire sur un dossier patient', () => {
       phone: '+212612345678',
       email: null,
       nationalId: null,
+      coverage: null,
       createdAt: '2030-01-01T00:00:00Z',
     };
     renderApp(`/patients/${patient.id}`, {

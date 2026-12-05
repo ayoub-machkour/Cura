@@ -7,7 +7,7 @@
  * - Version texte fournie pour les messageries sans HTML.
  * - Dans la langue du destinataire (français ou darija en lettres arabes, de droite à gauche).
  */
-import type { Locale } from '@cura/shared';
+import { labelsFor, type Locale, type PatientCoverageValue } from '@cura/shared';
 
 export interface ReminderEmailInput {
   clinicName: string;
@@ -26,6 +26,20 @@ export interface ReminderEmailInput {
   cabinetAddress?: string | null;
   /** Liens d'itinéraire (Google Maps, Waze) vers le cabinet : seulement si sa position exacte est connue. */
   directions?: { googleMaps: string; waze: string } | null;
+  /** Couverture du patient : rappel d'apporter sa carte et sa feuille de soins. */
+  coverage?: PatientCoverageValue | null;
+}
+
+/** « N'oubliez pas votre carte CNSS et votre feuille de soins » ; rien sans couverture connue. */
+export function papersReminder(coverage: PatientCoverageValue | null | undefined, locale: Locale = 'fr'): string | null {
+  if (!coverage || coverage === 'none') return null;
+  const label = labelsFor(locale).coverage[coverage];
+  if (locale === 'ar') {
+    return coverage === 'private' ? 'ما تنساش شهادة التأمين وورقة العلاج.' : `ما تنساش البطاقة ديال ${label} وورقة العلاج.`;
+  }
+  return coverage === 'private'
+    ? 'N’oubliez pas votre attestation d’assurance et votre feuille de soins.'
+    : `N’oubliez pas votre carte ${label} et votre feuille de soins.`;
 }
 
 export interface RenderedEmail {
@@ -116,6 +130,7 @@ export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = '
   const patient = `${input.patientFirstName} ${input.patientLastName}`;
 
   const subject = t.subject(input.patientFirstName, when, time, doctor);
+  const papers = papersReminder(input.coverage, locale);
 
   const text = [
     t.hello,
@@ -127,6 +142,7 @@ export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = '
     `  ${t.reason} : ${input.serviceLabel}`,
     ...(input.cabinetAddress ? [`  ${t.address} : ${input.cabinetAddress}`] : []),
     ...(input.directions ? [``, `${t.directions} : Google Maps ${input.directions.googleMaps}`, `${t.directions} : Waze ${input.directions.waze}`] : []),
+    ...(papers ? [``, papers] : []),
     ``,
     ...(input.confirmUrl ? [`${t.confirmText} : ${input.confirmUrl}`] : [t.confirmedText]),
     `${t.cancelText} : ${input.cancelUrl}`,
@@ -165,7 +181,7 @@ export function buildReminderEmail(input: ReminderEmailInput, locale: Locale = '
 <p><span style="color:#52606d">${e(t.directions)} :</span>${button(input.directions.googleMaps, 'Google Maps', '#334e68')}${button(input.directions.waze, 'Waze', '#334e68')}</p>`
       : ''
   }
-<p>${
+${papers ? `<p style="padding:10px 12px;border-radius:8px;background:#fff7e6">${e(papers)}</p>\n` : ''}<p>${
     input.confirmUrl
       ? button(input.confirmUrl, t.confirm, '#16a34a')
       : `<span style="color:#16a34a;font-weight:600">${e(t.confirmed)}</span><br>`

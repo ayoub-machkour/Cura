@@ -181,6 +181,15 @@ describe('envoi', () => {
     expect(h2.html).toContain('href="https://waze.com/ul?ll=33.573109,-7.589843&amp;navigate=yes"');
   });
 
+  it('patient couvert par la CNSS : le rappel lui dit d’apporter sa carte et sa feuille de soins', async () => {
+    const patient = await registerPatient(ctx.app);
+    await ctx.app.inject({ method: 'PATCH', url: '/api/v1/patients/me', headers: as(patient), payload: { coverage: 'cnss' } });
+    await bookAs(patient);
+    at(DAY_BEFORE);
+    await dispatcher.tick();
+    expect(ctx.email.sent[0]!.text).toContain('N’oubliez pas votre carte CNSS (AMO) et votre feuille de soins.');
+  });
+
   it('enfant d’un compte famille : c’est le papa qui reçoit le rappel, au prénom de l’enfant', async () => {
     const papa = await registerPatient(ctx.app);
     const child = (

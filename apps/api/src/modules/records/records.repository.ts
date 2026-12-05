@@ -30,7 +30,7 @@ const MAX_CANDIDATES = 5;
 const patientJson = (alias: string) => `json_build_object(
   'id', ${alias}.id, 'firstName', ${alias}.first_name, 'lastName', ${alias}.last_name,
   'birthDate', to_char(${alias}.birth_date, 'YYYY-MM-DD'), 'sex', ${alias}.sex, 'phone', ${alias}.phone,
-  'email', ${alias}.email::text, 'nationalId', ${alias}.national_id, 'createdAt', ${alias}.created_at)`;
+  'email', ${alias}.email::text, 'nationalId', ${alias}.national_id, 'coverage', ${alias}.coverage, 'createdAt', ${alias}.created_at)`;
 
 export class RecordsRepository {
   constructor(private readonly pool: Pool) {}
@@ -210,7 +210,8 @@ export class RecordsRepository {
       `UPDATE patients t SET
           email = COALESCE(t.email, s.email),
           sex = COALESCE(t.sex, s.sex),
-          national_id = COALESCE(t.national_id, s.national_id)
+          national_id = COALESCE(t.national_id, s.national_id),
+          coverage = COALESCE(t.coverage, s.coverage)
          FROM patients s
         WHERE t.id = $2 AND s.id = $1`,
       [sourceId, targetId],

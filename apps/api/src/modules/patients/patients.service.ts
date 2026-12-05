@@ -23,6 +23,7 @@ export function toPatientDto(p: PatientRecord): PatientDto {
     phone: p.phone,
     email: p.email,
     nationalId: p.nationalId,
+    coverage: p.coverage,
     createdAt: p.createdAt.toISOString(),
   };
 }

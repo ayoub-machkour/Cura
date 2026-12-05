@@ -16,6 +16,25 @@ beforeEach(async () => {
 const newPatient = { firstName: 'Youssef', lastName: 'Haddad', birthDate: '1985-07-20', phone: '+212612345678', nationalId: 'AB123456' };
 
 describe('dossiers patients (cabinet)', () => {
+  it('couverture (type seulement) : saisie par le cabinet, modifiable par le patient, valeur hors liste refusée', async () => {
+    const created = await ctx.app.inject({ method: 'POST', url: '/api/v1/patients', headers: as(secretary), payload: { ...newPatient, coverage: 'cnops' } });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().coverage).toBe('cnops');
+    const id = created.json().id;
+    const bad = await ctx.app.inject({ method: 'PATCH', url: `/api/v1/patients/${id}`, headers: as(secretary), payload: { coverage: 'sécu' } });
+    expect(bad.statusCode).toBe(400);
+    const none = await ctx.app.inject({ method: 'PATCH', url: `/api/v1/patients/${id}`, headers: as(secretary), payload: { coverage: 'none' } });
+    expect(none.json().coverage).toBe('none');
+    const cleared = await ctx.app.inject({ method: 'PATCH', url: `/api/v1/patients/${id}`, headers: as(secretary), payload: { coverage: null } });
+    expect(cleared.json().coverage).toBeNull();
+
+    const patient = await registerPatient(ctx.app);
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/patients/me', headers: as(patient) })).json().coverage).toBeNull();
+    const mine = await ctx.app.inject({ method: 'PATCH', url: '/api/v1/patients/me', headers: as(patient), payload: { coverage: 'cnss' } });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json().coverage).toBe('cnss');
+  });
+
   it('crée, consulte et modifie un patient', async () => {
     const created = await ctx.app.inject({ method: 'POST', url: '/api/v1/patients', headers: as(secretary), payload: newPatient });
     expect(created.statusCode).toBe(201);

@@ -1,3 +1,4 @@
+import type { PatientCoverageValue } from '@cura/shared';
 import type { Pool } from 'pg';
 import { ConflictError } from '../../common/errors';
 import { type Db, isConstraintViolation } from '../../infra/db/transaction';
@@ -11,6 +12,7 @@ export interface PatientRecord {
   phone: string;
   email: string | null;
   nationalId: string | null;
+  coverage: PatientCoverageValue | null;
   createdAt: Date;
 }
 
@@ -22,13 +24,14 @@ export interface NewPatient {
   phone: string;
   email?: string | null;
   nationalId?: string | null;
+  coverage?: PatientCoverageValue | null;
 }
 
 export type PatientChanges = Partial<NewPatient>;
 
 const COLUMNS = `
   id, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate", sex,
-  phone, email::text AS email, national_id AS "nationalId", created_at AS "createdAt"`;
+  phone, email::text AS email, national_id AS "nationalId", coverage, created_at AS "createdAt"`;
 
 /** Liste blanche champ DTO → colonne : seule source des noms de colonnes dynamiques (aucune injection possible). */
 const UPDATABLE: Record<keyof PatientChanges, string> = {
@@ -39,6 +42,7 @@ const UPDATABLE: Record<keyof PatientChanges, string> = {
   phone: 'phone',
   email: 'email',
   nationalId: 'national_id',
+  coverage: 'coverage',
 };
 
 function translate(err: unknown): never {
@@ -63,10 +67,10 @@ export class PatientsRepository {
   async create(input: NewPatient, db: Db = this.pool): Promise<PatientRecord> {
     try {
       const { rows } = await db.query<PatientRecord>(
-        `INSERT INTO patients (first_name, last_name, birth_date, sex, phone, email, national_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO patients (first_name, last_name, birth_date, sex, phone, email, national_id, coverage)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING ${COLUMNS}`,
-        [input.firstName, input.lastName, input.birthDate, input.sex ?? null, input.phone, input.email ?? null, input.nationalId ?? null],
+        [input.firstName, input.lastName, input.birthDate, input.sex ?? null, input.phone, input.email ?? null, input.nationalId ?? null, input.coverage ?? null],
       );
       return rows[0]!;
     } catch (err) {

@@ -65,6 +65,7 @@ const AMINA: PatientDto = {
   phone: '+212612345679',
   email: null,
   nationalId: null,
+  coverage: null,
   createdAt: '2030-01-01T00:00:00Z',
 };
 

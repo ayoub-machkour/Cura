@@ -6,8 +6,8 @@
  * Les boutons « Confirmer / Annuler » (catégorie) sont gérés par l'application, qui appelle
  * l'API authentifiée : aucun secret dans la notification.
  */
-import type { Locale, ReminderPushData } from '@cura/shared';
-import { formatReminderTime, relativeDayLabel } from './reminder-email';
+import type { Locale, PatientCoverageValue, ReminderPushData } from '@cura/shared';
+import { formatReminderTime, papersReminder, relativeDayLabel } from './reminder-email';
 
 export interface ReminderPushInput {
   appointmentId: string;
@@ -18,6 +18,7 @@ export interface ReminderPushInput {
   timezone: string;
   now: Date;
   canConfirm: boolean;
+  coverage?: PatientCoverageValue | null;
 }
 
 export interface ReminderPushContent {
@@ -34,11 +35,13 @@ export function buildReminderPush(input: ReminderPushInput, locale: Locale = 'fr
   const time = formatReminderTime(input.startsAt, input.timezone, locale);
   const when = relativeDayLabel(input.startsAt, input.now, input.timezone, locale);
   const ar = locale === 'ar';
+  const papers = papersReminder(input.coverage, locale);
+  const body = ar
+    ? `${input.patientFirstName}: ${when} على ${time} مع الدكتور ${input.doctorLastName}`
+    : `${input.patientFirstName} : ${when} à ${time} avec Dr ${input.doctorLastName}`;
   return {
     title: ar ? 'تذكير بالموعد' : 'Rappel de rendez-vous',
-    body: ar
-      ? `${input.patientFirstName}: ${when} على ${time} مع الدكتور ${input.doctorLastName}`
-      : `${input.patientFirstName} : ${when} à ${time} avec Dr ${input.doctorLastName}`,
+    body: papers ? `${body}\n${papers}` : body,
     data: { type: 'appointment_reminder', appointmentId: input.appointmentId, kind: input.kind, canConfirm: input.canConfirm },
     ...(input.canConfirm ? { categoryId: 'appointment_reminder' as const } : {}),
     channelId: 'reminders',

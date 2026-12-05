@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LIMITS, SEXES } from "../constraints";
+import { LIMITS, PATIENT_COVERAGES, SEXES } from "../constraints";
 import {
   BirthDate,
   Email,
@@ -13,6 +13,10 @@ import {
 } from "../primitives";
 
 export const Sex = z.enum(SEXES, { error: "Choisissez Femme ou Homme" });
+/** Couverture médicale (CNOPS, CNSS…) ou « aucune ». */
+export const Coverage = z.enum(PATIENT_COVERAGES, {
+  error: "Choisissez une couverture de la liste",
+});
 
 export const CreatePatientRequest = z.object({
   firstName: PersonName,
@@ -22,6 +26,7 @@ export const CreatePatientRequest = z.object({
   phone: PhoneE164,
   email: Email.optional(),
   nationalId: NationalId.optional(),
+  coverage: Coverage.optional(),
 });
 export type CreatePatientRequest = z.infer<typeof CreatePatientRequest>;
 
@@ -35,6 +40,7 @@ export const UpdatePatientRequest = z
     phone: PhoneE164,
     email: Email.nullable(),
     nationalId: NationalId.nullable(),
+    coverage: Coverage.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, {
@@ -44,7 +50,11 @@ export type UpdatePatientRequest = z.infer<typeof UpdatePatientRequest>;
 
 /** Ce qu'un patient peut modifier lui-même depuis l'app. */
 export const UpdateMyProfileRequest = z
-  .object({ phone: PhoneE164, email: Email.nullable() })
+  .object({
+    phone: PhoneE164,
+    email: Email.nullable(),
+    coverage: Coverage.nullable(),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0, {
     error: "Aucun champ à modifier",
@@ -70,6 +80,7 @@ export const PatientDto = z.object({
   phone: z.string(),
   email: z.string().nullable(),
   nationalId: z.string().nullable(),
+  coverage: Coverage.nullable(),
   createdAt: IsoDateTime,
 });
 export type PatientDto = z.infer<typeof PatientDto>;

@@ -84,6 +84,17 @@ export const INSURANCE_LABELS: Record<InsuranceValue, string> = {
   private: "Assurances privées",
 };
 
+/**
+ * Couverture du patient : les mêmes que celles acceptées par le médecin, ou aucune.
+ * Le type seulement, jamais le numéro d'immatriculation. Miroir de ck_patients_coverage.
+ */
+export const PATIENT_COVERAGES = [...INSURANCES, "none"] as const;
+export type PatientCoverageValue = (typeof PATIENT_COVERAGES)[number];
+export const COVERAGE_LABELS: Record<PatientCoverageValue, string> = {
+  ...INSURANCE_LABELS,
+  none: "Aucune couverture",
+};
+
 /** Parcours du médecin : diplôme (faculté, année) ou expérience (poste, lieu, période). */
 export const CREDENTIAL_KINDS = ["diploma", "experience"] as const;
 export type CredentialKindValue = (typeof CREDENTIAL_KINDS)[number];

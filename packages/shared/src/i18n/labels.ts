@@ -5,6 +5,7 @@ import {
   DOCTOR_LANGUAGE_LABELS,
   DOCUMENT_CATEGORY_LABELS,
   INSURANCE_LABELS,
+  COVERAGE_LABELS,
   FAMILY_RELATIVE_LABELS,
   HEALTH_ENTRY_LABELS,
   RELATIONSHIP_LABELS,
@@ -27,6 +28,7 @@ const fr = {
   documentCategory: DOCUMENT_CATEGORY_LABELS,
   language: DOCTOR_LANGUAGE_LABELS,
   insurance: INSURANCE_LABELS,
+  coverage: COVERAGE_LABELS,
   credentialKind: { diploma: "Diplôme", experience: "Expérience" },
 };
 export type SharedLabels = typeof fr;
@@ -114,6 +116,14 @@ const ar: SharedLabels = {
     amo_tadamon: "أمو تضامن",
     far: "تعاضدية القوات المسلحة",
     private: "التأمينات الخاصة",
+  },
+  coverage: {
+    cnops: "CNOPS",
+    cnss: "CNSS (AMO)",
+    amo_tadamon: "أمو تضامن",
+    far: "تعاضدية القوات المسلحة",
+    private: "التأمينات الخاصة",
+    none: "حتى تغطية",
   },
   credentialKind: { diploma: "دبلوم", experience: "تجربة" },
 };

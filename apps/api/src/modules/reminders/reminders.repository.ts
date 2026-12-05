@@ -2,7 +2,7 @@
  * Rappels de RDV. SQL uniquement.
  */
 import type { Pool } from 'pg';
-import type { AppointmentStatus, Locale } from '@cura/shared';
+import type { AppointmentStatus, Locale, PatientCoverageValue } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 import type { DeliverableToken } from '../push/push.repository';
 
@@ -33,6 +33,8 @@ export interface ReminderContext {
   serviceLabel: string;
   /** Adresse du cabinet (« adresse, ville ») si le médecin l'a renseignée. */
   cabinetAddress: string | null;
+  /** Couverture du patient : rappel d'apporter sa carte et sa feuille de soins. */
+  coverage: PatientCoverageValue | null;
   /** Position exacte du cabinet (lien d'itinéraire), si renseignée. */
   cabinetLocation: { latitude: number; longitude: number } | null;
   /** Destinataires, chacun avec sa langue (celle de son compte ; email du dossier : celle du patient). */
@@ -111,7 +113,7 @@ export class RemindersRepository {
     type Row = Omit<ReminderContext, 'emails' | 'pushTokens' | 'cabinetLocation'> & { patientId: string; latitude: number | null; longitude: number | null };
     const { rows } = await this.pool.query<Row>(
       `SELECT a.id AS "appointmentId", a.status, a.starts_at AS "startsAt", a.patient_id AS "patientId",
-              p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
+              p.first_name AS "patientFirstName", p.last_name AS "patientLastName", p.coverage,
               d.last_name AS "doctorLastName", d.timezone, t.label AS "serviceLabel",
               CASE WHEN dp.cabinet_address IS NULL THEN NULL
                    ELSE concat_ws(', ', dp.cabinet_address, dp.cabinet_city) END AS "cabinetAddress",

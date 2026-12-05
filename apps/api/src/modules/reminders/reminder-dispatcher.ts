@@ -143,6 +143,7 @@ export class ReminderDispatcher {
         manageUrl: `${this.deps.config.appPublicUrl}/rendez-vous`,
         cabinetAddress: ctx.cabinetAddress,
         directions: ctx.cabinetLocation && directionsLinks(ctx.cabinetLocation),
+        coverage: ctx.coverage,
       };
       // Chaque destinataire dans sa langue (français ou darija).
       const messages = new Map<Locale, RenderedEmail>();
@@ -184,6 +185,7 @@ export class ReminderDispatcher {
           timezone: ctx.timezone,
           now,
           canConfirm: ctx.status === 'scheduled',
+          coverage: ctx.coverage,
         };
         try {
           const tickets = await this.deps.push.send(devices.map((d) => ({ to: d.token, ...buildReminderPush(pushInput, d.locale) })));
