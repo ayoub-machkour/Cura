@@ -77,6 +77,21 @@ export function sessionHandlers(user: UserDto | null) {
     // Fiche patient : sans lien famille sauf si le test en déclare.
     http.get(api('/patients/:id/family'), () => HttpResponse.json({ managedBy: [], manages: [] })),
     http.get(api('/patients/:id/app-access'), () => HttpResponse.json({ entries: [], pendingCode: null })),
+    // Profil du médecin (couvertures acceptées, lu à la réservation) : vide sauf si le test en déclare.
+    http.get(api('/public/doctors/:id/profile'), ({ params }) =>
+      HttpResponse.json({
+        doctorId: params.id,
+        firstName: '',
+        lastName: '',
+        specialty: '',
+        bio: null,
+        languages: [],
+        insurances: [],
+        credentials: [],
+        cabinet: { address: null, city: null, accessInfo: null, phone: null, location: null },
+        updatedAt: null,
+      }),
+    ),
     // Profil santé (médecin) : vide sauf si le test en déclare.
     http.get(api('/patients/:id/health'), ({ params }) =>
       HttpResponse.json({

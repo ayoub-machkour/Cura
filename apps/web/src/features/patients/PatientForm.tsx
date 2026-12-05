@@ -1,4 +1,4 @@
-import { CreatePatientRequest, type PatientDto, sexOptionsFor } from '@cura/shared';
+import { CreatePatientRequest, labelsFor, PATIENT_COVERAGES, type PatientDto, sexOptionsFor } from '@cura/shared';
 import { Form, PhoneField, SelectField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { useCreatePatient } from './api';
@@ -25,7 +25,16 @@ export function PatientFields() {
         <PhoneField name="phone" label={t.phone} required />
         <TextField name="email" label={t.email} type="email" autoComplete="off" hint={t.emailHint} />
       </div>
-      <TextField name="nationalId" label={t.nationalId} autoComplete="off" hint={tc.optional} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="nationalId" label={t.nationalId} autoComplete="off" hint={tc.optional} />
+        <SelectField
+          name="coverage"
+          label={t.coverage}
+          hint={t.coverageHint}
+          options={PATIENT_COVERAGES.map((c) => ({ value: c, label: labelsFor(locale).coverage[c] }))}
+          placeholder={t.unspecified}
+        />
+      </div>
     </>
   );
 }
@@ -45,7 +54,16 @@ export function CreatePatientForm({
   const tc = useText(commonText);
   const [lastName = '', ...first] = (initialName ?? '').trim().split(/\s+/);
   const form = useZodForm(CreatePatientRequest, {
-    defaultValues: { firstName: first.join(' '), lastName, birthDate: '', phone: '', email: '', nationalId: '', sex: undefined },
+    defaultValues: {
+      firstName: first.join(' '),
+      lastName,
+      birthDate: '',
+      phone: '',
+      email: '',
+      nationalId: '',
+      sex: undefined,
+      coverage: undefined,
+    },
   });
   return (
     <Form form={form} onSubmit={async (values) => onCreated(await create.mutateAsync(values))}>

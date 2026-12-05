@@ -93,12 +93,16 @@ describe('liste des patients', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Patient Nom2' })).not.toBeInTheDocument());
   });
 
-  it('nouveau patient → ouvre directement son dossier', async () => {
+  it('nouveau patient (avec sa couverture) → ouvre directement son dossier', async () => {
+    let created: Record<string, unknown> | undefined;
     const { user, router } = renderApp('/patients', {
       user: USERS.secretary,
       handlers: [
         http.get(api('/patients'), () => HttpResponse.json(page([]))),
-        http.post(api('/patients'), () => HttpResponse.json(AMINA, { status: 201 })),
+        http.post(api('/patients'), async ({ request }) => {
+          created = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...AMINA, coverage: 'cnss' }, { status: 201 });
+        }),
         ...recordHandlers(),
       ],
     });
@@ -108,8 +112,10 @@ describe('liste des patients', () => {
     await user.type(within(dialog).getByLabelText(/^Nom/), 'Amrani');
     await user.type(within(dialog).getByLabelText(/^Date de naissance/), '1990-04-12');
     await user.type(within(dialog).getByLabelText(/^Téléphone/), '0612345678');
+    await user.selectOptions(within(dialog).getByLabelText(/^Couverture/), 'CNSS (AMO)');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le dossier' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${AMINA.id}`));
+    expect(created).toMatchObject({ coverage: 'cnss' });
     // Toujours de gauche à droite, même en darija (sinon « 01 00 34 12 6 212+ »).
     expect(await screen.findByText('+212 6 12 34 00 01')).toHaveAttribute('dir', 'ltr');
   });

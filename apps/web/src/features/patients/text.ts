@@ -23,6 +23,8 @@ export const patientText = localized(
     email: 'Email',
     emailHint: 'Facultatif : rappels de rendez-vous par email',
     nationalId: 'N° CIN',
+    coverage: 'Couverture',
+    coverageHint: 'Type seulement (pas de numéro d’immatriculation). Rappel d’apporter sa carte.',
     create: 'Créer le dossier',
     // Recherche dans un parcours
     searching: 'Recherche…',
@@ -119,6 +121,8 @@ export const patientText = localized(
     email: 'الإيميل',
     emailHint: 'ماشي ضروري: التذكير بالمواعيد فالإيميل',
     nationalId: 'رقم البطاقة الوطنية',
+    coverage: 'التغطية',
+    coverageHint: 'غير النوع (بلا رقم التسجيل). تذكير باش يجيب البطاقة ديالو.',
     create: 'صايب الملف',
     searching: 'كنقلّبو…',
     found: 'المرضى اللي لقينا',

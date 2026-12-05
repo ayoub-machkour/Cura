@@ -152,6 +152,35 @@ describe('agenda du jour', () => {
     expect(body).not.toHaveProperty('note');
   });
 
+  it('couverture du patient non acceptée par le médecin : l’accueil est prévenu à la réservation', async () => {
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api('/patients'), () => HttpResponse.json(page([{ ...AMINA, coverage: 'cnss' }]))),
+        http.get(api(`/public/doctors/:id/profile`), ({ params }) =>
+          HttpResponse.json({
+            doctorId: params.id,
+            firstName: '',
+            lastName: '',
+            specialty: '',
+            bio: null,
+            languages: [],
+            insurances: ['cnops'],
+            credentials: [],
+            cabinet: { address: null, city: null, accessInfo: null, phone: null, location: null },
+            updatedAt: null,
+          }),
+        ),
+        ...handlers,
+      ],
+    });
+    await user.click(within(await screen.findByRole('listitem', { name: 'Libre 10:00' })).getByRole('button', { name: 'Réserver' }));
+    const dialog = await screen.findByRole('dialog');
+    await pickAmina(user, dialog);
+    expect(await within(dialog).findByText(/CNSS \(AMO\) ne figure pas parmi les couvertures acceptées/)).toBeInTheDocument();
+  });
+
   it('créneau pris entre-temps → alternatives proposées, réservation sur l’une d’elles avec une nouvelle clé', async () => {
     const bodies: Record<string, unknown>[] = [];
     const { handlers } = agendaHandlers();

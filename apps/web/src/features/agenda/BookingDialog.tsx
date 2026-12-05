@@ -1,15 +1,16 @@
-import { BookAppointmentRequest, type DoctorDto, type PatientDto, type SlotDto } from '@cura/shared';
+import { BookAppointmentRequest, type DoctorDto, labelsFor, type PatientDto, type SlotDto } from '@cura/shared';
 import { useState } from 'react';
 import { Form, SelectField, TextareaField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useAppointmentTypes } from '@/features/appointments/api';
+import { useDoctorProfile } from '@/features/doctor-profile/api';
 import { doctorName } from '@/features/doctors/doctor-context';
 import { PatientIdentity, PatientPicker } from '@/features/patients/PatientPicker';
 import { formatDayLong, formatTime } from '@cura/shared';
 import { slotConflict, useBookAppointment } from './api';
-import { useText } from '@/i18n';
+import { useLocale, useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
 import { agendaText } from './text';
 
@@ -62,6 +63,11 @@ function BookingForm({
   const t = useText(agendaText);
   const tc = useText(commonText);
   const { data: types = [] } = useAppointmentTypes(doctor.id);
+  const locale = useLocale();
+  // Couverture du patient absente de celles que le médecin a déclarées : on prévient l'accueil.
+  const accepted = useDoctorProfile(doctor.id).data?.insurances ?? [];
+  const coverage = patient.coverage && patient.coverage !== 'none' ? patient.coverage : null;
+  const coverageWarning = coverage && accepted.length > 0 && !accepted.includes(coverage);
   const [slot, setSlot] = useState(initialSlot);
   const [alternatives, setAlternatives] = useState<SlotDto[] | null>(null);
   const slotMinutes = (new Date(slot.endsAt).getTime() - new Date(slot.startsAt).getTime()) / 60_000;
@@ -106,6 +112,8 @@ function BookingForm({
           {tc.change}
         </Button>
       </div>
+
+      {coverageWarning && <Alert tone="info">{t.coverageNotAccepted(labelsFor(locale).coverage[coverage], doctorName(doctor))}</Alert>}
 
       {alternatives && (
         <Alert tone="warning" title={t.slotTaken}>

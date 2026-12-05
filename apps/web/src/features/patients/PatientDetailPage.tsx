@@ -93,6 +93,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
             <Info label={t.phone} value={<PhoneNumber value={patient.phone} />} />
             <Info label={t.email} value={patient.email} />
             <Info label={t.nationalId} value={patient.nationalId} />
+            <Info label={t.coverage} value={patient.coverage && labelsFor(locale).coverage[patient.coverage]} />
           </dl>
         </CardBody>
       </Card>
@@ -160,13 +161,20 @@ function EditPatientForm({ patient, onDone }: { patient: PatientDto; onDone: () 
       phone: patient.phone,
       email: patient.email ?? '',
       nationalId: patient.nationalId ?? '',
+      coverage: patient.coverage ?? undefined,
     },
   });
   return (
     <Form
       form={form}
       onSubmit={async (v) => {
-        await update.mutateAsync({ ...v, sex: v.sex ?? null, email: v.email ?? null, nationalId: v.nationalId ?? null });
+        await update.mutateAsync({
+          ...v,
+          sex: v.sex ?? null,
+          email: v.email ?? null,
+          nationalId: v.nationalId ?? null,
+          coverage: v.coverage ?? null,
+        });
         onDone();
       }}
     >

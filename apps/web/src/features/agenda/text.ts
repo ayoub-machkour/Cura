@@ -52,6 +52,8 @@ export const agendaText = localized(
     newAppointment: 'Nouveau rendez-vous',
     tooLong: ' (trop long pour ce créneau)',
     slotTaken: 'Ce créneau vient d’être pris',
+    coverageNotAccepted: (coverage: string, doctor: string) =>
+      `${coverage} ne figure pas parmi les couvertures acceptées par ${doctor} : prévenez le patient.`,
     noAlternative: 'Aucun autre créneau proche n’est disponible. Choisissez un autre jour dans l’agenda.',
     alternatives: 'Créneaux disponibles les plus proches :',
     newSlot: 'Nouveau créneau :',
@@ -107,6 +109,7 @@ export const agendaText = localized(
     newAppointment: 'موعد جديد',
     tooLong: ' (طويل بزاف على هاد الوقت)',
     slotTaken: 'هاد الوقت يالاه تحجز',
+    coverageNotAccepted: (coverage, doctor) => `${coverage} ماشي من التغطيات اللي كيقبل ${doctor}: علّم المريض.`,
     noAlternative: 'ماكاين حتى وقت آخر قريب. ختار نهار آخر فالأجندة.',
     alternatives: 'أقرب الأوقات الخاوية:',
     newSlot: 'الوقت الجديد:',

@@ -21,7 +21,7 @@ import {
   parseLocation,
   UpdateDoctorProfileRequest,
 } from '@cura/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Award, Briefcase, ExternalLink, LocateFixed, MapPin, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useController, useFieldArray, useFormContext } from 'react-hook-form';
@@ -35,8 +35,7 @@ import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context'
 import { useLocale, useText } from '@/i18n';
 import { useApi } from '@/lib/api/provider';
 import { profileText } from './text';
-
-const profileKey = (doctorId: string) => ['doctors', doctorId, 'profile'] as const;
+import { profileKey, useDoctorProfile } from './api';
 
 export function DoctorProfilePage() {
   const { doctor, isLoading } = useDoctorContext();
@@ -46,11 +45,7 @@ export function DoctorProfilePage() {
 }
 
 function ProfileLoader({ doctor }: { doctor: DoctorDto }) {
-  const api = useApi();
-  const profile = useQuery({
-    queryKey: profileKey(doctor.id),
-    queryFn: () => api.get<DoctorProfileDto>(`/public/doctors/${doctor.id}/profile`),
-  });
+  const profile = useDoctorProfile(doctor.id);
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />;
   if (profile.isPending) return <Spinner />;
   // Clé : un autre médecin choisi (administrateur) repart d'un formulaire neuf.
