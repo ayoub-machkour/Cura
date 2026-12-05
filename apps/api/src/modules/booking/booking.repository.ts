@@ -299,8 +299,12 @@ export class BookingRepository {
     return rows[0]!;
   }
 
-  /** Keyset (starts_at, id) : à venir en ordre croissant, passés en ordre décroissant. */
-  /** RDV d'un ou plusieurs dossiers (compte famille). */
+  /**
+   * RDV d'un ou plusieurs dossiers (compte famille). Keyset (starts_at, id) : à venir en ordre
+   * croissant, passés en ordre décroissant. « À venir » dépend aussi de l'état de la visite : une
+   * visite terminée (ou un absent) passe à l'historique même si l'heure n'est pas encore passée,
+   * et un patient en salle d'attente ou en consultation reste « à venir » après l'heure prévue.
+   */
   async listForPatients(params: {
     patientIds: string[];
     scope: 'upcoming' | 'past';
@@ -318,7 +322,10 @@ export class BookingRepository {
     const { rows } = await this.pool.query<AppointmentRecord>(
       `SELECT ${COLUMNS} FROM appointments
         WHERE patient_id = ANY($1::uuid[])
-          AND starts_at ${upcoming ? '>=' : '<'} $2
+          AND ${upcoming ? '' : 'NOT '}(
+                status IN ('checked_in', 'in_consultation')
+                OR (status NOT IN ('completed', 'no_show') AND starts_at >= $2)
+              )
           ${keyset}
         ORDER BY starts_at ${upcoming ? 'ASC' : 'DESC'}, id ${upcoming ? 'ASC' : 'DESC'}
         LIMIT $3`,

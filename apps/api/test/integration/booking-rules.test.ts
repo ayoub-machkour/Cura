@@ -207,6 +207,27 @@ describe('GET /appointments/me et /appointments (agenda)', () => {
     expect(history.map((a: { status: string }) => a.status)).toEqual(['completed']);
   });
 
+  it('l’état de la visite compte : terminée avant l’heure → historique ; en salle d’attente après l’heure → à venir', async () => {
+    const visit = async (minutes: number, status: 'completed' | 'checked_in') => {
+      const slot = await slotAt(minutes);
+      await sql(
+        `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, slot_id, starts_at, ends_at, source, idempotency_key, status,
+                                  checked_in_at, consultation_started_at, completed_at)
+         SELECT doctor_id, $1, $2, id, starts_at, ends_at, 'desk', gen_random_uuid(), $4::appointment_status,
+                now() - interval '40 minutes', CASE WHEN $4::text = 'completed' THEN now() - interval '20 minutes' END,
+                CASE WHEN $4::text = 'completed' THEN now() - interval '5 minutes' END
+           FROM slots WHERE id = $3`,
+        [patient.user.patientId, typeId, slot, status],
+      );
+      return slot;
+    };
+    const finishedEarly = await visit(3 * 60, 'completed'); // prévu dans 3 h, déjà vu par le médecin
+    const waitingLate = await visit(-30, 'checked_in'); // prévu il y a 30 min, toujours en salle d'attente
+    const ids = async (scope: string) => (await get(patient, `/api/v1/appointments/me?scope=${scope}`)).json().data.map((a: { slotId: string }) => a.slotId);
+    expect(await ids('upcoming')).toEqual([waitingLate]);
+    expect(await ids('past')).toEqual([finishedEarly]);
+  });
+
   it('RBAC : le personnel n’a pas de « mes RDV », le patient n’a pas accès à l’agenda', async () => {
     expect((await get(secretary, '/api/v1/appointments/me')).statusCode).toBe(403);
     const range = `from=${encodeURIComponent(new Date().toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 86_400_000 * 3).toISOString())}`;
