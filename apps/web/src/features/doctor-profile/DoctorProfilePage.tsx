@@ -264,6 +264,8 @@ function LocationField() {
   };
 
   const useHere = () => {
+    // La position n'est donnée que sur une page sécurisée (https ou localhost).
+    if (!window.isSecureContext) return setProblem(t.geoInsecure);
     if (!('geolocation' in navigator)) return setProblem(t.geoFailed);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
@@ -272,9 +274,9 @@ function LocationField() {
         setProblem(null);
         field.onChange(parseLocation(`${pos.coords.latitude}, ${pos.coords.longitude}`));
       },
-      () => {
+      (err) => {
         setLocating(false);
-        setProblem(t.geoFailed);
+        setProblem(err.code === err.PERMISSION_DENIED ? t.geoDenied : t.geoFailed);
       },
       { enableHighAccuracy: true, timeout: 15_000 },
     );
