@@ -49,9 +49,12 @@ export const ReminderPushData = z.object({
 });
 export type ReminderPushData = z.infer<typeof ReminderPushData>;
 
-/** Données jointes à la notification « le médecin vous appelle » (simple information). */
-export const CalledPushData = z.object({
-  type: z.literal("appointment_called"),
+/**
+ * Données jointes aux notifications du parcours de visite (simples informations) :
+ * « le médecin vous appelle », puis le remerciement de fin de visite.
+ */
+export const VisitPushData = z.object({
+  type: z.enum(["appointment_called", "visit_completed"]),
   appointmentId: Uuid,
 });
-export type CalledPushData = z.infer<typeof CalledPushData>;
+export type VisitPushData = z.infer<typeof VisitPushData>;

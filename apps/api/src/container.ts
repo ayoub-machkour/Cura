@@ -61,7 +61,7 @@ import { SlotsService } from './modules/slots/slots.service';
 import { UsersRepository } from './modules/users/users.repository';
 import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
-import { CallNotifier } from './modules/reminders/called-push';
+import { VisitNotifier } from './modules/reminders/visit-push';
 import { NotificationsRepository } from './modules/notifications/notifications.repository';
 import { NotificationsService } from './modules/notifications/notifications.service';
 
@@ -182,7 +182,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       activity,
       clock,
       logger: logger.child({ module: 'visits' }),
-      called: new CallNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) }),
+      notifier: new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) }),
     }),
     queue: new QueueService(queueRepo, clock, access),
     family: new FamilyService({

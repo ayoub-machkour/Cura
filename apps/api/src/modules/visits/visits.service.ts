@@ -14,7 +14,7 @@ import type { AppointmentTypesRepository } from '../appointment-types/appointmen
 import type { BookingRepository, LockedAppointment } from '../booking/booking.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
 import type { PatientAccess } from '../family/patient-access';
-import type { CallNotifier } from '../reminders/called-push';
+import type { VisitNotifier } from '../reminders/visit-push';
 import { toAppointmentDto } from '../booking/booking.service';
 import { checkTransition, TRANSITIONS, type VisitAction } from './visit-state-machine';
 
@@ -39,8 +39,8 @@ interface Deps {
   activity: ActivityRepository;
   clock: Clock;
   logger: AppLogger;
-  /** « Le médecin vous appelle » sur le téléphone du patient (optionnel). */
-  called?: Pick<CallNotifier, 'notify'>;
+  /** « Le médecin vous appelle », puis le remerciement de fin de visite, sur le téléphone du patient (optionnel). */
+  notifier?: Pick<VisitNotifier, 'notify'>;
 }
 
 export class VisitsService {
@@ -85,7 +85,8 @@ export class VisitsService {
       'appointment status changed',
     );
     // Après l'enregistrement, sans l'attendre : le médecin n'est jamais ralenti par l'envoi.
-    if (action === 'start') void this.deps.called?.notify(after.id);
+    if (action === 'start') void this.deps.notifier?.notify(after.id, 'called');
+    if (action === 'complete') void this.deps.notifier?.notify(after.id, 'completed');
     return toAppointmentDto(after);
   }
 

@@ -259,7 +259,7 @@ describe('résilience multi-canal', () => {
   });
 });
 
-describe('« le médecin vous appelle »', () => {
+describe('parcours de visite : « le médecin vous appelle », puis merci', () => {
   it('le médecin appelle le patient : son téléphone est prévenu (information seule) ; un échec d’envoi ne bloque pas l’appel', async () => {
     const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
     await registerDevice(patient, device(1));
@@ -275,7 +275,18 @@ describe('« le médecin vous appelle »', () => {
     expect(ctx.push.sent).toEqual([]);
 
     // Une autre visite, service rétabli.
-    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/complete`, headers: as(doctor) });
+    // Fin de visite : remerciement et bon rétablissement.
+    expect((await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/complete`, headers: as(doctor) })).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(1));
+    expect(ctx.push.sent[0]).toEqual({
+      to: device(1),
+      title: 'Merci pour votre confiance',
+      body: 'Amina, merci d’avoir consulté Dr Alaoui. Nous vous souhaitons un bon rétablissement.',
+      data: { type: 'visit_completed', appointmentId: id },
+      channelId: 'reminders',
+    });
+    ctx.push.sent.length = 0;
+
     const walkIn = await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/walk-ins',
