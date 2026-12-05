@@ -349,6 +349,13 @@ describe('créneaux et agenda (cabinet)', () => {
     const reopened = (await apply({ ...real, ranges: [...real.ranges, { start: '19:00', end: '20:30' }] })).json();
     expect(reopened.created).toBe(5 * 3 - 1 - 1); // le créneau rouvert et celui du RDV gardé ne sont pas « créés »
     expect((await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot])).rows[0].status).toBe('open');
+
+    // Créneaux de 20 min au lieu de 30 : le RDV de 10:00 (ancien créneau 10:00-10:30) est DANS les horaires,
+    // il n'est pas signalé ; seul celui de 19:00 l'est. Les nouveaux créneaux qui le chevauchent ne sont pas créés.
+    const shorter = (await apply({ ...real, slotMinutes: 20, dryRun: true })).json();
+    expect(shorter.outside.map((a: { patientFirstName: string }) => a.patientFirstName)).toEqual(['Samira']);
+    expect(shorter.outsideCount).toBe(1);
+    expect(shorter.skipped).toBe(2); // 10:00-10:20 et 10:20-10:40
   });
 
   it('les créneaux réservés disparaissent de la liste des disponibilités (paginée)', async () => {

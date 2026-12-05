@@ -18,7 +18,8 @@ export const slotText = localized(
       `${n} créneau(x) libre(s) ${preview ? 'seront retirés' : 'retiré(s)'} (hors de ces horaires ou jours non cochés)`,
     unchanged: (n: number) => `${n} créneau(x) déjà conforme(s), gardé(s)`,
     noChange: (n: number) => `Aucun changement : les ${n} créneaux de la période correspondent déjà à ces horaires.`,
-    skipped: (n: number) => `${n} créneau(x) non créé(s) : ils chevaucheraient un rendez-vous gardé.`,
+    skipped: (n: number) =>
+      `${n} créneau(x) non créé(s) : leur place est déjà occupée par un rendez-vous pris sur un ancien créneau (d’une autre durée), qui est gardé.`,
     outside: (n: number) => `${n} rendez-vous hors de ces horaires : ils sont gardés. Déplacez-les ou prévenez les patients :`,
     replaceRule:
       'Ces horaires remplacent ceux de la période : les créneaux libres hors de ces plages (et les jours non cochés) sont retirés. Un créneau qui porte un rendez-vous n’est jamais supprimé.',
@@ -63,7 +64,7 @@ export const slotText = localized(
       `${n} ${arCount(n, 'وقت خاوي', 'أوقات خاويين')} ${preview ? 'غادي يتحيّدو' : 'تحيّدو'} (برا هاد الأوقات ولا أيام ماتختاروش)`,
     unchanged: (n) => `${n} ${arCount(n, 'وقت', 'أوقات')} ديجا مزيانين، بقاو`,
     noChange: (n) => `حتى تبديل: ${n} ديال الأوقات ديجا كيف هاد الساعات.`,
-    skipped: (n) => `${n} ${arCount(n, 'وقت', 'أوقات')} ماتزادوش: كيتلاقاو مع موعد باقي.`,
+    skipped: (n) => `${n} ${arCount(n, 'وقت', 'أوقات')} ماتزادوش: البلاصة ديالهم فيها موعد محجوز فوقت قديم (مدة أخرى)، باقي.`,
     outside: (n) => `${n} موعد برا هاد الأوقات: باقيين. بدّلهم ولا علّم المرضى:`,
     replaceRule:
       'هاد الأوقات كتعوض اللي كانو فهاد الفترة: الأوقات الخاوية برا هاد الساعات (والأيام اللي ماتختاروش) كيتحيّدو. وقت فيه موعد عمرو مايتمسح.',

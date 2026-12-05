@@ -169,8 +169,21 @@ export class SlotsRepository {
       ],
     );
 
-    const { rows: existing } = await db.query<{ id: string; startsAt: Date; endsAt: Date; status: 'open' | 'blocked'; booked: boolean; referenced: boolean }>(
+    const { rows: existing } = await db.query<{
+      id: string;
+      startsAt: Date;
+      endsAt: Date;
+      status: 'open' | 'blocked';
+      booked: boolean;
+      referenced: boolean;
+      weekday: number;
+      localStart: string;
+      localEnd: string;
+    }>(
       `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status,
+              extract(isodow FROM s.starts_at AT TIME ZONE $5)::int AS weekday,
+              to_char(s.starts_at AT TIME ZONE $5, 'HH24:MI') AS "localStart",
+              to_char(s.ends_at AT TIME ZONE $5, 'HH24:MI') AS "localEnd",
               EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}) AS booked,
               EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id) AS referenced
          FROM slots s
@@ -184,6 +197,12 @@ export class SlotsRepository {
     );
 
     const key = (a: Date, b: Date) => `${a.getTime()}:${b.getTime()}`;
+    // Un rendez-vous est « dans les horaires » s'il tombe un jour choisi, entièrement dans une plage,
+    // quelle que soit la durée de son créneau (ex. ancien créneau de 30 min, nouveaux de 20 min).
+    const withinHours = (slot: { weekday: number; localStart: string; localEnd: string }) =>
+      params.weekdays.includes(slot.weekday) &&
+      slot.localEnd > slot.localStart &&
+      params.ranges.some((r) => slot.localStart >= r.start && slot.localEnd <= r.end);
     const missing = new Map(wanted.map((w) => [key(w.startsAt, w.endsAt), w]));
     const keep: string[] = [];
     const remove: string[] = [];
@@ -195,7 +214,8 @@ export class SlotsRepository {
         missing.delete(k);
         keep.push(slot.id);
       } else if (slot.booked) {
-        outsideIds.push(slot.id);
+        if (withinHours(slot)) keep.push(slot.id);
+        else outsideIds.push(slot.id);
       } else if (slot.referenced) {
         if (slot.status === 'open') retire.push(slot.id);
       } else {
@@ -204,6 +224,7 @@ export class SlotsRepository {
     }
 
     if (keep.length > 0) {
+      // Un créneau gardé avec son rendez-vous n'a pas à changer de statut : seuls les créneaux voulus sont rouverts.
       await db.query(`UPDATE slots SET status = 'open', online_bookable = $2 WHERE id = ANY($1::uuid[])`, [keep, params.onlineBookable]);
     }
     if (remove.length > 0) await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [remove]);
