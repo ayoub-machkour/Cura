@@ -54,6 +54,17 @@ export const teamRoutes =
       },
     }, async (req) => service.activity(req.params.id, req.query, principalOf(req)));
 
+    app.get('/team/secretaries/:id/activity', {
+      ...managers,
+      schema: {
+        tags,
+        summary: 'Ce qu’un compte du secrétariat a fait au cabinet (journal, plus récent d’abord)',
+        params: IdParams,
+        querystring: ListActivityQuery,
+        response: { 200: page(ActivityDto), ...errors },
+      },
+    }, async (req) => service.secretaryActivity(req.params.id, req.query, principalOf(req)));
+
     app.post('/team/:id/end', {
       ...managers,
       schema: { tags, summary: 'Mettre fin à un accès maintenant (sessions coupées)', params: IdParams, response: { 200: PracticeAccessDto, ...errors } },

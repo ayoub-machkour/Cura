@@ -19,9 +19,10 @@ const access = (over: Partial<PracticeAccessDto>): PracticeAccessDto => ({
   ...over,
 });
 
-const team = (accesses: PracticeAccessDto[]): TeamDto => ({
+const team = (accesses: PracticeAccessDto[], secretaries: TeamDto['secretaries'] = []): TeamDto => ({
   titular: { id: '11111111-1111-4111-8111-111111111111', firstName: 'Karim', lastName: 'Alaoui', specialty: 'Médecine générale' },
   accesses,
+  secretaries,
 });
 
 describe('équipe', () => {
@@ -152,6 +153,38 @@ describe('équipe', () => {
     await user.click(within(dialog).getByRole('button', { name: /plus/i }));
     expect(await within(dialog).findByText('Soin ou tarif modifié')).toBeInTheDocument();
     expect(cursors).toEqual([null, 'next']);
+  });
+
+  it('secrétariat permanent : journal consultable (codes d’application générés, sur quel dossier)', async () => {
+    const SECRETARY = 'dddddddd-0000-4000-8000-000000000001';
+    const { user } = renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([], [{ userId: SECRETARY, email: 'salma@cabinet.ma', isActive: true }]))),
+        http.get(api(`/team/secretaries/${SECRETARY}/activity`), () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: 'a1',
+                at: '2030-06-20T09:00:00Z',
+                action: 'invitation.created',
+                actorRole: 'secretary',
+                asReplacement: false,
+                patient: { id: 'bbbbbbbb-0000-4000-8000-000000000001', firstName: 'Fatima', lastName: 'Zahra' },
+              },
+            ],
+            page: { limit: 30, nextCursor: null, hasMore: false },
+          }),
+        ),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Activité de salma@cabinet.ma' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Activité de salma@cabinet.ma' });
+    expect(await within(dialog).findByText('Code d’application généré')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Fatima Zahra' })).toHaveAttribute(
+      'href',
+      '/patients/bbbbbbbb-0000-4000-8000-000000000001',
+    );
   });
 
   it('remplaçant : la page Équipe lui est fermée', async () => {

@@ -99,6 +99,10 @@ export const TeamDto = z.object({
     .nullable(),
   /** Accès en cours et à venir d'abord, puis les terminés (récents), bornés. */
   accesses: z.array(PracticeAccessDto),
+  /** Secrétariat permanent (comptes créés dans « Personnel ») : son journal d'activité est consultable. */
+  secretaries: z.array(
+    z.object({ userId: Uuid, email: z.string(), isActive: z.boolean() }),
+  ),
 });
 export type TeamDto = z.infer<typeof TeamDto>;
 

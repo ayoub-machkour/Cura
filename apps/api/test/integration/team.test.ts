@@ -273,6 +273,25 @@ describe('gestion de l’équipe', () => {
     expect(team.accesses).toHaveLength(1);
   });
 
+  it('secrétariat permanent : listé dans l’équipe, son journal (ex. codes d’application générés) lisible par le titulaire et l’admin seulement', async () => {
+    const secretary = await staffSession(ctx, 'secretary');
+    const patient = await post('/patients', secretary, { firstName: 'Fatima', lastName: 'Zahra', birthDate: '1958-04-12', phone: '+212600000777' });
+    expect((await post(`/patients/${patient.json().id}/invitations`, secretary)).statusCode).toBe(201);
+
+    const team = (await get('/team', titular)).json();
+    expect(team.secretaries).toEqual([{ userId: secretary.user.id, email: secretary.user.email, isActive: true }]);
+    const log = await get(`/team/secretaries/${secretary.user.id}/activity`, titular);
+    expect(log.statusCode).toBe(200);
+    expect(log.json().data.map((a: { action: string; patient: { lastName: string } }) => [a.action, a.patient.lastName])).toEqual([
+      ['invitation.created', 'Zahra'],
+      ['patient.created', 'Zahra'],
+    ]);
+    expect((await get(`/team/secretaries/${secretary.user.id}/activity`, admin)).statusCode).toBe(200);
+    expect((await get(`/team/secretaries/${secretary.user.id}/activity`, secretary)).statusCode).toBe(403);
+    // Uniquement des comptes du secrétariat : pas un patient, pas le médecin.
+    expect((await get(`/team/secretaries/${titular.user.id}/activity`, admin)).statusCode).toBe(404);
+  });
+
   it('règles : fin avant début, plus d’un an, email déjà pris', async () => {
     const before = await post('/team/interns', titular, intern({ startsOn: addDays(today, 5), endsOn: today }));
     expect(before.statusCode).toBe(400);

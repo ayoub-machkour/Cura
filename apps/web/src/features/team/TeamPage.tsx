@@ -31,7 +31,11 @@ const STATUS: Record<PracticeAccessDto['status'], { label: string; tone: BadgeTo
 };
 const KIND = { replacement: 'Remplaçant', intern: 'Stagiaire' } as const;
 
-type DialogState = { kind: 'replacement' | 'intern' } | { kind: 'period' | 'end' | 'activity'; access: PracticeAccessDto } | null;
+type DialogState =
+  | { kind: 'replacement' | 'intern' }
+  | { kind: 'period' | 'end'; access: PracticeAccessDto }
+  | { kind: 'activity'; title: string; path: string }
+  | null;
 
 /**
  * Équipe du cabinet : le médecin titulaire, et les accès DATÉS des remplaçants et stagiaires.
@@ -91,6 +95,38 @@ export function TeamPage() {
           </Card>
 
           <Card>
+            <CardHeader
+              title="Secrétariat"
+              description="Ce que chaque compte a fait : dossiers créés ou modifiés, rendez-vous, codes d’application générés…"
+            />
+            {team.data.secretaries.length === 0 ? (
+              <p className="px-5 py-4 text-ink-muted">Aucun compte de secrétariat (l’administrateur les crée dans « Personnel »).</p>
+            ) : (
+              <ul aria-label="Secrétariat" className="divide-y divide-border">
+                {team.data.secretaries.map((s) => (
+                  <li key={s.userId} className="flex flex-wrap items-center gap-4 px-5 py-3">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                      <p className="truncate font-medium">{s.email}</p>
+                      {!s.isActive && <Badge>Désactivé</Badge>}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setDialog({ kind: 'activity', title: `Activité de ${s.email}`, path: `/team/secretaries/${s.userId}` })
+                      }
+                      aria-label={`Activité de ${s.email}`}
+                    >
+                      <History className="size-3.5" aria-hidden />
+                      Activité
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card>
             <CardHeader title="Accès temporaires" />
             {team.data.accesses.length === 0 ? (
               <EmptyState icon={<UsersRound />} title="Aucun remplaçant ni stagiaire">
@@ -118,7 +154,13 @@ export function TeamPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setDialog({ kind: 'activity', access: a })}
+                        onClick={() =>
+                          setDialog({
+                            kind: 'activity',
+                            title: `Activité de ${a.kind === 'replacement' ? 'Dr ' : ''}${a.firstName} ${a.lastName}`,
+                            path: `/team/${a.id}`,
+                          })
+                        }
                         aria-label={`Activité de ${a.firstName} ${a.lastName}`}
                       >
                         <History className="size-3.5" aria-hidden />
@@ -159,14 +201,10 @@ export function TeamPage() {
       <Dialog
         open={dialog?.kind === 'activity'}
         onOpenChange={(o) => !o && close()}
-        title={
-          dialog?.kind === 'activity'
-            ? `Activité de ${dialog.access.kind === 'replacement' ? 'Dr ' : ''}${dialog.access.firstName} ${dialog.access.lastName}`
-            : ''
-        }
+        title={dialog?.kind === 'activity' ? dialog.title : ''}
         size="lg"
       >
-        {dialog?.kind === 'activity' && <ActivityLog access={dialog.access} />}
+        {dialog?.kind === 'activity' && <ActivityLog path={dialog.path} />}
       </Dialog>
     </div>
   );
@@ -176,9 +214,9 @@ export function TeamPage() {
  * Journal d'un membre de l'équipe : ce qu'il a fait, quand, sur quel dossier (jamais les valeurs
  * saisies). Un remplaçant agit sur votre agenda : ses actions restent distinctes des vôtres.
  */
-function ActivityLog({ access }: { access: PracticeAccessDto }) {
+function ActivityLog({ path }: { path: string }) {
   const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
-  const log = useActivity(access.id);
+  const log = useActivity(path);
   if (log.isError) return <ErrorState error={log.error} onRetry={() => void log.refetch()} />;
   if (log.isPending) return <Spinner />;
   const items = log.data.pages.flatMap((p) => p.data);

@@ -18,11 +18,12 @@ export function useTeam() {
 }
 
 /** Ce qu'un membre de l'équipe a fait au cabinet (journal), plus récent d'abord. */
-export function useActivity(accessId: string) {
+/** Journal d'un accès temporaire (`/team/:id`) ou d'un compte du secrétariat (`/team/secretaries/:id`). */
+export function useActivity(path: string) {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: [...TEAM, accessId, 'activity'],
-    queryFn: ({ pageParam, signal }) => api.get<Page<ActivityDto>>(`/team/${accessId}/activity`, { cursor: pageParam, limit: 30 }, signal),
+    queryKey: [...TEAM, path, 'activity'],
+    queryFn: ({ pageParam, signal }) => api.get<Page<ActivityDto>>(`${path}/activity`, { cursor: pageParam, limit: 30 }, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.page.nextCursor ?? undefined,
     gcTime: 0,

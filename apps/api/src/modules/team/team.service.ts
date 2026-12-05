@@ -74,7 +74,18 @@ export class TeamService {
     return {
       titular: titular && { id: titular.id, firstName: titular.firstName, lastName: titular.lastName, specialty: titular.specialty },
       accesses: (await this.deps.team.list(today)).map((a) => toDto(a, today)),
+      secretaries: (await this.deps.users.list({ roles: ['secretary'], limit: 50 })).map((u) => ({ userId: u.id, email: u.email, isActive: u.isActive })),
     };
+  }
+
+  /** Journal d'un compte du secrétariat permanent (ex. qui a généré tel code d'application). */
+  async secretaryActivity(userId: string, query: ListActivityQuery, actor: AuthPrincipal): Promise<Page<ActivityDto>> {
+    await this.assertManager(actor);
+    const account = await this.deps.auth.findUserById(userId);
+    if (!account || account.role !== 'secretary') throw new NotFoundError('Compte');
+    const after = decodeCursor(query.cursor, TimeIdCursor);
+    const rows = await this.deps.activity.listForUser(userId, { limit: query.limit, after: after && { at: after[0], id: after[1] } });
+    return toPage(rows, query.limit, toActivityDto, (r) => [r.at.toISOString(), r.id]);
   }
 
   async addReplacement(input: CreateReplacementRequest, actor: AuthPrincipal): Promise<PracticeAccessDto> {
