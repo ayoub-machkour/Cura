@@ -379,6 +379,49 @@ describe('dossier patient', () => {
     expect(screen.getByText(/Valable jusqu’au 01\/07\/2030/)).toBeInTheDocument();
   });
 
+  it('accès à l’application : qui, depuis quand, grâce à quel code ; le médecin retire un accès, le secrétariat ne peut pas', async () => {
+    const INTRUDER = 'cccccccc-0000-4000-8000-000000000001';
+    let entries = [
+      {
+        userId: INTRUDER,
+        kind: 'own_account',
+        email: 'in***@exemple.ma',
+        relationship: null,
+        since: '2030-06-20T10:00:00Z',
+        lastLoginAt: null,
+        code: { issuedBy: { label: 'Salma Idrissi', role: 'secretary' }, issuedAt: '2030-06-20T09:00:00Z' },
+      },
+    ];
+    const revoked: string[] = [];
+    const handlers = [
+      http.get(api(`/patients/${AMINA.id}/app-access`), () =>
+        HttpResponse.json({
+          entries,
+          pendingCode: null,
+        }),
+      ),
+      http.delete(api(`/patients/${AMINA.id}/app-access/:userId`), ({ params }) => {
+        revoked.push(String(params.userId));
+        entries = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      ...recordHandlers(),
+    ];
+
+    const secretaryView = renderApp(`/patients/${AMINA.id}`, { user: USERS.secretary, handlers });
+    expect(await screen.findByText('in***@exemple.ma')).toBeInTheDocument();
+    expect(screen.getByText('code généré par Salma Idrissi (Secrétariat) le 20/06/2030')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Retirer l’accès/ })).not.toBeInTheDocument();
+    secretaryView.unmount();
+
+    const { user } = renderApp(`/patients/${AMINA.id}`, { user: USERS.doctor, handlers });
+    await user.click(await screen.findByRole('button', { name: 'Retirer l’accès de in***@exemple.ma' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer le retrait' }));
+    expect(await screen.findByText('Accès retiré : ce compte ne voit plus le dossier.')).toBeInTheDocument();
+    expect(await screen.findByText('Personne n’accède encore à ce dossier depuis l’application.')).toBeInTheDocument();
+    expect(revoked).toEqual([INTRUDER]);
+  });
+
   it('dossier introuvable → erreur claire', async () => {
     renderApp('/patients/bbbbbbbb-0000-4000-8000-999999999999', {
       user: USERS.secretary,

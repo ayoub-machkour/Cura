@@ -1,6 +1,7 @@
 import {
   type AppointmentDto,
   type CreatePatientRequest,
+  type AppAccessDto,
   type InvitationResponse,
   LIMITS,
   type LinkGuardianRequest,
@@ -98,7 +99,31 @@ export function usePatientAppointments(id: string, scope: 'upcoming' | 'past') {
 /** Code d'activation de l'application (affiché une seule fois : il n'est stocké que haché). */
 export function useCreateInvitation(id: string) {
   const api = useApi();
-  return useMutation({ mutationFn: () => api.post<InvitationResponse>(`/patients/${id}/invitations`) });
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<InvitationResponse>(`/patients/${id}/invitations`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.appAccess(id) }),
+  });
+}
+
+/** Qui accède au dossier depuis l'application, et grâce à quel code (généré par qui). */
+export function useAppAccess(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.appAccess(id),
+    queryFn: ({ signal }) => api.get<AppAccessDto>(`/patients/${id}/app-access`, undefined, signal),
+  });
+}
+
+/** Retirer l'accès d'un compte (médecin, administrateur). */
+export function useRevokeAppAccess(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api.delete<void>(`/patients/${id}/app-access/${userId}`),
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: keys.appAccess(id) }), qc.invalidateQueries({ queryKey: keys.patientFamily(id) })]),
+  });
 }
 
 /** Liens famille du dossier : comptes qui le gèrent, proches que ce patient gère. */

@@ -1,4 +1,4 @@
-import { CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
+import { type AppAccessEntry, type CodeIssuer, CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
 import { ArrowLeft, CalendarPlus, CalendarX, KeyRound, Pencil } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -17,7 +17,15 @@ import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context'
 import { cn } from '@/lib/cn';
 import { ageFrom, formatBirthDate, formatDateShort, formatTime } from '@cura/shared';
 import { labelsFor } from '@cura/shared';
-import { fullName, useCreateInvitation, usePatient, usePatientAppointments, useUpdatePatient } from './api';
+import {
+  fullName,
+  useAppAccess,
+  useCreateInvitation,
+  usePatient,
+  usePatientAppointments,
+  useRevokeAppAccess,
+  useUpdatePatient,
+} from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
 import { FamilyCard } from './FamilyCard';
 import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
@@ -295,7 +303,111 @@ function AppAccessCard({ patient }: { patient: PatientDto }) {
         <Button variant="secondary" loading={invitation.isPending} onClick={() => invitation.mutate()}>
           {invitation.data ? t.newCode : t.generateCode}
         </Button>
+        <AccessList patientId={patient.id} timezone={tz} />
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * Comptes qui accèdent au dossier depuis l'application, avec le code utilisé et qui l'a généré :
+ * un accès ouvert avec une adresse que le patient ne reconnaît pas se voit et se retire ici.
+ */
+function AccessList({ patientId, timezone }: { patientId: string; timezone: string }) {
+  const t = useText(patientText);
+  const tc = useText(commonText);
+  const user = useCurrentUser();
+  const access = useAppAccess(patientId);
+  const revoke = useRevokeAppAccess(patientId);
+  const canRevoke = user.role === 'doctor' || user.role === 'admin';
+  const who = (issuer: CodeIssuer | null) => (issuer ? `${issuer.label} (${tc.roles[issuer.role]})` : '?');
+
+  return (
+    <section className="space-y-2 border-t border-border pt-3" aria-labelledby="app-access-title">
+      <h3 id="app-access-title" className="font-medium">
+        {t.accessTitle}
+      </h3>
+      {access.isPending ? (
+        <Spinner />
+      ) : access.isError ? (
+        <Alert tone="danger">{errorMessage(access.error)}</Alert>
+      ) : (
+        <>
+          {access.data.entries.length === 0 ? (
+            <p className="text-ink-muted">{t.accessNone}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {access.data.entries.map((entry) => (
+                <AccessRow
+                  key={entry.userId}
+                  entry={entry}
+                  timezone={timezone}
+                  who={who}
+                  canRevoke={canRevoke}
+                  revoking={revoke.isPending && revoke.variables === entry.userId}
+                  onRevoke={() => revoke.mutate(entry.userId)}
+                />
+              ))}
+            </ul>
+          )}
+          {access.data.pendingCode && (
+            <p className="text-xs text-ink-muted">
+              {t.pending(who(access.data.pendingCode.issuedBy), formatDateShort(access.data.pendingCode.expiresAt, timezone))}
+            </p>
+          )}
+          {revoke.isSuccess && <Alert tone="success">{t.revoked}</Alert>}
+          {revoke.isError && <Alert tone="danger">{errorMessage(revoke.error)}</Alert>}
+          <p className="text-xs text-ink-subtle">{t.accessHint}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AccessRow(props: {
+  entry: AppAccessEntry;
+  timezone: string;
+  who: (issuer: CodeIssuer | null) => string;
+  canRevoke: boolean;
+  revoking: boolean;
+  onRevoke: () => void;
+}) {
+  const { entry, timezone } = props;
+  const t = useText(patientText);
+  const labels = labelsFor(useLocale());
+  const [confirming, setConfirming] = useState(false);
+  const date = (iso: string) => formatDateShort(iso, timezone);
+  const origin = entry.code
+    ? entry.code.issuedBy
+      ? t.viaCode(props.who(entry.code.issuedBy), date(entry.code.issuedAt))
+      : t.viaCodeUnknown(date(entry.code.issuedAt))
+    : t.noCode;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-2 py-2">
+      <div className="min-w-0">
+        <p className="font-medium">
+          {entry.kind === 'own_account' ? t.ownAccount : t.familyAccount(labels.relationship[entry.relationship ?? 'other'])}
+        </p>
+        <p className="text-sm">
+          <bdi dir="ltr">{entry.email}</bdi> · {t.since(date(entry.since))}
+        </p>
+        <p className="text-xs text-ink-muted">{origin}</p>
+      </div>
+      {props.canRevoke &&
+        (confirming ? (
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              {t.keepAccess}
+            </Button>
+            <Button size="sm" variant="danger" loading={props.revoking} onClick={props.onRevoke}>
+              {t.revokeConfirm}
+            </Button>
+          </div>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={t.revokeLabel(entry.email)}>
+            {t.revoke}
+          </Button>
+        ))}
+    </li>
   );
 }

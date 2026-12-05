@@ -14,6 +14,7 @@ export const keys = {
   documents: (id: string) => ['patients', 'detail', id, 'documents'] as const,
   /** Liens famille d'un dossier (un rattachement change aussi la fiche du titulaire : invalider tous les « family »). */
   patientFamily: (id: string) => ['patients', 'detail', id, 'family'] as const,
+  appAccess: (id: string) => ['patients', 'detail', id, 'app-access'] as const,
   /** Centre de notifications (historique + compteur) : invalidé à chaque événement temps réel. */
   notifications: ['notifications'] as const,
   notificationsList: ['notifications', 'list'] as const,
