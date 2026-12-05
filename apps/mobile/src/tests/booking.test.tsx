@@ -166,6 +166,33 @@ describe('prise de rendez-vous', () => {
     expect(booked).toMatchObject({ patientId: child.id });
   });
 
+  it('créneau refusé (retiré par de nouveaux horaires) : de retour au calendrier, la liste est à jour', async () => {
+    let slots = [S1, S2, S3, S4];
+    const api = bookingApi()
+      .on(`GET /doctors/${DOCTOR.id}/slots`, () => ({ body: page(slots) }))
+      .on('POST /slots/:id/hold', () => {
+        slots = [S2, S3, S4]; // 09:00 n'existe plus
+        return {
+          status: 409,
+          body: { code: 'SLOT_UNAVAILABLE', reason: 'NOT_FOUND', message: 'Ce créneau n’est plus disponible.', alternatives: [] },
+        };
+      });
+    const { user } = await openCalendar(api);
+    await user.press(screen.getByRole('button', { name: 'Créneau de 09:00' }));
+    await user.press(screen.getByRole('button', { name: /^Continuer/ }));
+    await user.press(await screen.findByRole('button', { name: 'Choisir un autre créneau' }));
+    await screen.findByText('Quand souhaitez-vous venir ?');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Créneau de 09:00' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Créneau de 10:30' })).toBeOnTheScreen();
+  });
+
+  it('calendrier sur deux mois : un créneau le mois prochain est proposé', async () => {
+    const later = addDays(today, 45);
+    await openCalendar(bookingApi([S1, slot('a0000000-0000-4000-8000-000000000009', later, '09:00')]));
+    const label = new RegExp(`(^| )${Number(later.slice(8, 10))} [^,]*, 1 créneau libre$`);
+    expect(screen.getAllByRole('button', { name: label }).length).toBeGreaterThan(0);
+  });
+
   it('créneau déjà gardé par un autre patient : message clair et retour au calendrier', async () => {
     const api = bookingApi().on('POST /slots/:id/hold', {
       status: 409,

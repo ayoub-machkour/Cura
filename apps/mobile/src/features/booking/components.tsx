@@ -60,7 +60,13 @@ export function DateStrip({
   const styles = useStyles();
   const t = useT();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: space.xs }}>
+    // flexGrow 0 : sinon la bande s'étire en hauteur quand il y a peu de créneaux en dessous.
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ flexGrow: 0 }}
+      contentContainerStyle={{ gap: space.sm, paddingVertical: space.xs, alignItems: 'flex-start' }}
+    >
       {days.map((d) => {
         const isSelected = d.date === selected;
         const full = d.available === 0;
@@ -166,10 +172,13 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  // Hauteur fixe : toutes les cartes de jours ont la même taille, quel que soit leur contenu.
   day: {
     width: 76,
+    minHeight: 112,
     paddingVertical: space.md,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 2,
     borderRadius: radius.lg,
     borderWidth: 1,

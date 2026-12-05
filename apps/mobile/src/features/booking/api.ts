@@ -18,11 +18,11 @@ import { type ApiClient, ApiError, type Query } from '@/lib/api';
 import { useAvailability } from '@/lib/realtime';
 import { useApi } from '@/lib/session';
 
-/** Nombre de jours proposés dans le calendrier. */
-export const BOOKING_DAYS = 21;
+/** Nombre de jours proposés dans le calendrier : environ deux mois, pour réserver le mois prochain. */
+export const BOOKING_DAYS = 62;
 
 /** Lit toutes les pages d'une liste bornée, avec un plafond de sécurité. */
-async function fetchAll<T>(api: ApiClient, path: string, query: Query = {}, maxPages = 15): Promise<T[]> {
+async function fetchAll<T>(api: ApiClient, path: string, query: Query = {}, maxPages = 40): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < maxPages; i++) {
@@ -119,9 +119,12 @@ export function useFamily() {
 /** Pré-réservation : le créneau est gardé quelques minutes pour ce patient pendant qu'il confirme. */
 export function useHoldSlot() {
   const api = useApi();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ slotId, serviceId }: { slotId: string; serviceId: string }) =>
       api.post<SlotHoldResponse>(`/slots/${slotId}/hold`, { appointmentTypeId: serviceId }),
+    // Créneau refusé (pris, ou retiré par de nouveaux horaires) : la liste affichée est périmée.
+    onError: () => void qc.invalidateQueries({ queryKey: ['slots'] }),
   });
 }
 
