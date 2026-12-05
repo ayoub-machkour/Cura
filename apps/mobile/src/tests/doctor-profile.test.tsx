@@ -112,4 +112,25 @@ describe('profil du médecin et itinéraire', () => {
     await user.press(screen.getByRole('button', { name: /^Appeler le cabinet/ }));
     expect(open.mock.calls.map((c) => c[0])).toEqual([WAZE, 'tel:+212522123456']);
   });
+
+  it('la réservation repart du début : jamais bloquée sur le profil laissé ouvert', async () => {
+    const user = userEvent.setup();
+    await renderApp({ api: signedIn().on('GET /appointments/me', { body: page([]) }), refreshToken: 'saved-refresh-token-0001' });
+    await screen.findByText('Bonjour Amina');
+    await user.press(screen.getByRole('button', { name: /^Réserver, tab/ }));
+    await user.press(await screen.findByRole('button', { name: 'Voir le profil du médecin' }));
+    expect(await screen.findByText('Dr Karim Benali')).toBeOnTheScreen();
+
+    // « Prendre rendez-vous » depuis le profil : retour aux soins.
+    await user.press(screen.getByRole('button', { name: 'Prendre rendez-vous' }));
+    expect(await screen.findByRole('button', { name: 'Voir le profil du médecin' })).toBeOnTheScreen();
+
+    // Profil laissé ouvert, autre onglet, retour sur Réserver : les soins, pas le profil.
+    await user.press(screen.getByRole('button', { name: 'Voir le profil du médecin' }));
+    await screen.findByText('Dr Karim Benali');
+    await user.press(screen.getByRole('button', { name: /^Profil, tab/ }));
+    await user.press(screen.getByRole('button', { name: /^Réserver, tab/ }));
+    expect(await screen.findByRole('button', { name: 'Voir le profil du médecin' })).toBeOnTheScreen();
+    expect(screen.queryByText('Suivi des maladies chroniques et des enfants.')).toBeNull();
+  });
 });

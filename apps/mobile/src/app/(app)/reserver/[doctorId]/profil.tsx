@@ -117,7 +117,12 @@ export default function DoctorProfile() {
         </Card>
       )}
 
-      <Button title={tp.book} onPress={() => router.navigate({ pathname: '/reserver/[doctorId]', params: { doctorId: p.doctorId } })} />
+      <Button
+        title={tp.book}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace({ pathname: '/reserver/[doctorId]', params: { doctorId: p.doctorId } })
+        }
+      />
     </Screen>
   );
 }

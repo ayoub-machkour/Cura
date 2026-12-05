@@ -49,7 +49,8 @@ function AppTabs() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t.tabs.home, tabBarIcon: icon('home-outline') }} />
-      <Tabs.Screen name="reserver" options={{ title: t.tabs.book, tabBarIcon: icon('calendar-outline') }} />
+      {/* Quitter l'onglet remet la réservation au début : on n'y retrouve pas un écran laissé en cours (profil du médecin…). */}
+      <Tabs.Screen name="reserver" options={{ title: t.tabs.book, tabBarIcon: icon('calendar-outline'), popToTopOnBlur: true }} />
       <Tabs.Screen name="sante" options={{ title: t.tabs.health, tabBarIcon: icon('heart-outline') }} />
       <Tabs.Screen
         name="notifications"

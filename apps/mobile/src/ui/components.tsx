@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type TextProps, View, type ViewProps } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -61,6 +62,7 @@ export function Button({
   loading = false,
   disabled = false,
   accessibilityHint,
+  icon,
 }: {
   title: string;
   onPress: () => void;
@@ -68,6 +70,8 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** Icône décorative avant le texte (le nom accessible reste le texte). */
+  icon?: keyof typeof Ionicons.glyphMap;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -86,7 +90,14 @@ export function Button({
         { backgroundColor: pressed ? v.pressed : v.bg, borderColor: v.border, opacity: inactive && !loading ? 0.5 : 1 },
       ]}
     >
-      {loading ? <ActivityIndicator color={v.fg} /> : <Text style={[styles.buttonText, { color: v.fg }]}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={v.fg} />
+      ) : (
+        <View style={styles.buttonContent}>
+          {icon && <Ionicons name={icon} size={18} color={v.fg} accessible={false} />}
+          <Text style={[styles.buttonText, { color: v.fg }]}>{title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -185,6 +196,7 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: 'center',
   },
   buttonText: { fontSize: 16, fontWeight: '600' },
+  buttonContent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
