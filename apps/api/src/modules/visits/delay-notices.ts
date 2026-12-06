@@ -1,5 +1,5 @@
 /**
- * Excuses pour le retard, sur le téléphone des patients du jour qui attendent (salle d'attente, et
+ * Un merci pour leur patience quand le médecin a du retard, sur le téléphone des patients du jour qui attendent (salle d'attente, et
  * rendez-vous des prochaines heures). Rien n'est jamais dit de la consultation en cours.
  *  1. Automatique, consultation trop longue : 15 minutes au-delà de sa durée prévue.
  *  2. Automatique, médecin en retard : des patients attendent, l'heure du premier rendez-vous est passée
@@ -14,7 +14,7 @@ import type { Clock } from '../../common/clock';
 import { BusinessRuleError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { AppLogger } from '../../infra/logger';
-import type { VisitNotifier } from '../reminders/visit-push';
+import { expectedAt, type VisitNotifier } from '../reminders/visit-push';
 
 export const OVERRUN_MINUTES = 15;
 export const LATE_START_MINUTES = 15;
@@ -163,11 +163,17 @@ export class DelayNotices {
       const toCall: PatientToCall[] = rows
         .filter((r) => !r.hasApp)
         .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
-        .map((r) => ({ firstName: r.firstName, lastName: r.lastName, phone: r.phone, startsAt: r.startsAt.toISOString() }));
+        .map((r) => ({
+          firstName: r.firstName,
+          lastName: r.lastName,
+          phone: r.phone,
+          startsAt: r.startsAt.toISOString(),
+          expectedAt: expectedAt(r.startsAt, minutes, now).toISOString(),
+        }));
       return { recipients: withApp.map((r) => r.id), toCall };
     });
     logger.info({ event: 'visit.delay_announced', doctorId, minutes, notified: recipients.length, toCall: toCall.length, actorId: principal.sub }, 'delay announced');
-    for (const id of recipients) await notifier.notify(id, 'announced_delay', { minutes });
+    for (const id of recipients) await notifier.notify(id, 'announced_delay', { minutes, now });
     return { minutes, sentAt: now.toISOString(), notified: recipients.length, toCall };
   }
 

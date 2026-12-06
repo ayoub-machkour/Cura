@@ -78,7 +78,7 @@ export const WaitlistPushData = z.object({
 export type WaitlistPushData = z.infer<typeof WaitlistPushData>;
 
 /** Durées proposées pour annoncer un retard du médecin (minutes). */
-export const DELAY_CHOICES = [15, 30, 45, 60, 90] as const;
+export const DELAY_CHOICES = [5, 10, 15, 30, 45, 60, 90] as const;
 
 export const AnnounceDelayRequest = z.object({
   minutes: z
@@ -96,6 +96,8 @@ export const PatientToCall = z.object({
   lastName: z.string(),
   phone: z.string().nullable(),
   startsAt: IsoDateTime,
+  /** Heure de passage estimée avec le retard (à lui dire au téléphone). */
+  expectedAt: IsoDateTime,
 });
 export type PatientToCall = z.infer<typeof PatientToCall>;
 

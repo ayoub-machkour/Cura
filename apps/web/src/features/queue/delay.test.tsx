@@ -26,7 +26,15 @@ describe('prévenir d’un retard', () => {
             minutes: 45,
             sentAt: '2030-01-20T08:40:00.000Z',
             notified: 6,
-            toCall: [{ firstName: 'Leila', lastName: 'Berrada', phone: '+212612345678', startsAt: '2030-01-20T15:00:00.000Z' }],
+            toCall: [
+              {
+                firstName: 'Leila',
+                lastName: 'Berrada',
+                phone: '+212612345678',
+                startsAt: '2030-01-20T15:00:00.000Z',
+                expectedAt: '2030-01-20T15:30:00.000Z',
+              },
+            ],
           });
         }),
       ],
@@ -34,6 +42,7 @@ describe('prévenir d’un retard', () => {
     await user.click(await screen.findByRole('button', { name: 'Prévenir d’un retard' }));
     const dialog = await screen.findByRole('dialog', { name: 'Prévenir les patients d’un retard' });
     expect(within(dialog).getByText(/Ceux qui n’ont pas l’application vous seront listés avec leur numéro/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: '5 min' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('radio', { name: '45 min' }));
     await user.click(within(dialog).getByRole('button', { name: 'Prévenir les patients (45 min)' }));
 
@@ -42,6 +51,8 @@ describe('prévenir d’un retard', () => {
     const toCall = within(dialog).getByRole('list', { name: 'Patients à appeler' });
     expect(within(toCall).getByText('Leila Berrada')).toBeInTheDocument();
     expect(within(toCall).getByRole('link')).toHaveAttribute('href', 'tel:+212612345678');
+    // Sa nouvelle heure, à lui dire au téléphone (30 minutes plus tard).
+    expect(within(toCall).getByText('RDV 15:00 → vers 15:30')).toBeInTheDocument();
 
     await user.click(within(dialog).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
     await waitFor(() =>

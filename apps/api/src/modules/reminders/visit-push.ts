@@ -1,11 +1,11 @@
 /**
  * Notifications du parcours de visite, sur les téléphones du patient (et des proches qui gèrent
- * son dossier) : « le médecin vous appelle », un remerciement à la fin de la visite, et des excuses
- * quand le médecin a pris du retard.
+ * son dossier) : « le médecin vous appelle », un remerciement à la fin de la visite, et un merci pour
+ * leur patience quand le médecin a pris du retard (avec l'heure de passage décalée quand elle est connue).
  * Simples informations, envoyées au mieux après l'enregistrement : un échec ne bloque jamais le médecin.
  */
 import type { Locale, VisitPushData } from '@cura/shared';
-import { appointmentWhen } from './reminder-email';
+import { appointmentWhen, formatReminderTime } from './reminder-email';
 import type { PushSender } from '../../infra/push';
 import type { AppLogger } from '../../infra/logger';
 import type { PushRepository } from '../push/push.repository';
@@ -29,6 +29,20 @@ interface VisitPushInput {
   timezone: string;
   /** Retard annoncé par le cabinet, en minutes. */
   minutes?: number;
+  /** Heure de l'annonce : décalage calculé à partir du rendez-vous, ou de maintenant s'il est passé. */
+  now?: Date;
+}
+
+/** Heure de passage estimée avec le retard annoncé. */
+export const expectedAt = (startsAt: Date, minutes: number, now: Date) => new Date(Math.max(startsAt.getTime(), now.getTime()) + minutes * 60_000);
+
+/** « vers 10:05 au lieu de 10:00 » (ou « vers 10:35 » si l'heure du rendez-vous est déjà passée). */
+function shifted(i: VisitPushInput, locale: Locale): string {
+  const now = i.now ?? new Date();
+  const at = formatReminderTime(expectedAt(i.startsAt, i.minutes ?? 0, now), i.timezone, locale);
+  const was = formatReminderTime(i.startsAt, i.timezone, locale);
+  if (i.startsAt.getTime() < now.getTime()) return locale === 'ar' ? `تقريبا مع ${at}` : `vers ${at}`;
+  return locale === 'ar' ? `تقريبا مع ${at} عوض ${was}` : `vers ${at} au lieu de ${was}`;
 }
 
 /** Date et heure du rendez-vous, dans la langue du destinataire. */
@@ -42,16 +56,16 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       body: `${i.patientFirstName}, merci d’avoir consulté Dr ${i.doctorLastName}. Nous vous souhaitons un bon rétablissement.`,
     }),
     delayed: (i) => ({
-      title: 'Le médecin a pris du retard',
-      body: `${i.patientFirstName}, une consultation dure plus longtemps que prévu chez Dr ${i.doctorLastName}. Toutes nos excuses pour l’attente.`,
+      title: 'Merci pour votre patience',
+      body: `${i.patientFirstName}, une consultation dure un peu plus longtemps que prévu chez Dr ${i.doctorLastName}. Merci beaucoup pour votre patience ; nous vous recevrons dès que possible.`,
     }),
     late: (i) => ({
-      title: 'Le médecin a pris du retard',
-      body: `${i.patientFirstName}, Dr ${i.doctorLastName} a pris du retard aujourd’hui. Toutes nos excuses pour l’attente ; nous vous recevrons dès que possible.`,
+      title: 'Merci pour votre patience',
+      body: `${i.patientFirstName}, Dr ${i.doctorLastName} a un peu de retard aujourd’hui. Merci beaucoup pour votre patience ; nous vous recevrons dès que possible.`,
     }),
     announced_delay: (i) => ({
-      title: 'Le médecin aura du retard',
-      body: `${i.patientFirstName}, Dr ${i.doctorLastName} aura environ ${i.minutes ?? 0} minutes de retard aujourd’hui. Toutes nos excuses ; nous vous recevrons dès que possible.`,
+      title: `Environ ${i.minutes ?? 0} minutes de retard`,
+      body: `${i.patientFirstName}, Dr ${i.doctorLastName} a environ ${i.minutes ?? 0} minutes de retard aujourd’hui : votre passage est prévu ${shifted(i, 'fr')}. Merci beaucoup pour votre patience et votre compréhension.`,
     }),
     cancelled_by_patient: (i) => ({
       title: 'Rendez-vous annulé',
@@ -73,16 +87,16 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       body: `${i.patientFirstName}، شكرا على الزيارة عند الدكتور ${i.doctorLastName}. الله يشافيك ويعافيك.`,
     }),
     delayed: (i) => ({
-      title: 'الطبيب تعطل شوية',
-      body: `${i.patientFirstName}، واحد الفحص عند الدكتور ${i.doctorLastName} طوّل كثر من المعتاد. سمحو لينا على التعطال.`,
+      title: 'شكرا على الصبر ديالك',
+      body: `${i.patientFirstName}، واحد الفحص عند الدكتور ${i.doctorLastName} طوّل شوية كثر من المعتاد. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.`,
     }),
     late: (i) => ({
-      title: 'الطبيب تعطل شوية',
-      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} تعطل اليوم. سمحو لينا على الانتظار، غادي نستقبلوك فأقرب وقت.`,
+      title: 'شكرا على الصبر ديالك',
+      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} متعطل شوية اليوم. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.`,
     }),
     announced_delay: (i) => ({
-      title: 'الطبيب غادي يتعطل',
-      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} غادي يتعطل تقريبا ${i.minutes ?? 0} دقيقة اليوم. سمحو لينا، غادي نستقبلوك فأقرب وقت.`,
+      title: `تعطال تقريبا ${i.minutes ?? 0} دقيقة`,
+      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} متعطل تقريبا ${i.minutes ?? 0} دقيقة اليوم: الدور ديالك غادي يكون ${shifted(i, 'ar')}. شكرا بزاف على الصبر والتفهم ديالك.`,
     }),
     cancelled_by_patient: (i) => ({
       title: 'الموعد تلغى',
@@ -127,7 +141,7 @@ export class VisitNotifier {
   constructor(private readonly deps: Deps) {}
 
   /** Ne lève jamais : la visite est déjà enregistrée, la notification n'est qu'une information. */
-  async notify(appointmentId: string, event: VisitPushEvent, extra: { minutes?: number } = {}): Promise<void> {
+  async notify(appointmentId: string, event: VisitPushEvent, extra: { minutes?: number; now?: Date } = {}): Promise<void> {
     const { reminders, push, pushDevices, enabled, logger } = this.deps;
     if (!enabled) return;
     try {

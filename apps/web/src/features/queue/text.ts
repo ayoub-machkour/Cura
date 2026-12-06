@@ -59,7 +59,7 @@ export const queueText = localized(
     delayButton: 'Prévenir d’un retard',
     delayTitle: 'Prévenir les patients d’un retard',
     delayDescription: (doctor: string) =>
-      `Les patients du jour encore attendus chez ${doctor} (en salle d’attente ou à venir) reçoivent des excuses sur leur téléphone, avec la durée choisie. Ceux qui n’ont pas l’application vous seront listés avec leur numéro, pour les appeler.`,
+      `Les patients du jour encore attendus chez ${doctor} (en salle d’attente ou à venir) reçoivent sur leur téléphone leur nouvelle heure de passage (ex. « vers 10:05 au lieu de 10:00 ») et un merci pour leur patience. Ceux qui n’ont pas l’application vous seront listés avec leur numéro et leur nouvelle heure, pour les appeler.`,
     delayHowLong: 'Retard d’environ :',
     delayMinutes: (m: number) => (m < 60 ? `${m} min` : m === 60 ? '1 h' : `1 h ${m - 60}`),
     delaySend: (duration: string) => `Prévenir les patients (${duration})`,
@@ -71,6 +71,7 @@ export const queueText = localized(
     delayToCall: (n: number) => `${n} patient${n > 1 ? 's' : ''} sans l’application, à appeler :`,
     delayToCallLabel: 'Patients à appeler',
     noPhone: 'Pas de numéro',
+    shiftedTo: (was: string, at: string) => `RDV ${was} → vers ${at}`,
     delayAnnounced: (time: string, duration: string, n: number) =>
       `Retard annoncé à ${time} : environ ${duration}. ${n} patient${n > 1 ? 's' : ''} prévenu${n > 1 ? 's' : ''} sur ${n > 1 ? 'leur' : 'son'} téléphone.`,
     // Coupure d'internet
@@ -134,7 +135,7 @@ export const queueText = localized(
     delayButton: 'علن على تعطال',
     delayTitle: 'علم المرضى بالتعطال',
     delayDescription: (doctor) =>
-      `المرضى ديال اليوم اللي باقي كنتسناوهم عند ${doctor} (فقاعة الانتظار ولا جايين) كيوصلهم اعتذار فالتيليفون، مع المدة اللي ختاريتي. اللي ماعندهمش التطبيق غادي يبانو ليك بالنمرة ديالهم باش تعيط ليهم.`,
+      `المرضى ديال اليوم اللي باقي كنتسناوهم عند ${doctor} (فقاعة الانتظار ولا جايين) كيوصلهم فالتيليفون الوقت الجديد ديال الدور ديالهم (مثلا «مع 10:05 عوض 10:00») وشكرا على الصبر ديالهم. اللي ماعندهمش التطبيق غادي يبانو ليك بالنمرة والوقت الجديد ديالهم باش تعيط ليهم.`,
     delayHowLong: 'التعطال تقريبا:',
     delayMinutes: (m) => (m < 60 ? `${m} دقيقة` : m === 60 ? 'ساعة' : `ساعة و${m - 60} دقيقة`),
     delaySend: (duration) => `علم المرضى (${duration})`,
@@ -143,6 +144,7 @@ export const queueText = localized(
     delayToCall: (n) => `${n} مريض بلا التطبيق، عيط ليهم:`,
     delayToCallLabel: 'المرضى اللي خصك تعيط ليهم',
     noPhone: 'ماكاينش النمرة',
+    shiftedTo: (was, at) => `موعد ${was} ← تقريبا مع ${at}`,
     delayAnnounced: (time, duration, n) => `تعلن على تعطال مع ${time}: تقريبا ${duration}. ${n} مريض توصل بالخبر فالتيليفون.`,
     offlineTitle: 'الانترنيت تقطع',
     offlineSaved: (time) => `البرنامج ديال اليوم كيف كان مع ${time}. الأزرار غادي يرجعو ملي يرجع الاتصال؛ فهاد الوقت كتب اللي وصلو فورقة.`,

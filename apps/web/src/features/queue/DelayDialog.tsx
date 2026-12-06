@@ -1,6 +1,6 @@
 /**
  * « Prévenir d'un retard » : la secrétaire (ou le médecin) choisit une durée, et les patients du jour
- * encore attendus reçoivent des excuses sur leur téléphone. Ceux qui n'ont pas l'application sont
+ * encore attendus reçoivent leur nouvelle heure de passage et un merci pour leur patience. Ceux qui n'ont pas l'application sont
  * listés, avec leur numéro, pour être appelés. La dernière annonce du jour reste affichée sur la file.
  */
 import { DELAY_CHOICES, type DelayAnnouncementDto, type DoctorDto, formatTime, type TodayDelayDto } from '@cura/shared';
@@ -82,7 +82,9 @@ export function DelayDialog({ doctor, open, onOpenChange }: { doctor: DoctorDto;
                     <span className="min-w-0 flex-1 font-medium">
                       {p.firstName} {p.lastName}
                     </span>
-                    <span className="text-sm text-ink-muted tabular-nums">{t.appointmentAt(formatTime(p.startsAt, tz))}</span>
+                    <span className="text-sm text-ink-muted tabular-nums">
+                      {t.shiftedTo(formatTime(p.startsAt, tz), formatTime(p.expectedAt, tz))}
+                    </span>
                     {p.phone ? (
                       <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary underline">
                         <Phone className="size-3.5" aria-hidden />

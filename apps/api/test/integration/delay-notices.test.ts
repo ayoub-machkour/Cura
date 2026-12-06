@@ -82,8 +82,8 @@ describe('excuses pour le retard', () => {
     expect(ctx.push.sent.map((m) => m.to).sort()).toEqual(['ExponentPushToken[Amina-abcdefgh]', 'ExponentPushToken[Leila-abcdefgh]']);
     expect(ctx.push.sent.find((m) => m.to.includes('Amina'))).toEqual({
       to: 'ExponentPushToken[Amina-abcdefgh]',
-      title: 'Le médecin a pris du retard',
-      body: 'Amina, une consultation dure plus longtemps que prévu chez Dr Alaoui. Toutes nos excuses pour l’attente.',
+      title: 'Merci pour votre patience',
+      body: 'Amina, une consultation dure un peu plus longtemps que prévu chez Dr Alaoui. Merci beaucoup pour votre patience ; nous vous recevrons dès que possible.',
       data: { type: 'doctor_delayed', appointmentId: amina },
       channelId: 'reminders',
     });
@@ -115,8 +115,8 @@ describe('excuses pour le retard', () => {
     at('2030-06-20T09:16:00Z');
     expect(await ctx.c.services.delayNotices.sweep()).toBe(2);
     expect(ctx.push.sent.find((m) => m.to.includes('Omar'))).toMatchObject({
-      title: 'Le médecin a pris du retard',
-      body: 'Omar, Dr Alaoui a pris du retard aujourd’hui. Toutes nos excuses pour l’attente ; nous vous recevrons dès que possible.',
+      title: 'Merci pour votre patience',
+      body: 'Omar, Dr Alaoui a un peu de retard aujourd’hui. Merci beaucoup pour votre patience ; nous vous recevrons dès que possible.',
       data: { type: 'doctor_late' },
     });
     at('2030-06-20T09:30:00Z');
@@ -161,13 +161,13 @@ describe('retard annoncé par le cabinet', () => {
       minutes: 30,
       sentAt: '2030-06-20T08:40:00.000Z',
       notified: 1,
-      toCall: [{ firstName: 'Leila', lastName: expect.any(String), phone: expect.anything(), startsAt: '2030-06-20T16:00:00.000Z' }],
+      toCall: [{ firstName: 'Leila', lastName: expect.any(String), phone: expect.anything(), startsAt: '2030-06-20T16:00:00.000Z', expectedAt: '2030-06-20T16:30:00.000Z' }],
     });
     await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(1));
     expect(ctx.push.sent[0]).toMatchObject({
       to: 'ExponentPushToken[Omar-abcdefgh]',
-      title: 'Le médecin aura du retard',
-      body: 'Omar, Dr Alaoui aura environ 30 minutes de retard aujourd’hui. Toutes nos excuses ; nous vous recevrons dès que possible.',
+      title: 'Environ 30 minutes de retard',
+      body: 'Omar, Dr Alaoui a environ 30 minutes de retard aujourd’hui : votre passage est prévu vers 09:30 au lieu de 09:00. Merci beaucoup pour votre patience et votre compréhension.',
     });
 
     // Double clic : refusé, rien de renvoyé.
@@ -183,5 +183,20 @@ describe('retard annoncé par le cabinet', () => {
     // Déjà prévenu par le cabinet : pas de second message automatique.
     at('2030-06-20T09:20:00Z');
     expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+  });
+
+  it('« 5 minutes » : chaque patient reçoit sa propre heure décalée ; en salle d’attente, à partir de maintenant', async () => {
+    const [s0900, s0920] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T09:00:00Z'), 2)) as string[];
+    const omar = await patientOn(s0900!, 'Omar');
+    await patientOn(s0920!, 'Amina');
+    at('2030-06-20T08:50:00Z');
+    expect((await post(`/appointments/${omar}/check-in`, secretary)).statusCode).toBe(200);
+
+    at('2030-06-20T09:02:00Z');
+    expect((await announce(secretary, 5)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(2));
+    const body = (name: string) => ctx.push.sent.find((m) => m.to.includes(name))?.body;
+    expect(body('Omar')).toContain('votre passage est prévu vers 09:07.');
+    expect(body('Amina')).toContain('votre passage est prévu vers 09:25 au lieu de 09:20.');
   });
 });
