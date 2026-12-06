@@ -65,6 +65,19 @@ export const CreateInternRequest = Person.extend({
 }).and(Period);
 export type CreateInternRequest = z.infer<typeof CreateInternRequest>;
 
+/**
+ * Secrétaire permanente, créée par le médecin titulaire. Le mot de passe donné est TEMPORAIRE :
+ * elle choisit le sien à sa première connexion.
+ */
+export const CreateSecretaryRequest = Person;
+export type CreateSecretaryRequest = z.infer<typeof CreateSecretaryRequest>;
+
+/** Mot de passe oublié : le médecin en donne un nouveau, temporaire (sessions coupées). */
+export const ResetStaffPasswordRequest = z.object({ password: Password });
+export type ResetStaffPasswordRequest = z.infer<
+  typeof ResetStaffPasswordRequest
+>;
+
 /** Prolonger ou raccourcir une période. */
 export const UpdatePracticeAccessRequest = Period;
 export type UpdatePracticeAccessRequest = z.infer<
@@ -101,7 +114,17 @@ export const TeamDto = z.object({
   accesses: z.array(PracticeAccessDto),
   /** Secrétariat permanent (comptes créés dans « Personnel ») : son journal d'activité est consultable. */
   secretaries: z.array(
-    z.object({ userId: Uuid, email: z.string(), isActive: z.boolean() }),
+    z.object({
+      userId: Uuid,
+      email: z.string(),
+      /** Nom (absent pour un ancien compte créé sans nom). */
+      firstName: z.string().nullable(),
+      lastName: z.string().nullable(),
+      isActive: z.boolean(),
+      lastLoginAt: IsoDateTime.nullable(),
+      /** Mot de passe temporaire pas encore remplacé par le sien. */
+      mustChangePassword: z.boolean(),
+    }),
   ),
 });
 export type TeamDto = z.infer<typeof TeamDto>;

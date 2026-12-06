@@ -4,16 +4,19 @@
  * prolonger son propre accès ni en ouvrir d'autres). Ils consultent ce que chacun a fait (journal).
  * Mettre fin à un accès coupe aussitôt les sessions du compte (jetons, temps réel).
  */
-import type {
-  ActivityDto,
-  CreateInternRequest,
-  ListActivityQuery,
-  Page,
-  CreateReplacementRequest,
-  PracticeAccessDto,
-  PracticeAccessKind,
-  TeamDto,
-  UpdatePracticeAccessRequest,
+import {
+  type ActivityDto,
+  type CreateInternRequest,
+  type CreateSecretaryRequest,
+  LIMITS,
+  type ResetStaffPasswordRequest,
+  type ListActivityQuery,
+  type Page,
+  type CreateReplacementRequest,
+  type PracticeAccessDto,
+  type PracticeAccessKind,
+  type TeamDto,
+  type UpdatePracticeAccessRequest,
 } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../common/errors';
@@ -26,7 +29,7 @@ import type { AppLogger } from '../../infra/logger';
 import type { ActivityRecord, ActivityRepository } from '../activity/activity.repository';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
-import type { UsersRepository } from '../users/users.repository';
+import type { AccountRecord, UsersRepository } from '../users/users.repository';
 import { accessStatus, type PracticeAccessResolver } from './practice-access';
 import type { PracticeAccessRecord, TeamRepository } from './team.repository';
 
@@ -43,6 +46,12 @@ interface Deps {
   clock: Clock;
   logger: AppLogger;
 }
+
+const secretaryLimit = () =>
+  new BusinessRuleError(
+    'SECRETARY_LIMIT',
+    `${LIMITS.maxSecretaries} comptes de secrétariat actifs au plus. Désactivez un compte avant d’en ajouter un.`,
+  );
 
 const toDto = (a: PracticeAccessRecord, today: string): PracticeAccessDto => ({
   id: a.id,
@@ -65,6 +74,16 @@ const toActivityDto = (a: ActivityRecord): ActivityDto => ({
   patient: a.patientId ? { id: a.patientId, firstName: a.patientFirstName ?? '', lastName: a.patientLastName ?? '' } : null,
 });
 
+const toSecretaryDto = (u: AccountRecord): TeamDto['secretaries'][number] => ({
+  userId: u.id,
+  email: u.email,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  isActive: u.isActive,
+  lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+  mustChangePassword: u.mustChangePassword,
+});
+
 export class TeamService {
   constructor(private readonly deps: Deps) {}
 
@@ -74,7 +93,7 @@ export class TeamService {
     return {
       titular: titular && { id: titular.id, firstName: titular.firstName, lastName: titular.lastName, specialty: titular.specialty },
       accesses: (await this.deps.team.list(today)).map((a) => toDto(a, today)),
-      secretaries: (await this.deps.users.list({ roles: ['secretary'], limit: 50 })).map((u) => ({ userId: u.id, email: u.email, isActive: u.isActive })),
+      secretaries: (await this.deps.users.list({ roles: ['secretary'], limit: 50 })).map(toSecretaryDto),
     };
   }
 
@@ -86,6 +105,61 @@ export class TeamService {
     const after = decodeCursor(query.cursor, TimeIdCursor);
     const rows = await this.deps.activity.listForUser(userId, { limit: query.limit, after: after && { at: after[0], id: after[1] } });
     return toPage(rows, query.limit, toActivityDto, (r) => [r.at.toISOString(), r.id]);
+  }
+
+  // --- Secrétariat permanent (géré par le titulaire) -----------------------------------------
+
+  /** Nouvelle secrétaire : son nom, son email, un mot de passe TEMPORAIRE (remplacé à sa première connexion). */
+  async addSecretary(input: CreateSecretaryRequest, actor: AuthPrincipal): Promise<TeamDto['secretaries'][number]> {
+    await this.assertManager(actor);
+    const passwordHash = await this.deps.hasher.hash(input.password);
+    const user = await this.deps.tx.run(async (db) => {
+      if ((await this.deps.users.lockAndCountActive('secretary', db)) >= LIMITS.maxSecretaries) throw secretaryLimit();
+      return this.deps.auth.createUser(
+        { email: input.email, passwordHash, role: 'secretary', firstName: input.firstName, lastName: input.lastName, mustChangePassword: true },
+        db,
+      );
+    });
+    this.deps.logger.info({ event: 'team.secretary_added', userId: user.id, actorId: actor.sub }, 'secretary account created');
+    return toSecretaryDto((await this.deps.users.findById(user.id))!);
+  }
+
+  /**
+   * Mot de passe oublié : le médecin en donne un nouveau, TEMPORAIRE. Sessions coupées sur tous les
+   * appareils ; elle choisit le sien à la connexion suivante.
+   */
+  async resetSecretaryPassword(userId: string, input: ResetStaffPasswordRequest, actor: AuthPrincipal): Promise<TeamDto['secretaries'][number]> {
+    await this.assertManager(actor);
+    await this.secretaryOr404(userId);
+    const passwordHash = await this.deps.hasher.hash(input.password);
+    await this.deps.tx.run(async (db) => {
+      await this.deps.auth.setPassword(userId, passwordHash, true, db);
+      await this.deps.auth.revokeAllForUser(userId, 'admin', db);
+    });
+    await this.cutSessions(userId);
+    this.deps.logger.warn({ event: 'team.secretary_password_reset', userId, actorId: actor.sub }, 'secretary password reset');
+    return toSecretaryDto((await this.deps.users.findById(userId))!);
+  }
+
+  /** Désactiver (départ, absence longue) : accès coupé aussitôt ; réactiver : dans la limite des comptes actifs. */
+  async setSecretaryActive(userId: string, active: boolean, actor: AuthPrincipal): Promise<TeamDto['secretaries'][number]> {
+    await this.assertManager(actor);
+    await this.secretaryOr404(userId);
+    await this.deps.tx.run(async (db) => {
+      if (active && (await this.deps.users.lockAndCountActive('secretary', db)) >= LIMITS.maxSecretaries) {
+        const current = await this.deps.users.findById(userId, db);
+        if (!current?.isActive) throw secretaryLimit();
+      }
+      await this.deps.users.setActive(userId, active, db);
+    });
+    if (!active) await this.cutSessions(userId);
+    this.deps.logger.warn({ event: active ? 'team.secretary_reactivated' : 'team.secretary_deactivated', userId, actorId: actor.sub }, 'secretary account status changed');
+    return toSecretaryDto((await this.deps.users.findById(userId))!);
+  }
+
+  private async secretaryOr404(userId: string): Promise<void> {
+    const account = await this.deps.users.findById(userId);
+    if (!account || account.role !== 'secretary') throw new NotFoundError('Compte');
   }
 
   async addReplacement(input: CreateReplacementRequest, actor: AuthPrincipal): Promise<PracticeAccessDto> {

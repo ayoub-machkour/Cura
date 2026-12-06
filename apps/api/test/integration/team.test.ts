@@ -279,7 +279,7 @@ describe('gestion de l’équipe', () => {
     expect((await post(`/patients/${patient.json().id}/invitations`, secretary)).statusCode).toBe(201);
 
     const team = (await get('/team', titular)).json();
-    expect(team.secretaries).toEqual([{ userId: secretary.user.id, email: secretary.user.email, isActive: true }]);
+    expect(team.secretaries).toEqual([expect.objectContaining({ userId: secretary.user.id, email: secretary.user.email, isActive: true, firstName: null })]);
     const log = await get(`/team/secretaries/${secretary.user.id}/activity`, titular);
     expect(log.statusCode).toBe(200);
     expect(log.json().data.map((a: { action: string; patient: { lastName: string } }) => [a.action, a.patient.lastName])).toEqual([
@@ -300,5 +300,95 @@ describe('gestion de l’équipe', () => {
     const dup = await post('/team/replacements', titular, replacement({ email: 'pris@cabinet.ma' }));
     expect(dup.statusCode).toBe(409);
     expect(dup.json().code).toBe('EMAIL_TAKEN');
+  });
+});
+
+describe('le médecin gère son secrétariat', () => {
+  const TEMP = 'Temporaire-2030!';
+  const NEW = 'MonPropreMotDePasse-42';
+  const secretary = (over: Record<string, unknown> = {}) => ({
+    firstName: 'Nadia',
+    lastName: 'Alami',
+    email: `accueil-${randomUUID().slice(0, 6)}@cabinet.ma`,
+    password: TEMP,
+    ...over,
+  });
+  const loginAs = async (email: string, password: string) => {
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password } });
+    expect(res.statusCode).toBe(200);
+    return { user: res.json().user, csrf: res.json().csrfToken as string, cookies: Object.fromEntries(res.cookies.map((c) => [c.name, c.value])) } as Session;
+  };
+  const changePassword = (s: Session, currentPassword: string, newPassword: string) => post('/me/password', s, { currentPassword, newPassword });
+
+  it('création par le titulaire : son nom, un mot de passe temporaire qu’elle remplace avant toute autre action', async () => {
+    const input = secretary();
+    const created = await post('/team/secretaries', titular, input);
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ firstName: 'Nadia', lastName: 'Alami', isActive: true, mustChangePassword: true, lastLoginAt: null });
+    expect(JSON.stringify(created.json())).not.toContain(TEMP);
+
+    const nadia = await loginAs(input.email, TEMP);
+    expect(nadia.user).toMatchObject({ role: 'secretary', firstName: 'Nadia', lastName: 'Alami', mustChangePassword: true });
+    // Tant que le mot de passe est temporaire : seul son profil et le changement de mot de passe répondent.
+    expect((await get('/auth/me', nadia)).statusCode).toBe(200);
+    const blocked = await get('/patients', nadia);
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().code).toBe('PASSWORD_CHANGE_REQUIRED');
+
+    expect((await changePassword(nadia, 'faux-mot-de-passe', NEW)).json().code).toBe('WRONG_PASSWORD');
+    expect((await changePassword(nadia, TEMP, TEMP)).statusCode).toBe(400);
+    const changed = await changePassword(nadia, TEMP, NEW);
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().user.mustChangePassword).toBeUndefined();
+    const fresh = { user: changed.json().user, csrf: changed.json().csrfToken, cookies: { ...nadia.cookies, ...Object.fromEntries(changed.cookies.map((c) => [c.name, c.value])) } } as Session;
+    expect((await get('/patients', fresh)).statusCode).toBe(200);
+    // L'ancienne session (jeton d'avant le changement) est fermée ; l'ancien mot de passe ne marche plus.
+    expect((await get('/auth/me', nadia)).statusCode).toBe(401);
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: input.email, password: TEMP } })).statusCode).toBe(401);
+    await loginAs(input.email, NEW);
+
+    const team = (await get('/team', titular)).json();
+    expect(team.secretaries).toEqual([expect.objectContaining({ email: input.email, firstName: 'Nadia', mustChangePassword: false, lastLoginAt: expect.any(String) })]);
+  });
+
+  it('mot de passe oublié : le médecin en donne un temporaire, ses sessions sont coupées', async () => {
+    const input = secretary();
+    const id = (await post('/team/secretaries', titular, input)).json().userId as string;
+    const first = await loginAs(input.email, TEMP);
+    const done = await changePassword(first, TEMP, NEW);
+    const session = { user: done.json().user, csrf: done.json().csrfToken, cookies: { ...first.cookies, ...Object.fromEntries(done.cookies.map((c) => [c.name, c.value])) } } as Session;
+    expect((await get('/patients', session)).statusCode).toBe(200);
+
+    const reset = await post(`/team/secretaries/${id}/password`, titular, { password: 'Encore-Temporaire-9' });
+    expect(reset.statusCode).toBe(200);
+    expect(reset.json().mustChangePassword).toBe(true);
+    expect((await get('/patients', session)).statusCode).toBe(401);
+    const again = await loginAs(input.email, 'Encore-Temporaire-9');
+    expect(again.user.mustChangePassword).toBe(true);
+  });
+
+  it('désactiver coupe l’accès ; 5 comptes actifs au plus ; réactiver dans la limite', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await post('/team/secretaries', titular, secretary())).json().userId);
+    const sixth = await post('/team/secretaries', titular, secretary());
+    expect(sixth.statusCode).toBe(422);
+    expect(sixth.json().code).toBe('SECRETARY_LIMIT');
+
+    const off = await post(`/team/secretaries/${ids[0]}/deactivate`, titular);
+    expect(off.json().isActive).toBe(false);
+    expect((await post('/team/secretaries', titular, secretary())).statusCode).toBe(201);
+    expect((await post(`/team/secretaries/${ids[0]}/reactivate`, titular)).json().code).toBe('SECRETARY_LIMIT');
+  });
+
+  it('réservé au titulaire et à l’administrateur : ni secrétaire, ni remplaçant ; un autre compte que le secrétariat → 404', async () => {
+    const desk = await staffSession(ctx, 'secretary');
+    expect((await post('/team/secretaries', desk, secretary())).statusCode).toBe(403);
+    const rep = replacement();
+    await post('/team/replacements', titular, rep);
+    const replacing = await login(ctx.app, rep.email);
+    expect((await post('/team/secretaries', replacing, secretary())).statusCode).toBe(403);
+    expect((await post('/team/secretaries', admin, secretary())).statusCode).toBe(201);
+    expect((await post(`/team/secretaries/${titular.user.id}/password`, titular, { password: 'Temporaire-2030!' })).statusCode).toBe(404);
+    expect((await post(`/team/secretaries/${admin.user.id}/deactivate`, titular)).statusCode).toBe(404);
   });
 });

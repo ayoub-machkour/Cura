@@ -23,6 +23,8 @@ const toDto = (a: AccountRecord): AccountDto => ({
   role: a.role,
   patientId: a.patientId,
   doctorId: a.doctorId,
+  firstName: a.firstName,
+  lastName: a.lastName,
   isActive: a.isActive,
   lastLoginAt: a.lastLoginAt?.toISOString() ?? null,
   createdAt: a.createdAt.toISOString(),

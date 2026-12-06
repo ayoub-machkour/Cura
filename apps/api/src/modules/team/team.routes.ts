@@ -3,11 +3,13 @@ import {
   ActivityDto,
   CreateInternRequest,
   CreateReplacementRequest,
+  CreateSecretaryRequest,
   ErrorResponse,
   IdParams,
   ListActivityQuery,
   page,
   PracticeAccessDto,
+  ResetStaffPasswordRequest,
   TeamDto,
   UpdatePracticeAccessRequest,
 } from '@cura/shared';
@@ -64,6 +66,34 @@ export const teamRoutes =
         response: { 200: page(ActivityDto), ...errors },
       },
     }, async (req) => service.secretaryActivity(req.params.id, req.query, principalOf(req)));
+
+    const Secretary = TeamDto.shape.secretaries.element;
+
+    app.post('/team/secretaries', {
+      ...managers,
+      schema: { tags, summary: 'Ajouter une secrétaire (mot de passe temporaire, à changer à sa première connexion)', body: CreateSecretaryRequest, response: { 201: Secretary, ...errors } },
+    }, async (req, reply) => reply.code(201).send(await service.addSecretary(req.body, principalOf(req))));
+
+    app.post('/team/secretaries/:id/password', {
+      ...managers,
+      schema: {
+        tags,
+        summary: 'Mot de passe oublié : nouveau mot de passe temporaire, sessions coupées',
+        params: IdParams,
+        body: ResetStaffPasswordRequest,
+        response: { 200: Secretary, ...errors },
+      },
+    }, async (req) => service.resetSecretaryPassword(req.params.id, req.body, principalOf(req)));
+
+    app.post('/team/secretaries/:id/deactivate', {
+      ...managers,
+      schema: { tags, summary: 'Désactiver un compte du secrétariat (accès coupé aussitôt)', params: IdParams, response: { 200: Secretary, ...errors } },
+    }, async (req) => service.setSecretaryActive(req.params.id, false, principalOf(req)));
+
+    app.post('/team/secretaries/:id/reactivate', {
+      ...managers,
+      schema: { tags, summary: 'Réactiver un compte du secrétariat', params: IdParams, response: { 200: Secretary, ...errors } },
+    }, async (req) => service.setSecretaryActive(req.params.id, true, principalOf(req)));
 
     app.post('/team/:id/end', {
       ...managers,

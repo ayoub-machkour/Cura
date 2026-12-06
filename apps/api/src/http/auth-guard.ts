@@ -48,6 +48,9 @@ export const INTERN_SELF_WRITES = new Set([
   '/api/v1/notifications/read-all',
 ]);
 
+/** Mot de passe temporaire : seules ces routes répondent tant qu'il n'est pas remplacé. */
+export const TEMPORARY_PASSWORD_ROUTES = new Set(['/api/v1/auth/me', '/api/v1/me/password', '/api/v1/me/locale']);
+
 export function principalOf(req: FastifyRequest): AuthPrincipal {
   if (!req.principal) throw new UnauthorizedError();
   return req.principal;
@@ -80,6 +83,11 @@ export const authGuard = fp<{ tokens: AccessTokenService; revocations: SessionRe
       if (principal.role === 'intern' && !READ_METHODS.has(req.method) && !INTERN_SELF_WRITES.has(req.routeOptions.url ?? '')) {
         req.log.warn({ event: 'auth.forbidden', reason: 'intern_read_only' }, 'access denied');
         throw new ForbiddenError('Accès en lecture seule pour un stagiaire.');
+      }
+
+      // Mot de passe donné par le médecin : à remplacer avant toute autre action (vérifié ici, pour toutes les routes).
+      if (principal.pwd && !TEMPORARY_PASSWORD_ROUTES.has(req.routeOptions.url ?? '')) {
+        throw new ForbiddenError('Choisissez votre mot de passe avant de continuer.', 'PASSWORD_CHANGE_REQUIRED');
       }
 
       req.principal = principal;

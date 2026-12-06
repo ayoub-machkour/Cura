@@ -139,6 +139,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       hasher,
       accessTokens,
       access: practiceAccess,
+      revocations,
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
       logger: logger.child({ module: 'auth' }),
     }),

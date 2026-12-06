@@ -3,8 +3,9 @@
  * Ne connaît ni HTTP (cookies posés par les routes) ni SQL (délégué aux repositories).
  */
 import { randomUUID } from 'node:crypto';
-import type { CreateStaffUserRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
-import { NotFoundError, UnauthorizedError } from '../../common/errors';
+import type { ChangePasswordRequest, CreateStaffUserRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import { BusinessRuleError, NotFoundError, UnauthorizedError } from '../../common/errors';
+import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { PasswordHasher } from '../../common/security/password-hasher';
 import { type AccessTokenService, randomToken, sha256Hex } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
@@ -42,6 +43,7 @@ interface AuthServiceDeps {
   accessTokens: AccessTokenService;
   /** Droits effectifs (titulaire, remplaçant, stagiaire et leurs périodes). */
   access: PracticeAccessResolver;
+  revocations: SessionRevocationStore;
   refreshTtlDays: number;
   logger: AppLogger;
 }
@@ -49,8 +51,18 @@ interface AuthServiceDeps {
 const invalidCredentials = () => new UnauthorizedError('INVALID_CREDENTIALS', 'Email ou mot de passe incorrect');
 const invalidRefresh = () => new UnauthorizedError('INVALID_REFRESH_TOKEN', 'Session expirée, veuillez vous reconnecter');
 
-export function toUserDto(u: Pick<UserRecord, 'id' | 'email' | 'role' | 'patientId' | 'doctorId'>): UserDto {
-  return { id: u.id, email: u.email, role: u.role, patientId: u.patientId, doctorId: u.doctorId };
+export function toUserDto(
+  u: Pick<UserRecord, 'id' | 'email' | 'role' | 'patientId' | 'doctorId'> & Partial<Pick<UserRecord, 'firstName' | 'lastName' | 'mustChangePassword'>>,
+): UserDto {
+  return {
+    id: u.id,
+    email: u.email,
+    role: u.role,
+    patientId: u.patientId,
+    doctorId: u.doctorId,
+    ...(u.role !== 'patient' && u.firstName !== undefined ? { firstName: u.firstName, lastName: u.lastName ?? null } : {}),
+    ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
+  };
 }
 
 export class AuthService {
@@ -189,6 +201,32 @@ export class AuthService {
     return { ...toUserDto(user), access: effective.access };
   }
 
+  /**
+   * Changer son mot de passe (l'actuel ou le temporaire, puis le nouveau). Toutes les sessions sont
+   * fermées (autres appareils compris), puis une nouvelle est ouverte pour cet appareil.
+   */
+  async changePassword(userId: string, input: ChangePasswordRequest, ctx: ClientContext): Promise<Session> {
+    const { auth, hasher, logger } = this.deps;
+    const user = await auth.findUserById(userId);
+    if (!user || !user.isActive) throw new NotFoundError('Utilisateur');
+    if (!(await hasher.verify(input.currentPassword, user.passwordHash))) {
+      logger.info({ event: 'auth.password_change_failed', userId }, 'password change failed');
+      throw new BusinessRuleError('WRONG_PASSWORD', 'Mot de passe actuel incorrect.');
+    }
+    const passwordHash = await hasher.hash(input.newPassword);
+    await this.deps.tx.run(async (db) => {
+      await auth.setPassword(userId, passwordHash, false, db);
+      await auth.revokeAllForUser(userId, 'password_change', db);
+    });
+    await this.deps.revocations.revokeIssuedBefore(userId, new Date()).catch((err: unknown) =>
+      logger.error({ err, userId }, 'immediate session revocation failed (redis) · other sessions end at token expiry'),
+    );
+    // Le nouveau jeton doit être émis APRÈS l'instant de révocation (comparaison à la milliseconde).
+    await new Promise((r) => setTimeout(r, 2));
+    logger.info({ event: 'auth.password_changed', userId, wasTemporary: user.mustChangePassword }, 'password changed');
+    return this.startSession({ ...user, passwordHash, mustChangePassword: false }, ctx);
+  }
+
   /** Ouvre une session (cookies posés par la route) pour un compte authentifié par un autre moyen (ex. invitation). */
   async startSession(user: UserRecord, ctx: ClientContext): Promise<Session> {
     const next = await this.issueRefreshToken(user.id, randomUUID(), ctx);
@@ -222,6 +260,7 @@ export class AuthService {
         pid: user.patientId,
         did: effective.did,
         ...(effective.rep ? { rep: true } : {}),
+        ...(user.mustChangePassword ? { pwd: true } : {}),
       }),
       accessTokenTtlSeconds: accessTokens.ttlSeconds,
       refreshToken,

@@ -56,12 +56,29 @@ export const CreateStaffUserRequest = z
   });
 export type CreateStaffUserRequest = z.infer<typeof CreateStaffUserRequest>;
 
+/** Changer son mot de passe : l'actuel (ou le temporaire) puis le nouveau, différent. */
+export const ChangePasswordRequest = z
+  .object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: Password,
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    error: "Choisissez un mot de passe différent de l’actuel",
+    path: ["newPassword"],
+  });
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
+
 export const UserDto = z.object({
   id: Uuid,
   email: z.string(),
   role: UserRole,
   patientId: Uuid.nullable(),
   doctorId: Uuid.nullable(),
+  /** Nom du membre du personnel (affiché dans son espace) ; absent pour un patient. */
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  /** Mot de passe temporaire (donné par le médecin) : à remplacer avant toute autre action. */
+  mustChangePassword: z.boolean().optional(),
   /** Remplaçant ou stagiaire : accès temporaire en cours (jusqu'au …). */
   access: z
     .object({ kind: PracticeAccessKind, endsOn: IsoDate })

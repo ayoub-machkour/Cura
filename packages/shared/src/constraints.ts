@@ -32,6 +32,8 @@ export const LIMITS = {
   medicalNotes: { max: 2000 },
   /** Personnes à charge gérables par un même compte. */
   maxDependents: 10,
+  /** Comptes de secrétariat ACTIFS gérés par le médecin (un cabinet en a 1 à 3 en général). */
+  maxSecretaries: 5,
   /** Profil santé : libellé (« Diabète de type 2 »), précision libre, année d'un événement. */
   healthLabel: { min: 1, max: 120 },
   healthDetail: { max: 500 },

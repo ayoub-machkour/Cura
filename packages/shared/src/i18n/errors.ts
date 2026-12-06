@@ -10,6 +10,9 @@ import type { Locale } from "./locale";
 const API_ERRORS_AR: Record<string, string> = {
   // Connexion et session
   INVALID_CREDENTIALS: "الإيميل ولا كلمة السر غالطين.",
+  WRONG_PASSWORD: "كلمة السر الحالية غالطة.",
+  PASSWORD_CHANGE_REQUIRED: "ختار كلمة السر ديالك قبل ما تكمل.",
+  SECRETARY_LIMIT: `${LIMITS.maxSecretaries} ديال الحسابات ديال السكرتارية على الأكثر. وقّف شي حساب قبل.`,
   ACCOUNT_LOCKED: "الحساب تبلوكا شوية. عاود جرب من بعد 15 دقيقة.",
   INVALID_REFRESH_TOKEN: "سالات الجلسة ديالك، عاود دخل.",
   SESSION_INVALID: "سالات الجلسة ديالك، عاود دخل.",
@@ -121,6 +124,8 @@ export function apiErrorText(
 const VALIDATION_AR: Record<string, string> = {
   "Adresse email invalide": "الإيميل ماشي صحيح",
   "Année invalide": "العام ماشي صحيح",
+  "Choisissez un mot de passe différent de l’actuel":
+    "ختار كلمة سر مختلفة على اللي عندك دابا",
   "Caractères non autorisés dans le nom": "كاينين حروف مامسموحينش فالكنية",
   "Caractères non autorisés": "كاينين حروف مامسموحينش",
   "Code d’activation invalide": "الكود ديال التفعيل ماشي صحيح",

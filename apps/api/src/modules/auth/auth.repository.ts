@@ -18,6 +18,9 @@ export interface UserRecord {
   isActive: boolean;
   failedLoginAttempts: number;
   lockedUntil: Date | null;
+  firstName: string | null;
+  lastName: string | null;
+  mustChangePassword: boolean;
 }
 
 export interface NewUser {
@@ -26,6 +29,10 @@ export interface NewUser {
   role: UserRole;
   patientId?: string | null;
   doctorId?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  /** Mot de passe donné par quelqu'un d'autre : à remplacer à la première connexion. */
+  mustChangePassword?: boolean;
 }
 
 export interface RefreshTokenRecord {
@@ -42,7 +49,8 @@ export type RevocationReason = 'rotated' | 'logout' | 'reuse_detected' | 'passwo
 const USER_COLUMNS = `
   id, email::text AS email, password_hash AS "passwordHash", role,
   patient_id AS "patientId", doctor_id AS "doctorId", is_active AS "isActive",
-  failed_login_attempts AS "failedLoginAttempts", locked_until AS "lockedUntil"`;
+  failed_login_attempts AS "failedLoginAttempts", locked_until AS "lockedUntil",
+  first_name AS "firstName", last_name AS "lastName", must_change_password AS "mustChangePassword"`;
 
 export class AuthRepository {
   constructor(private readonly pool: Pool) {}
@@ -50,6 +58,27 @@ export class AuthRepository {
   async findUserByEmail(email: string, db: Db = this.pool): Promise<UserRecord | null> {
     const { rows } = await db.query<UserRecord>(`SELECT ${USER_COLUMNS} FROM users WHERE email = $1`, [email]);
     return rows[0] ?? null;
+  }
+
+  /**
+   * Nouveau mot de passe. `temporary` : donné par le médecin (réinitialisation), à remplacer à la
+   * connexion suivante. Le verrouillage après erreurs est levé.
+   */
+  async setPassword(userId: string, passwordHash: string, temporary: boolean, db: Db = this.pool): Promise<void> {
+    await db.query(
+      `UPDATE users SET password_hash = $2, must_change_password = $3, failed_login_attempts = 0, locked_until = NULL, updated_at = now()
+        WHERE id = $1`,
+      [userId, passwordHash, temporary],
+    );
+  }
+
+  /** Ferme toutes les sessions d'un compte (tous appareils). */
+  async revokeAllForUser(userId: string, reason: RevocationReason, db: Db = this.pool): Promise<number> {
+    const { rowCount } = await db.query(
+      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`,
+      [userId, reason],
+    );
+    return rowCount ?? 0;
   }
 
   async findUserById(id: string, db: Db = this.pool): Promise<UserRecord | null> {
@@ -60,10 +89,19 @@ export class AuthRepository {
   async createUser(input: NewUser, db: Db = this.pool): Promise<UserRecord> {
     try {
       const { rows } = await db.query<UserRecord>(
-        `INSERT INTO users (email, password_hash, role, patient_id, doctor_id)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO users (email, password_hash, role, patient_id, doctor_id, first_name, last_name, must_change_password)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING ${USER_COLUMNS}`,
-        [input.email, input.passwordHash, input.role, input.patientId ?? null, input.doctorId ?? null],
+        [
+          input.email,
+          input.passwordHash,
+          input.role,
+          input.patientId ?? null,
+          input.doctorId ?? null,
+          input.firstName ?? null,
+          input.lastName ?? null,
+          input.mustChangePassword ?? false,
+        ],
       );
       return rows[0]!;
     } catch (err) {

@@ -12,11 +12,15 @@ export interface AccountRecord {
   isActive: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
+  firstName: string | null;
+  lastName: string | null;
+  mustChangePassword: boolean;
 }
 
 const COLUMNS = `
   id, email::text AS email, role, patient_id AS "patientId", doctor_id AS "doctorId",
-  is_active AS "isActive", last_login_at AS "lastLoginAt", created_at AS "createdAt"`;
+  is_active AS "isActive", last_login_at AS "lastLoginAt", created_at AS "createdAt",
+  first_name AS "firstName", last_name AS "lastName", must_change_password AS "mustChangePassword"`;
 
 export class UsersRepository {
   constructor(private readonly pool: Pool) {}
@@ -49,6 +53,21 @@ export class UsersRepository {
       `UPDATE users SET is_active = $2, failed_login_attempts = 0, locked_until = NULL WHERE id = $1 RETURNING ${COLUMNS}`,
       [userId, active],
     );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Comptes actifs d'un rôle, sous verrou (transaction) : deux créations simultanées ne dépassent
+   * pas la limite.
+   */
+  async lockAndCountActive(role: UserRole, db: Db): Promise<number> {
+    await db.query(`SELECT pg_advisory_xact_lock(hashtext('users:' || $1))`, [role]);
+    const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM users WHERE role = $1 AND is_active`, [role]);
+    return rows[0]!.n;
+  }
+
+  async findById(userId: string, db: Db = this.pool): Promise<AccountRecord | null> {
+    const { rows } = await db.query<AccountRecord>(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [userId]);
     return rows[0] ?? null;
   }
 

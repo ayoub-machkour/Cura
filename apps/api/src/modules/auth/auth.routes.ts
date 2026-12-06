@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AuthSessionResponse, CreateStaffUserRequest, ErrorResponse, LoginRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import { AuthSessionResponse, ChangePasswordRequest, CreateStaffUserRequest, ErrorResponse, LoginRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
 import { UnauthorizedError } from '../../common/errors';
 import { assertCsrf, principalOf } from '../../http/auth-guard';
 import { clearSessionCookies, COOKIE, type CookieConfig, setSessionCookies } from '../../http/cookies';
@@ -62,6 +62,21 @@ export const authRoutes =
       await service.logout(req.cookies[COOKIE.refresh], req.principal?.sub);
       clearSessionCookies(reply, cookies);
       return reply.code(204).send(null);
+    });
+
+    app.post('/me/password', {
+      onRequest: [app.authenticate],
+      config: strict,
+      schema: {
+        tags: ['auth'],
+        summary: 'Changer son mot de passe (obligatoire après un mot de passe temporaire) · autres appareils déconnectés',
+        body: ChangePasswordRequest,
+        response: { 200: AuthSessionResponse, ...errors, 422: ErrorResponse },
+      },
+    }, async (req, reply) => {
+      const session = await service.changePassword(principalOf(req).sub, req.body, clientContext(req));
+      setSessionCookies(reply, session, cookies);
+      return { user: session.user, csrfToken: session.csrfToken };
     });
 
     app.get('/auth/me', {

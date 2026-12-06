@@ -23,6 +23,7 @@ export const AuthPrincipal = z.object({
   pid: z.uuid().nullable(), // patient lié
   did: z.uuid().nullable(), // agenda sur lequel le compte agit (titulaire pour un remplaçant)
   rep: z.boolean().optional(), // remplaçant : pas de gestion des tarifs ni de l'équipe
+  pwd: z.boolean().optional(), // mot de passe temporaire : seul le changement de mot de passe est permis
 });
 export type AuthPrincipal = z.infer<typeof AuthPrincipal>;
 

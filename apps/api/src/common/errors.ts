@@ -48,9 +48,11 @@ export class UnauthorizedError extends DomainError {
 }
 
 export class ForbiddenError extends DomainError {
-  readonly code = 'FORBIDDEN';
   readonly httpStatus = 403;
-  constructor(message = 'Accès refusé') {
+  constructor(
+    message = 'Accès refusé',
+    readonly code = 'FORBIDDEN',
+  ) {
     super(message);
   }
 }
