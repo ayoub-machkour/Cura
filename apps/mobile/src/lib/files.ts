@@ -125,8 +125,10 @@ const GRANT_READ = 1;
  * Se termine quand l'utilisateur revient dans l'application.
  */
 export async function openWithViewer(uri: string, mimeType: string, title: string): Promise<void> {
-  if (Platform.OS === 'android') {
-    const { startActivityAsync } = await import('expo-intent-launcher');
+  // Application installée avant l'ajout du module natif : repli sur le partage (en attendant la mise à jour).
+  const launcher = Platform.OS === 'android' ? await import('expo-intent-launcher').catch(() => null) : null;
+  if (launcher) {
+    const { startActivityAsync } = launcher;
     const data = await getContentUriAsync(uri);
     try {
       await startActivityAsync('android.intent.action.VIEW', { data, type: mimeType, flags: GRANT_READ });
