@@ -80,14 +80,41 @@ describe('profil et cabinet (présentation lue par les patients)', () => {
     ]);
   });
 
-  it('lien court ou texte sans position : explication, rien d’enregistré', async () => {
+  it('lien « Partager » de Google Maps (lien court) : position lue par l’API', async () => {
+    const { handlers } = profileApi();
+    const asked: unknown[] = [];
+    const { user } = renderApp('/profil-medecin', {
+      user: USERS.doctor,
+      handlers: [
+        ...handlers,
+        http.post(api('/doctors/location-from-link'), async ({ request }) => {
+          const body = (await request.json()) as { url: string };
+          asked.push(body);
+          return HttpResponse.json({
+            location: body.url.endsWith('SUj25bEKGdRrr2oR7') ? { latitude: 30.420914, longitude: -9.55912 } : null,
+          });
+        }),
+      ],
+    });
+    const input = await screen.findByLabelText('Lien Google Maps ou coordonnées');
+    await user.click(input);
+    await user.paste('https://maps.app.goo.gl/SUj25bEKGdRrr2oR7');
+    expect(await screen.findByText('Position enregistrée')).toBeInTheDocument();
+    expect(screen.getByText('30.420914, -9.559120')).toBeInTheDocument();
+    expect(asked).toEqual([{ url: 'https://maps.app.goo.gl/SUj25bEKGdRrr2oR7' }]);
+
+    await user.click(screen.getByRole('button', { name: 'Retirer la position' }));
+    await user.click(input);
+    await user.paste('https://maps.app.goo.gl/autre');
+    expect(await screen.findByText(/Position introuvable dans ce lien/)).toBeInTheDocument();
+    expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();
+  });
+
+  it('texte sans position : explication, rien d’enregistré ; coordonnées acceptées', async () => {
     const { handlers } = profileApi();
     const { user } = renderApp('/profil-medecin', { user: USERS.doctor, handlers });
     const input = await screen.findByLabelText('Lien Google Maps ou coordonnées');
     await user.click(input);
-    await user.paste('https://share.google/e8Y4KUPOvTE68bVDn');
-    expect(screen.getByText(/Ce lien court \(share.google, maps.app.goo.gl\) ne contient pas la position/)).toBeInTheDocument();
-    await user.clear(input);
     await user.paste('Cabinet du docteur');
     expect(screen.getByText(/Position introuvable dans ce texte/)).toBeInTheDocument();
     expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();

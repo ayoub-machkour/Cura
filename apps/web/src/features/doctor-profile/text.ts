@@ -36,11 +36,13 @@ export const profileText = localized(
     phone: 'Téléphone du cabinet',
     location: 'Position exacte (itinéraire)',
     locationHint:
-      'Le plus simple et le plus précis : dans Google Maps, faites un clic droit sur le cabinet (sur téléphone : appui long), puis cliquez sur les coordonnées affichées en premier (ex. 33.57310, -7.58984) : elles sont copiées, collez-les ici. Un lien Google Maps complet (google.com/maps/…) fonctionne aussi.',
+      'Le plus simple : dans Google Maps, ouvrez votre cabinet, touchez « Partager », copiez le lien (maps.app.goo.gl/…) et collez-le ici. Des coordonnées (30.42079, -9.55851) fonctionnent aussi. Vérifiez ensuite d’un clic sur Google Maps.',
     locationInput: 'Lien Google Maps ou coordonnées',
-    locationNotFound: 'Position introuvable dans ce texte. Collez des coordonnées (33.57310, -7.58984) ou un lien google.com/maps complet.',
-    shortLink:
-      'Ce lien court (share.google, maps.app.goo.gl) ne contient pas la position. Dans Google Maps, faites un clic droit sur le cabinet, cliquez sur les coordonnées, puis collez-les ici.',
+    locationNotFound:
+      'Position introuvable dans ce texte. Collez le lien « Partager » de Google Maps, ou des coordonnées (30.42079, -9.55851).',
+    reading: 'Lecture du lien…',
+    linkNotFound:
+      'Position introuvable dans ce lien. Dans Google Maps, ouvrez votre cabinet, touchez « Partager », copiez le lien, puis collez-le ici.',
     useHere: 'Utiliser ma position actuelle',
     useHereHint: 'Seulement si vous êtes au cabinet.',
     geoFailed:
@@ -93,11 +95,11 @@ export const profileText = localized(
     phone: 'تيليفون العيادة',
     location: 'البلاصة بالضبط (الطريق)',
     locationHint:
-      'الطريقة الساهلة والدقيقة: فGoogle Maps، دير كليك يمين على العيادة (فالتيليفون: ضغطة طويلة)، ومن بعد كليكي على الإحداثيات اللي كيبانو اللولين (مثلا 33.57310, -7.58984): كيتنسخو، لصقهم هنا. الرابط الكامل ديال Google Maps (google.com/maps/…) حتى هو كيخدم.',
+      'الطريقة الساهلة: فGoogle Maps، حل العيادة ديالك، ضغط على « Partager »، نسخ الرابط (maps.app.goo.gl/…) ولصقو هنا. الإحداثيات (30.42079, -9.55851) حتى هي كتخدم. من بعد تأكد بكليك على Google Maps.',
     locationInput: 'رابط Google Maps ولا الإحداثيات',
-    locationNotFound: 'مالقيناش البلاصة فهاد النص. لصق الإحداثيات (33.57310, -7.58984) ولا رابط google.com/maps كامل.',
-    shortLink:
-      'هاد الرابط القصير (share.google، maps.app.goo.gl) مافيهش البلاصة. فGoogle Maps، دير كليك يمين على العيادة، كليكي على الإحداثيات، ومن بعد لصقهم هنا.',
+    locationNotFound: 'مالقيناش البلاصة فهاد النص. لصق رابط « Partager » ديال Google Maps، ولا الإحداثيات (30.42079, -9.55851).',
+    reading: 'كنقراو الرابط…',
+    linkNotFound: 'مالقيناش البلاصة فهاد الرابط. فGoogle Maps، حل العيادة ديالك، ضغط على « Partager »، نسخ الرابط، ولصقو هنا.',
     useHere: 'استعمل البلاصة ديالي دابا',
     useHereHint: 'غير إلا كنتي فالعيادة.',
     geoFailed: 'ماقدرناش نلقاو البلاصة. فالحاسوب، شعل الموقع فWindows (الإعدادات، الخصوصية، الموقع) وعاود جرب؛ ولا لصق رابط Google Maps.',

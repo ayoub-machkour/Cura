@@ -3,8 +3,8 @@
  * présentation, langues, couvertures acceptées, diplômes et expériences, adresse et position exacte
  * (boutons d'itinéraire Google Maps et Waze côté patient).
  *
- * Position : un lien Google Maps collé, des coordonnées, ou la position actuelle du navigateur
- * (au cabinet). Pas de carte intégrée : la vérification se fait d'un clic sur Google Maps.
+ * Position : le lien « Partager » de Google Maps collé (lien court lu par l'API), des coordonnées, ou la
+ * position actuelle du navigateur (au cabinet). Pas de carte intégrée : la vérification se fait d'un clic sur Google Maps.
  */
 import {
   CREDENTIAL_KINDS,
@@ -14,6 +14,7 @@ import {
   type DoctorDto,
   type DoctorProfileDto,
   type GeoPoint,
+  type LocationFromLinkResponse,
   INSURANCES,
   labelsFor,
   LIMITS,
@@ -22,8 +23,8 @@ import {
   UpdateDoctorProfileRequest,
 } from '@cura/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Award, Briefcase, ExternalLink, LocateFixed, MapPin, Plus, Trash2 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { ArrowUp, Award, Briefcase, ExternalLink, LoaderCircle, LocateFixed, MapPin, Plus, Trash2 } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useController, useFieldArray, useFormContext } from 'react-hook-form';
 import { Form, NumberField, PhoneField, TextareaField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -278,19 +279,34 @@ function LocationField() {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [reading, setReading] = useState(false);
+  const api = useApi();
+  // Seule la réponse au dernier texte collé compte (le médecin a pu en coller un autre entre-temps).
+  const latest = useRef('');
   const location = field.value;
 
-  const apply = (value: string) => {
+  const found = (point: GeoPoint) => {
+    field.onChange(point);
+    setText('');
+    setProblem(null);
+  };
+
+  const apply = async (value: string) => {
     setText(value);
+    latest.current = value;
+    setReading(false);
     if (value.trim() === '') return setProblem(null);
-    const found = parseLocation(value);
-    // Liens courts : la position n'y figure pas (il faudrait les ouvrir, ce que la page ne peut pas faire).
-    const short = /(share\.google|goo\.gl)\//i.test(value);
-    setProblem(found ? null : short ? t.shortLink : t.locationNotFound);
-    if (found) {
-      field.onChange(found);
-      setText('');
-    }
+    const point = parseLocation(value);
+    if (point) return found(point);
+    if (!/^\s*https:\/\//i.test(value)) return setProblem(t.locationNotFound);
+    // Lien de partage (maps.app.goo.gl…) : la position n'y figure pas, l'API suit le lien pour la lire.
+    setProblem(null);
+    setReading(true);
+    const res = await api.post<LocationFromLinkResponse>('/doctors/location-from-link', { url: value.trim() }).catch(() => null);
+    if (latest.current !== value) return;
+    setReading(false);
+    if (res?.location) found(res.location);
+    else setProblem(t.linkNotFound);
   };
 
   const useHere = () => {
@@ -353,7 +369,7 @@ function LocationField() {
           placeholder={t.locationInput}
           dir="ltr"
           value={text}
-          onChange={(e) => apply(e.target.value)}
+          onChange={(e) => void apply(e.target.value)}
           className="min-w-64 flex-1"
         />
         <Button variant="secondary" onClick={useHere} loading={locating} title={t.useHereHint}>
@@ -361,6 +377,12 @@ function LocationField() {
           {t.useHere}
         </Button>
       </div>
+      {reading && (
+        <p className="flex items-center gap-2 text-xs text-ink-muted" role="status">
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+          {t.reading}
+        </p>
+      )}
       {problem && <p className="text-xs text-danger">{problem}</p>}
     </fieldset>
   );
