@@ -5,7 +5,9 @@
  *   pnpm --filter @cura/api seed:patients              (300 patients)
  *   SEED_PATIENTS=1000 pnpm --filter @cura/api seed:patients
  *
- * Passe par l'API HTTP comme le secrétariat : toutes les règles s'appliquent. Noms, dates de
+ * Passe par l'API HTTP avec le compte du médecin titulaire (c'est lui l'administrateur du cabinet,
+ * pas de compte admin) : toutes les règles s'appliquent. Par défaut, le médecin du cabinet de
+ * démonstration (`pnpm seed:demo`) ; un autre avec SEED_EMAIL et SEED_PASSWORD. Noms, dates de
  * naissance, couvertures et téléphones tirés au hasard (tirage reproductible), téléphones dans une
  * plage réservée (+212 6 63 …) et emails en @example.com (domaine réservé, jamais livré).
  * Puis environ 40 % de rendez-vous sur les deux prochaines semaines, avec parfois une note pour le
@@ -16,17 +18,14 @@ import { randomUUID } from 'node:crypto';
 import { PATIENT_COVERAGES } from '@cura/shared';
 
 const BASE = (process.env.SEED_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+// Identifiants du cabinet de DÉMONSTRATION local (voir seed-demo.ts), jamais ceux d'un vrai cabinet.
+const DOCTOR_EMAIL = process.env.SEED_EMAIL ?? 'dr.benali@demo.cura.ma';
+const DOCTOR_PASSWORD = process.env.SEED_PASSWORD ?? process.env.DEMO_PASSWORD ?? 'demo-cura-cabinet';
 const COUNT = Number(process.env.SEED_PATIENTS ?? 300);
 
 const host = new URL(BASE).hostname;
 if (!['localhost', '127.0.0.1'].includes(host) || process.env.NODE_ENV === 'production') {
   console.error(`Refusé : les patients fictifs ne se créent que sur une API locale (reçu : ${host}).`);
-  process.exit(1);
-}
-if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
-  console.error('ADMIN_EMAIL et ADMIN_PASSWORD sont requis (fichier .env).');
   process.exit(1);
 }
 if (!Number.isInteger(COUNT) || COUNT < 1 || COUNT > 5000) {
@@ -110,10 +109,16 @@ type Slot = { id: string; startsAt: string; endsAt: string };
 
 async function main() {
   console.log(`Patients fictifs (${COUNT}) → ${BASE}`);
-  await post('/auth/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+  const session = await post<{ user: { role: string; doctorId: string | null } }>('/auth/login', { email: DOCTOR_EMAIL, password: DOCTOR_PASSWORD }).catch((err: unknown) => {
+    if (err instanceof HttpError && err.status === 401) {
+      throw new Error(`Connexion refusée pour ${DOCTOR_EMAIL} : lancez d’abord « pnpm seed:demo », ou donnez SEED_EMAIL et SEED_PASSWORD du médecin.`);
+    }
+    throw err;
+  });
+  if (session.user.role !== 'doctor' || !session.user.doctorId) throw new Error('Ce compte n’est pas celui d’un médecin.');
 
-  const doctor = (await get<Page<Doctor>>('/doctors?limit=100')).data.find((d) => d.isActive);
-  if (!doctor) throw new Error('Aucun médecin actif : installez d’abord le cabinet.');
+  const doctor = (await get<Page<Doctor>>('/doctors?limit=100')).data.find((d) => d.id === session.user.doctorId);
+  if (!doctor?.isActive) throw new Error('Le médecin de ce compte n’est pas actif.');
   console.log(`Cabinet : Dr ${doctor.lastName}`);
 
   console.log('Patients');

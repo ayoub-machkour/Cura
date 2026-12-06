@@ -9,7 +9,6 @@ export default defineConfig({
   entry: {
     main: 'src/main.ts',
     migrate: 'src/migrate.ts',
-    'create-admin': 'src/create-admin.ts',
   },
   format: ['cjs'],
   platform: 'node',

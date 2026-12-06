@@ -22,7 +22,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // Points d'entrée CLI (démarrage du process) : vérifiés par le smoke test Docker, pas par les tests.
-      exclude: ['src/main.ts', 'src/migrate.ts', 'src/create-admin.ts'],
+      exclude: ['src/main.ts', 'src/migrate.ts'],
       reporter: ['text-summary', 'text'],
     },
     projects: [

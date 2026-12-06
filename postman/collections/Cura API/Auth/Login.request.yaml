@@ -10,8 +10,8 @@ body:
   type: json
   content: |-
     {
-      "email": "admin@cura.local",
-      "password": "change-me-with-ADMIN_PASSWORD-from-.env"
+      "email": "dr.benali@demo.cura.ma",
+      "password": "the-password-chosen-at-installation"
     }
 scripts:
   - type: afterResponse

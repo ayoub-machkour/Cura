@@ -11,7 +11,6 @@
     "migrate": "tsx --env-file=../../.env src/migrate.ts",
     "migrate:test": "tsx --env-file=../../.env.test src/migrate.ts",
     "migrate:create": "tsx src/migrate.ts create",
-    "create-admin": "tsx --env-file=../../.env src/create-admin.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

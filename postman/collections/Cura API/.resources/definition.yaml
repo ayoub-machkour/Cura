@@ -15,8 +15,8 @@ description: |-
   collection-level script adds it automatically from `csrf_token`, saved after Login / Register / Refresh.
 
   ## Suggested order
-  1. Create the first admin from the terminal: `pnpm --filter @cura/api create-admin`
-  2. **Login** as admin → **Create doctor** → **Create appointment type** → **Generate slots**
+  1. Install the practice in the browser (`/installation`, code printed in the API logs): this creates the titular doctor, who administers the practice (no admin account)
+  2. **Login** as the doctor → **Create appointment type** → **Generate slots**
   3. **Register patient** (switches the session to that patient) → **List available slots** →
      **Hold slot** (optional) → **Book appointment** → **Get my appointments** → **Cancel appointment**
 

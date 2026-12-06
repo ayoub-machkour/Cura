@@ -14,7 +14,7 @@ cp .env.example .env                 # puis remplacer les valeurs « change-me �
 
 # Option A — tout dans Docker (bases, Redis, migrations, API, Nginx + application cabinet)
 docker compose up -d --build
-pnpm --filter @cura/api create-admin # premier compte admin (ADMIN_EMAIL / ADMIN_PASSWORD du .env)
+# → http://localhost:8080/installation : code affiché dans les journaux de l'API, cabinet, médecin titulaire
 pnpm --filter @cura/api seed:demo    # facultatif : données de démonstration (voir plus bas)
 # → Application cabinet : http://localhost:8080
 # → API : http://localhost:8080/api/v1   Swagger : http://localhost:8080/docs
@@ -22,7 +22,6 @@ pnpm --filter @cura/api seed:demo    # facultatif : données de démonstration (
 # Option B — infrastructure dans Docker, API en local (rechargement à chaud)
 pnpm db:up                           # postgres, postgres-test, redis, redis-test
 pnpm db:migrate                      # applique les migrations sur cura_dev
-pnpm --filter @cura/api create-admin # premier compte admin (ADMIN_EMAIL / ADMIN_PASSWORD du .env)
 pnpm --filter @cura/api dev          # → http://localhost:3000/docs
 
 # Application cabinet avec rechargement à chaud (passe par Nginx : docker compose démarré)
@@ -31,15 +30,18 @@ pnpm --filter @cura/web dev          # → http://localhost:5173
 
 ### Données de démonstration
 
-`pnpm --filter @cura/api seed:demo` crée, **via l'API** (toutes les règles métier s'appliquent), un médecin
-(Dr Benali, fuseau du Maroc), trois soins, trois semaines de créneaux, douze patients, des rendez-vous et deux
+Pas de compte administrateur : le médecin titulaire administre son cabinet. Installez d'abord le cabinet
+(`/installation`) avec le médecin `dr.benali@demo.cura.ma`, puis `pnpm --filter @cura/api seed:demo` crée, **via
+l'API et avec le compte de ce médecin** (toutes les règles métier s'appliquent), un compte secrétariat, trois soins, trois semaines de créneaux, douze patients, des rendez-vous et deux
 patients sans rendez-vous en salle d'attente. Ré-exécutable sans doublon ; refuse toute API non locale.
 
 | Rôle | Email | Mot de passe |
 |---|---|---|
 | Secrétariat | `accueil@demo.cura.ma` | `demo-cura-cabinet` (ou `DEMO_PASSWORD`) |
-| Médecin | `dr.benali@demo.cura.ma` | idem |
-| Admin | `ADMIN_EMAIL` du `.env` | `ADMIN_PASSWORD` du `.env` |
+| Médecin | `dr.benali@demo.cura.ma` | celui choisi à l'installation (`SEED_PASSWORD`, par défaut `demo-cura-cabinet`) |
+
+`pnpm --filter @cura/api seed:patients` ajoute ensuite 300 patients fictifs (`SEED_PATIENTS=1000` pour plus), des
+rendez-vous et une liste d'attente, avec le même compte médecin.
 
 ## Architecture
 
@@ -435,5 +437,5 @@ La collection [`postman/collections/Cura API`](postman/collections/Cura%20API) c
 - Le jeton CSRF est ajouté automatiquement aux requêtes POST/PATCH.
 - Les identifiants (`doctor_id`, `slot_id`…) sont enregistrés par les requêtes qui les créent.
 
-Ordre conseillé : `create-admin` (terminal) → Login → Create doctor → Create appointment type → Generate slots →
+Ordre conseillé : installation du cabinet (`/installation`) → Login (médecin titulaire) → Create appointment type → Generate slots →
 Register patient → List available slots → Book appointment.
