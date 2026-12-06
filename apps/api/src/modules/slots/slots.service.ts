@@ -3,6 +3,7 @@ import type { GenerateSlotsRequest, GenerateSlotsResponse, ListAvailableSlotsQue
 import { NotFoundError } from '../../common/errors';
 import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { Clock } from '../../common/clock';
+import type { AuthPrincipal } from '../../common/security/tokens';
 import type { AppLogger } from '../../infra/logger';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
@@ -29,11 +30,14 @@ export class SlotsService {
       clock: Clock;
       logger: AppLogger;
       minLeadMinutes: number;
+      /** Dossiers gérés par un patient : les places de liste d'attente qui leur sont proposées restent visibles. */
+      managedPatientIds: (principal: AuthPrincipal) => Promise<string[]>;
     },
   ) {}
 
   /** Disponibilités réelles. Un patient ne voit que les créneaux réservables en ligne et après le délai de prévenance. */
-  async listAvailable(doctorId: string, query: ListAvailableSlotsQuery, role: Role): Promise<Page<SlotDto>> {
+  async listAvailable(doctorId: string, query: ListAvailableSlotsQuery, viewer: AuthPrincipal | 'public'): Promise<Page<SlotDto>> {
+    const role: Role = viewer === 'public' ? 'patient' : viewer.role;
     const { slots, doctors, types, clock, minLeadMinutes } = this.deps;
     if (!(await doctors.findById(doctorId))) throw new NotFoundError('Médecin');
 
@@ -59,6 +63,8 @@ export class SlotsService {
       minDurationMinutes: minDuration,
       limit: query.limit,
       endsAfter: now,
+      // Place proposée à un inscrit de la liste d'attente : cachée aux autres patients le temps de la proposition.
+      offersVisibleTo: isPatient ? (viewer === 'public' ? [] : await this.deps.managedPatientIds(viewer)) : null,
       after: decodeCursor(query.cursor, TimeIdCursor),
     });
     return toPage(rows, query.limit, toSlotDto, (r) => [r.startsAt.toISOString(), r.id]);

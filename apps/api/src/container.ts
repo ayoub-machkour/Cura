@@ -59,6 +59,8 @@ import { QueueRepository } from './modules/queue/queue.repository';
 import { QueueService } from './modules/queue/queue.service';
 import { StatsRepository } from './modules/stats/stats.repository';
 import { StatsService } from './modules/stats/stats.service';
+import { WaitlistRepository } from './modules/waitlist/waitlist.repository';
+import { WaitlistService } from './modules/waitlist/waitlist.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
@@ -134,6 +136,22 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const practiceRepo = new PracticeRepository(pool);
   const practiceAccess = new PracticeAccessResolver({ doctors: doctorsRepo, team: teamRepo, clock });
 
+  // Liste d'attente : une place libérée est proposée au prochain inscrit.
+  const waitlistRepo = new WaitlistRepository(pool);
+  const waitlist = new WaitlistService({
+    tx,
+    repo: waitlistRepo,
+    slots: slotsRepo,
+    doctors: doctorsRepo,
+    access,
+    push,
+    pushDevices: pushRepo,
+    pushEnabled: env.PUSH_ENABLED,
+    clock,
+    logger: logger.child({ module: 'waitlist' }),
+    config: { minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES, sweepIntervalMs: 60_000 },
+  });
+
   // Services (logique métier)
   const coreServices = {
     auth: new AuthService({
@@ -159,6 +177,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clock,
       logger: logger.child({ module: 'slots' }),
       minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES,
+      managedPatientIds: (principal) => access.managedPatientIds(principal),
     }),
     booking: new BookingService({
       tx,
@@ -167,6 +186,12 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       types: typesRepo,
       holds,
       access,
+      waitlist: {
+        isOfferedToOthers: (slotId, patientId, db) => waitlistRepo.offeredToOthers(slotId, [patientId], clock.now(), db),
+        onBooked: (patientId, doctorId, slotId, startsAt, db) => waitlistRepo.markBooked(patientId, doctorId, slotId, startsAt, db),
+        onSlotFreed: (slotId, db) => waitlist.offerFreedSlot(slotId, db),
+        notify: (offer) => waitlist.notify(offer as NonNullable<Awaited<ReturnType<WaitlistService['offerFreedSlot']>>>),
+      },
       reminders: remindersRepo,
       activity,
       clock,
@@ -192,6 +217,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     }),
     queue: new QueueService(queueRepo, clock, access),
     stats: new StatsService(new StatsRepository(pool)),
+    waitlist,
     family: new FamilyService({
       tx,
       family: familyRepo,

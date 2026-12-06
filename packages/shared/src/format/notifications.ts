@@ -22,6 +22,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     document_added_by_patient: "Nouveau document du patient",
     family_member_added: "Proche ajouté depuis l’application",
     document_added_by_cabinet: "Nouveau document de votre médecin",
+    waitlist_offer: "Une place s’est libérée : réservez-la vite",
   },
   ar: {
     booked_online: "موعد جديد من التطبيق",
@@ -34,6 +35,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     document_added_by_patient: "وثيقة جديدة من المريض",
     family_member_added: "تزاد فرد من العائلة من التطبيق",
     document_added_by_cabinet: "وثيقة جديدة من الطبيب ديالك",
+    waitlist_offer: "تخوات بلاصة: حجزها دابا",
   },
 };
 

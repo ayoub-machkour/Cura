@@ -78,6 +78,8 @@ export class SlotsRepository {
     limit: number;
     /** Seulement les créneaux qui ne sont pas terminés à cet instant (un créneau en cours compte). */
     endsAfter: Date;
+    /** null : tout montrer (cabinet). Sinon cacher les places proposées à d'autres dossiers que ceux-ci. */
+    offersVisibleTo?: readonly string[] | null;
     after?: readonly [string, string];
   }): Promise<SlotRecord[]> {
     const values: unknown[] = [
@@ -89,10 +91,17 @@ export class SlotsRepository {
       params.limit + 1,
       params.endsAfter,
     ];
+    let offers = '';
+    if (params.offersVisibleTo) {
+      values.push(params.offersVisibleTo);
+      offers = `AND NOT EXISTS (SELECT 1 FROM waitlist_offers o JOIN waitlist_entries e ON e.id = o.entry_id
+                     WHERE o.slot_id = s.id AND o.accepted_at IS NULL AND o.expires_at > $7
+                       AND NOT (e.patient_id = ANY($${values.length}::uuid[])))`;
+    }
     let keyset = '';
     if (params.after) {
       values.push(params.after[0], params.after[1]);
-      keyset = `AND (s.starts_at, s.id) > ($8::timestamptz, $9::uuid)`;
+      keyset = `AND (s.starts_at, s.id) > ($${values.length - 1}::timestamptz, $${values.length}::uuid)`;
     }
     const { rows } = await this.pool.query<SlotRecord>(
       `SELECT ${COLUMNS}
@@ -103,6 +112,7 @@ export class SlotsRepository {
           AND ($4::boolean = false OR s.online_bookable)
           AND s.ends_at - s.starts_at >= make_interval(mins => $5::int)
           AND ${AVAILABLE_SQL}
+          ${offers}
           ${keyset}
         ORDER BY s.starts_at, s.id
         LIMIT $6`,

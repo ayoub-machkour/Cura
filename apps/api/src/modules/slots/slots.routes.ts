@@ -24,7 +24,7 @@ export const slotsRoutes =
         querystring: ListAvailableSlotsQuery,
         response: { 200: SlotPage, ...errors },
       },
-    }, async (req) => service.listAvailable(req.params.doctorId, req.query, principalOf(req).role));
+    }, async (req) => service.listAvailable(req.params.doctorId, req.query, principalOf(req)));
 
     app.post('/doctors/:doctorId/slots/generate', {
       onRequest: [app.authenticate, app.authorize('admin', 'secretary')],

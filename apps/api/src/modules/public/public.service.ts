@@ -45,7 +45,7 @@ export class PublicService {
   /** Mêmes règles que pour un patient connecté : réservable en ligne, après le délai de prévenance. */
   async slots(doctorId: string, query: ListAvailableSlotsQuery): Promise<Page<SlotDto>> {
     await this.assertActiveDoctor(doctorId);
-    return this.deps.slots.listAvailable(doctorId, query, 'patient');
+    return this.deps.slots.listAvailable(doctorId, query, 'public');
   }
 
   private async assertActiveDoctor(doctorId: string): Promise<void> {

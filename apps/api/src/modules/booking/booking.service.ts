@@ -38,7 +38,7 @@ import type { RemindersRepository } from '../reminders/reminders.repository';
 import type { SlotsRepository } from '../slots/slots.repository';
 import { toSlotDto } from '../slots/slots.service';
 import { DuplicateIdempotencyKeyError, PatientTimeConflictError, SlotUnavailableError } from './booking.errors';
-import type { SlotHoldStore } from './booking.ports';
+import type { SlotHoldStore, WaitlistHooks } from './booking.ports';
 import type { AppointmentRecord, BookingRepository, BookingSourceValue } from './booking.repository';
 
 export interface BookingConfig {
@@ -79,6 +79,7 @@ interface Deps {
   types: AppointmentTypesRepository;
   holds: SlotHoldStore;
   access: PatientAccess;
+  waitlist: WaitlistHooks;
   reminders: RemindersRepository;
   activity: ActivityRepository;
   clock: Clock;
@@ -179,6 +180,10 @@ export class BookingService {
 
           // Verrou acquis : ce contrôle voit l'état réellement commité.
           if (await slots.hasActiveAppointment(slot.id, db)) throw new SlotUnavailableError(slot.id, 'ALREADY_BOOKED');
+          // Place proposée à un inscrit de la liste d'attente : à lui seul en ligne (le cabinet garde la main).
+          if (cmd.source === 'mobile' && (await this.deps.waitlist.isOfferedToOthers(slot.id, cmd.patientId, db))) {
+            throw new SlotUnavailableError(slot.id, 'HELD_BY_OTHER');
+          }
 
           const patient = await appointments.lockPatient(cmd.patientId, db);
           if (!patient) throw new NotFoundError('Patient');
@@ -221,6 +226,7 @@ export class BookingService {
             db,
           );
           if (cmd.actor) await this.deps.activity.record(cmd.actor, 'appointment.booked', { patientId: cmd.patientId, subjectId: appointment.id }, db);
+          await this.deps.waitlist.onBooked(cmd.patientId, slot.doctorId, slot.id, slot.startsAt, db);
           // Rappels J-1 / H-2 : créés avec le RDV (même transaction), jamais perdus.
           await this.deps.reminders.schedule(appointment.id, appointment.startsAt, this.deps.clock.now(), db);
 
@@ -265,6 +271,7 @@ export class BookingService {
 
   async cancel(appointmentId: string, principal: AuthPrincipal, reason?: string): Promise<AppointmentDto> {
     const { tx, appointments, clock, logger } = this.deps;
+    let offer: unknown = null;
     const cancelled = await tx.run(async (db) => {
       const appt = await appointments.lockById(appointmentId, db);
       // Un patient qui vise le RDV d'un autre reçoit 404 (pas 403) : on ne révèle pas son existence.
@@ -296,8 +303,11 @@ export class BookingService {
         },
         db,
       );
+      // Place libérée : proposée au prochain inscrit de la liste d'attente (après l'événement d'annulation).
+      if (updated.slotId && updated.startsAt > clock.now()) offer = await this.deps.waitlist.onSlotFreed(updated.slotId, db);
       return updated;
     });
+    if (offer) await this.deps.waitlist.notify(offer);
     logger.info({ event: 'appointment.cancelled', appointmentId, actorId: principal.sub, role: principal.role }, 'appointment cancelled');
     return toAppointmentDto(cancelled);
   }

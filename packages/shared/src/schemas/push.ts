@@ -58,3 +58,13 @@ export const VisitPushData = z.object({
   appointmentId: Uuid,
 });
 export type VisitPushData = z.infer<typeof VisitPushData>;
+
+/** Liste d'attente : une place s'est libérée, réservée quelques minutes pour ce patient. */
+export const WaitlistPushData = z.object({
+  type: z.literal("waitlist_offer"),
+  entryId: Uuid,
+  doctorId: Uuid,
+  slotId: Uuid,
+  patientId: Uuid,
+});
+export type WaitlistPushData = z.infer<typeof WaitlistPushData>;

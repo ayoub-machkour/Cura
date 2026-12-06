@@ -91,6 +91,26 @@ export const FamilyMemberAddedEvent = z.object({
 });
 export type FamilyMemberAddedEvent = z.infer<typeof FamilyMemberAddedEvent>;
 
+/**
+ * Liste d'attente : un créneau libéré est proposé à un inscrit (son téléphone est prévenu) ;
+ * pour les autres patients, il redevient indisponible le temps de la proposition.
+ */
+export const WAITLIST_OFFERED_EVENT = "waitlist.offered";
+export const WaitlistOfferedEvent = z.object({
+  id: z.string(),
+  type: z.literal(WAITLIST_OFFERED_EVENT),
+  occurredAt: IsoDateTime,
+  data: z.object({
+    entryId: Uuid,
+    patientId: Uuid,
+    doctorId: Uuid,
+    slotId: Uuid,
+    startsAt: IsoDateTime,
+    expiresAt: IsoDateTime,
+  }),
+});
+export type WaitlistOfferedEvent = z.infer<typeof WaitlistOfferedEvent>;
+
 export const SubscribeRequest = z.object({ doctorId: Uuid });
 export type SubscribeRequest = z.infer<typeof SubscribeRequest>;
 

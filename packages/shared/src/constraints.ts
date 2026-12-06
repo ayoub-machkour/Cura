@@ -351,6 +351,7 @@ export const PATIENT_NOTIFICATION_KINDS = [
   "cancelled_by_cabinet",
   "confirmed_by_cabinet",
   "document_added_by_cabinet",
+  "waitlist_offer",
 ] as const;
 /**
  * Notifications de documents : une donnée de SANTÉ (la catégorie du document). Au cabinet, seuls

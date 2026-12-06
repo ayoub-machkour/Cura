@@ -33,3 +33,4 @@ export * from "./i18n/errors";
 export * from "./i18n/zod";
 export * from "./schemas/setup";
 export * from "./schemas/stats";
+export * from "./schemas/waitlist";
