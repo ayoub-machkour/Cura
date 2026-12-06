@@ -158,8 +158,9 @@ export class WaitlistRepository {
    * Propose le créneau (verrouillé par l'appelant, libre et réservable en ligne) au plus ancien inscrit
    * qui correspond : jour dans sa plage, bon moment de la journée, jamais proposé à lui, pas déjà une
    * autre proposition en cours, et sans rendez-vous chez ce médecin plus tôt ou en même temps.
+   * `quietMinutes` (créneaux déjà libres) : pas un inscrit qui a reçu une proposition il y a moins longtemps.
    */
-  async offerToNext(slotId: string, now: Date, expiresAt: Date, db: Db): Promise<OfferRow | null> {
+  async offerToNext(slotId: string, now: Date, expiresAt: Date, db: Db, quietMinutes: number | null = null): Promise<OfferRow | null> {
     const { rows } = await db.query<OfferRow>(
       `WITH slot AS (
          SELECT s.id, s.doctor_id, s.starts_at, s.ends_at, d.timezone, d.last_name,
@@ -176,6 +177,7 @@ export class WaitlistRepository {
                  OR (e.day_period = 'morning' AND extract(hour FROM slot.local_start) < ${WAITLIST_AFTERNOON_HOUR})
                  OR (e.day_period = 'afternoon' AND extract(hour FROM slot.local_start) >= ${WAITLIST_AFTERNOON_HOUR}))
             AND NOT EXISTS (SELECT 1 FROM waitlist_offers o WHERE o.entry_id = e.id AND (o.slot_id = slot.id OR ${ACTIVE_OFFER('$2')}))
+            AND ($4::int IS NULL OR NOT EXISTS (SELECT 1 FROM waitlist_offers q WHERE q.entry_id = e.id AND q.offered_at > $2::timestamptz - make_interval(mins => $4::int)))
             AND NOT EXISTS (SELECT 1 FROM appointments a
                              WHERE a.patient_id = e.patient_id AND a.status IN ('scheduled', 'confirmed', 'checked_in', 'in_consultation')
                                AND ((a.doctor_id = slot.doctor_id AND a.starts_at <= slot.starts_at)
@@ -193,7 +195,7 @@ export class WaitlistRepository {
               slot.doctor_id AS "doctorId", slot.last_name AS "doctorLastName", slot.timezone,
               slot.id AS "slotId", slot.starts_at AS "startsAt", offer.expires_at AS "expiresAt"
          FROM offer JOIN candidate c ON c.id = offer.entry_id JOIN patients p ON p.id = c.patient_id, slot`,
-      [slotId, now, expiresAt],
+      [slotId, now, expiresAt, quietMinutes],
     );
     return rows[0] ?? null;
   }
@@ -218,6 +220,36 @@ export class WaitlistRepository {
        VALUES ('patient', 'waitlist_offer', $1, $2, $3, $4)`,
       [offer.doctorId, offer.patientId, offer.startsAt, rows[0]!.id],
     );
+  }
+
+  /**
+   * Créneaux DÉJÀ libres qui correspondent à un inscrit sans proposition (ils ne se « libèrent » jamais,
+   * donc aucune annulation ne les proposerait) : libres, réservables en ligne, après le délai de
+   * prévenance, sans proposition en cours. Pour ne pas harceler : un inscrit qui a reçu une proposition
+   * dans les `quietMinutes` dernières minutes est laissé tranquille.
+   */
+  async openSlotsForWaiting(now: Date, earliest: Date, quietMinutes: number, limit: number): Promise<string[]> {
+    const { rows } = await this.pool.query<{ slotId: string }>(
+      `SELECT s.id AS "slotId"
+         FROM slots s JOIN doctors d ON d.id = s.doctor_id
+        WHERE s.status = 'open' AND s.online_bookable AND s.starts_at > $2
+          AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND a.status NOT IN ('cancelled', 'no_show'))
+          AND NOT EXISTS (SELECT 1 FROM waitlist_offers o WHERE o.slot_id = s.id AND ${ACTIVE_OFFER('$1')})
+          AND EXISTS (
+            SELECT 1 FROM waitlist_entries e
+             WHERE e.doctor_id = s.doctor_id AND e.status = 'waiting'
+               AND (s.starts_at AT TIME ZONE d.timezone)::date BETWEEN e.from_date AND e.to_date
+               AND (e.day_period = 'any'
+                    OR (e.day_period = 'morning' AND extract(hour FROM s.starts_at AT TIME ZONE d.timezone) < ${WAITLIST_AFTERNOON_HOUR})
+                    OR (e.day_period = 'afternoon' AND extract(hour FROM s.starts_at AT TIME ZONE d.timezone) >= ${WAITLIST_AFTERNOON_HOUR}))
+               AND NOT EXISTS (SELECT 1 FROM waitlist_offers o
+                                WHERE o.entry_id = e.id
+                                  AND (o.slot_id = s.id OR o.offered_at > $1::timestamptz - make_interval(mins => $3) OR ${ACTIVE_OFFER('$1')})))
+        ORDER BY s.starts_at
+        LIMIT $4`,
+      [now, earliest, quietMinutes, limit],
+    );
+    return rows.map((r) => r.slotId);
   }
 
   /** Propositions arrivées à échéance sans réservation, dont le créneau est encore à venir. */

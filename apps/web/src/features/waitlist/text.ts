@@ -5,7 +5,7 @@ export const waitlistText = localized(
   {
     title: (n: number) => `Liste d’attente (${n})`,
     description:
-      'Quand une place se libère (annulation), le premier inscrit qui correspond est prévenu sur son téléphone : elle lui est réservée 30 minutes.',
+      'Quand une place se libère (annulation) ou qu’un créneau libre correspond déjà au jour et au moment choisis, le premier inscrit qui correspond est prévenu sur son téléphone : la place lui est réservée 30 minutes. S’il ne la prend pas, il n’est pas relancé pour un autre créneau libre avant 2 heures.',
     add: 'Inscrire un patient',
     addTitle: 'Inscrire sur la liste d’attente',
     addDescription: (doctor: string) => `Le patient sera prévenu dès qu’une place se libère chez ${doctor}.`,
@@ -25,7 +25,8 @@ export const waitlistText = localized(
   },
   {
     title: (n: number) => `لائحة الانتظار (${n})`,
-    description: 'ملي كتخوى شي بلاصة (إلغاء)، أول واحد مسجل كيتوصل بإشعار فالتيليفون ديالو: كتبقى محجوزة ليه 30 دقيقة.',
+    description:
+      'ملي كتخوى شي بلاصة (إلغاء) ولا كاين ديجا وقت خاوي فالنهار والوقت اللي ختار، أول واحد مسجل كيتوصل بإشعار فالتيليفون ديالو: كتبقى محجوزة ليه 30 دقيقة. إلا ماخداهاش، مايتعاودش يتعلم بوقت خاوي آخر قبل ساعتين.',
     add: 'سجل مريض',
     addTitle: 'التسجيل فلائحة الانتظار',
     addDescription: (doctor: string) => `غادي يتوصل المريض بإشعار ملي تخوى شي بلاصة عند ${doctor}.`,

@@ -307,6 +307,8 @@ describe('famille et disponibilités en direct', () => {
     const waiter = await registerPatient(ctx.app);
     const id = await patientBooks(booker, 2);
     const startsAt = (await ctx.c.pool.query<{ d: string }>(`SELECT to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS d FROM slots WHERE id = $1`, [slots[2]])).rows[0]!.d;
+    // Aucun autre créneau libre ce jour-là (sinon il serait proposé dès l'inscription).
+    await ctx.c.pool.query(`UPDATE slots SET status = 'blocked' WHERE doctor_id = $1 AND id <> $2`, [doctorId, slots[2]]);
     await ctx.app.inject({ method: 'POST', url: '/api/v1/waitlist', headers: as(waiter), payload: { doctorId, fromDate: startsAt, toDate: startsAt } });
     await flush();
 

@@ -5,6 +5,7 @@
  *  - Une place se libère (annulation) : elle est PROPOSÉE au plus ancien inscrit qui correspond, réservée
  *    pour lui WAITLIST_OFFER_MINUTES minutes (les autres patients ne la voient plus), et son téléphone
  *    est prévenu. Le cabinet garde la main : le secrétariat peut la donner à quelqu'un d'autre.
+ *  - Un créneau DÉJÀ libre correspond (à l'inscription, ou ouvert plus tard) : proposé de la même façon.
  *  - Pas réservée à temps : proposée au suivant (balayage périodique). Réservée : inscription satisfaite.
  */
 import { type CreateWaitlistEntryRequest, localDate, type Locale, WAITLIST_OFFER_MINUTES, type WaitlistEntryDto, type WaitlistPushData } from '@cura/shared';
@@ -23,6 +24,12 @@ import type { OfferRow, WaitlistRepository, WaitlistRow } from './waitlist.repos
 
 /** En deçà, la proposition n'aurait pas le temps d'être vue : le créneau reste simplement libre. */
 const MIN_OFFER_MINUTES = 5;
+/**
+ * Créneau déjà libre : un inscrit qui n'a pas pris la place précédente n'en reçoit pas d'autre avant ce
+ * délai (pas une notification toutes les 30 minutes). Une place libérée par une annulation, elle, est
+ * toujours proposée.
+ */
+export const OPEN_SLOT_QUIET_MINUTES = 120;
 
 export const toWaitlistDto = (r: WaitlistRow): WaitlistEntryDto => ({
   id: r.id,
@@ -77,6 +84,8 @@ interface Deps {
   clock: Clock;
   logger: AppLogger;
   config: { minLeadMinutes: number; sweepIntervalMs: number };
+  /** Jour férié ou congé : aucune place n'y est proposée. */
+  closures?: { isClosed(doctorId: string, at: Date, db?: Db): Promise<boolean> };
 }
 
 export class WaitlistService {
@@ -121,6 +130,8 @@ export class WaitlistService {
       throw err;
     }
     this.deps.logger.info({ event: 'waitlist.joined', entryId: id, doctorId: body.doctorId, actorId: principal.sub }, 'waitlist entry created');
+    // Une place libre correspond déjà ? Proposée tout de suite, sans attendre une annulation.
+    await this.offerOpenSlots().catch((err: unknown) => this.deps.logger.warn({ err }, 'waitlist open-slot offer failed'));
     return toWaitlistDto((await repo.get(id, clock.now()))!);
   }
 
@@ -156,7 +167,7 @@ export class WaitlistService {
    * Un créneau vient de se libérer (même transaction que l'annulation) : le propose au prochain inscrit.
    * Retourne la proposition, à notifier APRÈS le commit (notify).
    */
-  async offerFreedSlot(slotId: string, db: Db, opts: { releasedEntryId?: string } = {}): Promise<OfferRow | null> {
+  async offerFreedSlot(slotId: string, db: Db, opts: { releasedEntryId?: string; quietMinutes?: number } = {}): Promise<OfferRow | null> {
     const { slots, repo, clock, config } = this.deps;
     const now = clock.now();
     if (opts.releasedEntryId) {
@@ -165,10 +176,11 @@ export class WaitlistService {
     const slot = await slots.lockForBooking(slotId, db);
     if (!slot || slot.status !== 'open' || !slot.onlineBookable) return null;
     if (await slots.hasActiveAppointment(slotId, db)) return null;
+    if (await this.deps.closures?.isClosed(slot.doctorId, slot.startsAt, db)) return null;
     const latest = slot.startsAt.getTime() - config.minLeadMinutes * 60_000;
     const expiresAt = new Date(Math.min(now.getTime() + WAITLIST_OFFER_MINUTES * 60_000, latest));
     if (expiresAt.getTime() - now.getTime() < MIN_OFFER_MINUTES * 60_000) return null;
-    const offer = await repo.offerToNext(slotId, now, expiresAt, db);
+    const offer = await repo.offerToNext(slotId, now, expiresAt, db, opts.quietMinutes ?? null);
     if (offer) await repo.insertOfferEvent(offer, db);
     return offer;
   }
@@ -199,6 +211,22 @@ export class WaitlistService {
     let offered = 0;
     for (const slotId of await repo.expiredOfferSlots(now, 50)) {
       const offer = await tx.run((db) => this.offerFreedSlot(slotId, db));
+      if (offer) {
+        offered++;
+        await this.notify(offer);
+      }
+    }
+    return offered + (await this.offerOpenSlots());
+  }
+
+  /** Créneaux déjà libres qui correspondent à un inscrit : proposés comme une place libérée. */
+  async offerOpenSlots(): Promise<number> {
+    const { repo, clock, tx, config } = this.deps;
+    const now = clock.now();
+    const earliest = new Date(now.getTime() + (config.minLeadMinutes + MIN_OFFER_MINUTES) * 60_000);
+    let offered = 0;
+    for (const slotId of await repo.openSlotsForWaiting(now, earliest, OPEN_SLOT_QUIET_MINUTES, 50)) {
+      const offer = await tx.run((db) => this.offerFreedSlot(slotId, db, { quietMinutes: OPEN_SLOT_QUIET_MINUTES }));
       if (offer) {
         offered++;
         await this.notify(offer);

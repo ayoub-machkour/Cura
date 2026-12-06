@@ -142,6 +142,17 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const practiceRepo = new PracticeRepository(pool);
   const practiceAccess = new PracticeAccessResolver({ doctors: doctorsRepo, team: teamRepo, clock });
 
+  // Jours fériés et congés. L'annulation passe par la réservation (le patient reçoit des excuses).
+  const closures: ClosuresService = new ClosuresService({
+    pool,
+    tx,
+    slots: slotsRepo,
+    doctors: doctorsRepo,
+    clock,
+    logger: logger.child({ module: 'closures' }),
+    cancel: (appointmentId, principal, reason): Promise<unknown> => coreServices.booking.cancel(appointmentId, principal, reason),
+  });
+
   // Liste d'attente : une place libérée est proposée au prochain inscrit.
   const waitlistRepo = new WaitlistRepository(pool);
   const waitlist = new WaitlistService({
@@ -157,21 +168,11 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     clock,
     logger: logger.child({ module: 'waitlist' }),
     config: { minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES, sweepIntervalMs: 60_000 },
+    closures,
   });
 
   // Notifications du parcours de visite (appel, fin, excuses pour le retard).
   const visitNotifier = new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) });
-
-  // Jours fériés et congés. L'annulation passe par la réservation (le patient reçoit des excuses).
-  const closures: ClosuresService = new ClosuresService({
-    pool,
-    tx,
-    slots: slotsRepo,
-    doctors: doctorsRepo,
-    clock,
-    logger: logger.child({ module: 'closures' }),
-    cancel: (appointmentId, principal, reason): Promise<unknown> => coreServices.booking.cancel(appointmentId, principal, reason),
-  });
 
   // Services (logique métier)
   const coreServices = {

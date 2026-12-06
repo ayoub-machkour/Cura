@@ -74,9 +74,10 @@ const visibleSlots = async (s: Session) =>
 describe('liste d’attente', () => {
   it('place libérée : proposée au premier inscrit, réservée pour lui, puis au suivant, puis réservée', async () => {
     const taken = (await book(amina, morning)).json().id;
-    expect((await join(brahim)).statusCode).toBe(201);
+    // Le matin seulement : le créneau de l'après-midi, libre, ne les concerne pas.
+    expect((await join(brahim, { dayPeriod: 'morning' })).statusCode).toBe(201);
     now = new Date(START.getTime() + 60_000);
-    const second = await join(chama);
+    const second = await join(chama, { dayPeriod: 'morning' });
     expect(second.json()).toMatchObject({ position: 2, addedByPatient: true, offer: null });
     await ctx.app.inject({ method: 'PUT', url: '/api/v1/me/push-tokens', headers: as(brahim), payload: { token: 'ExponentPushToken[brahim-phone-1]', platform: 'android' } });
 
@@ -105,6 +106,24 @@ describe('liste d’attente', () => {
     expect((await book(chama, morning)).statusCode).toBe(201);
     expect(await mine(chama)).toEqual([]);
     expect(await ctx.c.services.waitlist.sweep()).toBe(0);
+  });
+
+  it('créneau déjà libre qui correspond : proposé dès l’inscription, puis pas de nouvelle notification avant 2 heures', async () => {
+    await ctx.app.inject({ method: 'PUT', url: '/api/v1/me/push-tokens', headers: as(brahim), payload: { token: 'ExponentPushToken[brahim-phone-1]', platform: 'android' } });
+    const joined = await join(brahim, { dayPeriod: 'afternoon' });
+    expect(joined.statusCode).toBe(201);
+    expect(joined.json().offer).toMatchObject({ slotId: afternoon });
+    expect(ctx.push.sent).toEqual([expect.objectContaining({ title: 'Une place s’est libérée', data: expect.objectContaining({ slotId: afternoon }) })]);
+
+    // Il ne la prend pas ; un autre créneau de l'après-midi s'ouvre : rien pendant 2 heures.
+    const [later] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-22T15:00:00Z'), 1)) as [string];
+    now = new Date(START.getTime() + (WAITLIST_OFFER_MINUTES + 1) * 60_000);
+    expect(await ctx.c.services.waitlist.sweep()).toBe(0);
+    expect((await mine(brahim))[0].offer).toBeNull();
+    now = new Date(START.getTime() + 121 * 60_000);
+    expect(await ctx.c.services.waitlist.sweep()).toBe(1);
+    expect((await mine(brahim))[0].offer).toMatchObject({ slotId: later });
+    expect(ctx.push.sent).toHaveLength(2);
   });
 
   it('respecte le moment de la journée et ne propose pas plus tard qu’un rendez-vous déjà pris', async () => {
