@@ -9,6 +9,8 @@ import {
   DOCUMENT_ADDED_EVENT,
   FAMILY_MEMBER_ADDED_EVENT,
   type FamilyMemberAddedEvent,
+  INTERCOM_EVENT,
+  type IntercomEvent,
   type DocumentAddedEvent,
   REALTIME_EVENTS,
   REALTIME_PATH,
@@ -225,4 +227,14 @@ export function useFamilyEvents(onEvent: (event: FamilyMemberAddedEvent) => void
     socket.on(FAMILY_MEMBER_ADDED_EVENT, handler);
     return () => void socket.off(FAMILY_MEMBER_ADDED_EVENT, handler);
   }, [socket, qc, onEvent]);
+}
+
+/** Appel interne reçu (médecin ↔ secrétariat). */
+export function useIntercomEvents(onEvent: (event: IntercomEvent) => void): void {
+  const { socket } = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on(INTERCOM_EVENT, onEvent);
+    return () => void socket.off(INTERCOM_EVENT, onEvent);
+  }, [socket, onEvent]);
 }

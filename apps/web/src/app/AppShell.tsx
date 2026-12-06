@@ -16,6 +16,7 @@ import { canChooseLocale, LocaleProvider, useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
 import { NotificationsMenu, NotificationsProvider } from '@/features/notifications/notifications';
 import { RealtimeProvider } from '@/lib/realtime';
+import { IntercomAlerts, IntercomButton } from '@/features/intercom/Intercom';
 import { navigationFor } from './navigation';
 
 function Logo() {
@@ -132,6 +133,7 @@ function Shell() {
                     <LanguageSwitcher />
                   </div>
                 )}
+                <IntercomButton />
                 <NotificationsMenu />
               </header>
               <main className="flex-1 p-6">
@@ -139,6 +141,7 @@ function Shell() {
               </main>
             </div>
           </div>
+          <IntercomAlerts />
           <Dialog open={passwordOpen} onOpenChange={setPasswordOpen} title={auth.changePassword} description={auth.changePasswordIntro}>
             <ChangePasswordForm onDone={() => setPasswordOpen(false)} />
           </Dialog>
