@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { BOOKING_DAYS, useDoctor, useLiveSlots, useServices } from '@/features/booking/api';
 import { buildDays, firstAvailableDay, type Period, slotsOfDay } from '@/features/booking/calendar';
 import { DateStrip, PeriodFilter, SlotGrid, Steps } from '@/features/booking/components';
-import { AppText, Banner, Button, EmptyState, Loading, Screen } from '@/ui/components';
+import { AppText, Banner, Button, Card, EmptyState, Loading, Screen } from '@/ui/components';
 import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 
@@ -76,6 +76,16 @@ export default function ChooseSlot() {
         <SlotGrid slots={visible} tz={tz} selected={stillFree?.id ?? null} onSelect={setSelected} />
       )}
       <AppText variant="small">{t.booking.live}</AppText>
+      {/* Rien qui convient : liste d'attente, prévenu dès qu'une place se libère. */}
+      <Card>
+        <AppText variant="label">{t.waitlist.invite}</AppText>
+        <AppText variant="muted">{t.waitlist.inviteHint}</AppText>
+        <Button
+          variant="secondary"
+          title={t.waitlist.join}
+          onPress={() => router.push({ pathname: '/reserver/attente', params: { doctorId, serviceId } })}
+        />
+      </Card>
     </Screen>
   );
 }

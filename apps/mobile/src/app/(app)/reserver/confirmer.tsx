@@ -11,7 +11,8 @@ import { useT } from '@/i18n';
 import { errorText } from '@/ui/errors';
 import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 
-type Params = { doctorId: string; serviceId: string; slotId: string; startsAt: string };
+/** `patientId` : place de liste d'attente proposée à un proche, déjà choisi. */
+type Params = { doctorId: string; serviceId: string; slotId: string; startsAt: string; patientId?: string };
 
 /** Secondes restantes avant l'expiration de la pré-réservation. */
 function useCountdown(expiresAt: string | undefined): number | null {
@@ -41,7 +42,7 @@ export default function Confirm() {
   const hold = useHoldSlot();
   const book = useBook();
   const [slot, setSlot] = useState({ id: params.slotId, startsAt: params.startsAt });
-  const [patientId, setPatientId] = useState<string>(user.patientId ?? '');
+  const [patientId, setPatientId] = useState<string>(params.patientId ?? user.patientId ?? '');
   const [alternatives, setAlternatives] = useState<SlotDto[] | null>(null);
   const [booked, setBooked] = useState(false);
   const idempotencyKey = useRef(randomUUID());

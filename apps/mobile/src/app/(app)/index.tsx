@@ -9,6 +9,7 @@ import { type Scope, useAppointmentLabels, useMyAppointments, useMyRecord } from
 import { groupByPerson, type Person, peopleOf } from '@/features/appointments/people';
 import { useFamily } from '@/features/booking/api';
 import { useUnreadCount } from '@/features/notifications/api';
+import { WaitlistSection } from '@/features/waitlist/WaitlistSection';
 import { type Messages, useT } from '@/i18n';
 import { useUser } from '@/lib/session';
 import { AppText, Banner, EmptyState, Loading, Screen, useForwardChevron } from '@/ui/components';
@@ -80,6 +81,7 @@ export default function Home() {
       </View>
 
       <BookAction onPress={() => router.navigate('/reserver')} />
+      <WaitlistSection />
 
       {hasFamily && (
         <Chips

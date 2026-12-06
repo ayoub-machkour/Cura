@@ -302,6 +302,29 @@ describe('famille et disponibilités en direct', () => {
     expect(JSON.stringify(availability)).not.toContain(booker.user.patientId!);
   });
 
+  it('liste d’attente : l’inscrit reçoit la place en direct ; pour les autres, elle redevient indisponible', async () => {
+    const booker = await registerPatient(ctx.app);
+    const waiter = await registerPatient(ctx.app);
+    const id = await patientBooks(booker, 2);
+    const startsAt = (await ctx.c.pool.query<{ d: string }>(`SELECT to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS d FROM slots WHERE id = $1`, [slots[2]])).rows[0]!.d;
+    await ctx.app.inject({ method: 'POST', url: '/api/v1/waitlist', headers: as(waiter), payload: { doctorId, fromDate: startsAt, toDate: startsAt } });
+    await flush();
+
+    const offers: { data: { slotId: string; patientId: string } }[] = [];
+    const waiterSocket = await connect({ session: waiter });
+    waiterSocket.on('waitlist.offered', (e: { data: { slotId: string; patientId: string } }) => offers.push(e));
+    const watcher = await connect({ session: await registerPatient(ctx.app) });
+    const availability: { available: boolean }[] = [];
+    watcher.on('slot.availability', (e: { available: boolean }) => availability.push(e));
+    expect(await emitWithAck(watcher, 'watch_availability', { doctorId })).toEqual({ ok: true });
+
+    await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/cancel`, headers: as(booker) });
+    await flush();
+    expect(offers).toEqual([expect.objectContaining({ data: expect.objectContaining({ slotId: slots[2], patientId: waiter.user.patientId }) })]);
+    // Libérée par l'annulation, aussitôt reprise par la proposition.
+    expect(availability.map((a) => a.available)).toEqual([true, false]);
+  });
+
   it('watch_availability : validation et limite par connexion', async () => {
     const socket = await connect({ session: await registerPatient(ctx.app) });
     expect(await emitWithAck(socket, 'watch_availability', { doctorId: 'x' })).toMatchObject({ ok: false, code: 'VALIDATION_ERROR' });

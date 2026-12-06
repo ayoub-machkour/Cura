@@ -5,6 +5,8 @@ import {
   FAMILY_MEMBER_ADDED_EVENT,
   FamilyMemberAddedEvent,
   RealtimeEnvelope,
+  WAITLIST_OFFERED_EVENT,
+  WaitlistOfferedEvent,
 } from '@cura/shared';
 import type { AppLogger } from '../../infra/logger';
 import type { EventPublisher } from './outbox.relay';
@@ -25,6 +27,7 @@ export class SocketIoPublisher implements EventPublisher {
   publish(event: OutboxRecord): boolean {
     if (event.eventType === DOCUMENT_ADDED_EVENT) return this.publishDocument(event);
     if (event.eventType === FAMILY_MEMBER_ADDED_EVENT) return this.publishFamily(event);
+    if (event.eventType === WAITLIST_OFFERED_EVENT) return this.publishWaitlistOffer(event);
     const parsed = RealtimeEnvelope.safeParse({
       id: event.id,
       type: event.eventType,
@@ -82,6 +85,27 @@ export class SocketIoPublisher implements EventPublisher {
       return false;
     }
     this.io.to(rooms.cabinet).emit(FAMILY_MEMBER_ADDED_EVENT, parsed.data);
+    return true;
+  }
+
+  /**
+   * Place libérée proposée à un inscrit : son application la montre aussitôt, le cabinet voit sa liste
+   * changer ; pour les autres patients, le créneau redevient indisponible le temps de la proposition.
+   */
+  private publishWaitlistOffer(event: OutboxRecord): boolean {
+    const parsed = WaitlistOfferedEvent.safeParse({
+      id: event.id,
+      type: event.eventType,
+      occurredAt: event.createdAt.toISOString(),
+      data: event.payload,
+    });
+    if (!parsed.success) {
+      this.logger.error({ eventId: event.id, eventType: event.eventType, issues: parsed.error.issues }, 'invalid outbox event');
+      return false;
+    }
+    const { patientId, doctorId, slotId, startsAt } = parsed.data.data;
+    this.io.to(rooms.patient(patientId)).to(rooms.doctor(doctorId)).emit(WAITLIST_OFFERED_EVENT, parsed.data);
+    this.io.to(rooms.availability(doctorId)).emit(AVAILABILITY_EVENT, { doctorId, slotId, startsAt, available: false });
     return true;
   }
 }

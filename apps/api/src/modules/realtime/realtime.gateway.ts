@@ -25,6 +25,8 @@ import {
   SubscribeRequest,
   DOCUMENT_ADDED_EVENT,
   FAMILY_MEMBER_ADDED_EVENT,
+  WAITLIST_OFFERED_EVENT,
+  type WaitlistOfferedEvent,
   type FamilyMemberAddedEvent,
   INTERCOM_EVENT,
   type IntercomEvent,
@@ -68,6 +70,7 @@ type ServerToClientEvents = {
   [AVAILABILITY_EVENT]: (event: AvailabilityEvent) => void;
   [DOCUMENT_ADDED_EVENT]: (event: DocumentAddedEvent) => void;
   [FAMILY_MEMBER_ADDED_EVENT]: (event: FamilyMemberAddedEvent) => void;
+  [WAITLIST_OFFERED_EVENT]: (event: WaitlistOfferedEvent) => void;
   [INTERCOM_EVENT]: (event: IntercomEvent) => void;
 };
 

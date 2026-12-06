@@ -9,6 +9,7 @@ import {
   AVAILABILITY_EVENT,
   type AvailabilityEvent,
   DOCUMENT_ADDED_EVENT,
+  WAITLIST_OFFERED_EVENT,
   type DocumentAddedEvent,
   REALTIME_EVENTS,
   REALTIME_PATH,
@@ -132,6 +133,16 @@ export function useMyAppointmentEvents(onChange: (event: RealtimeEnvelope) => vo
       for (const type of REALTIME_EVENTS) socket.off(type, onChange);
     };
   }, [socket, onChange]);
+}
+
+/** Liste d'attente : une place libérée vient d'être proposée (à moi ou à un proche que je gère). */
+export function useWaitlistOffers(onOffer: () => void): void {
+  const socket = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on(WAITLIST_OFFERED_EVENT, onOffer);
+    return () => void socket.off(WAITLIST_OFFERED_EVENT, onOffer);
+  }, [socket, onOffer]);
 }
 
 /** Le médecin vient d'ajouter un document au dossier (le mien ou celui d'un proche que je gère). */

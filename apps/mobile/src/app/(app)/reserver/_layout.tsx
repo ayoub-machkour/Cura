@@ -21,6 +21,7 @@ export default function BookingLayout() {
       <Stack.Screen name="[doctorId]/profil" options={{ title: t.doctorProfile.title }} />
       <Stack.Screen name="[doctorId]/[serviceId]" options={{ title: t.booking.titleChooseDate }} />
       <Stack.Screen name="confirmer" options={{ title: t.booking.titleConfirm }} />
+      <Stack.Screen name="attente" options={{ title: t.waitlist.title }} />
     </Stack>
   );
 }
