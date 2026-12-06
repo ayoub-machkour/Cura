@@ -56,7 +56,8 @@ describe('POST /walk-ins', () => {
 
     const q = (await queue()).json();
     expect(q.waiting).toHaveLength(1);
-    expect(q.waiting[0]).toMatchObject({ patientId, isWalkIn: true, position: 1 });
+    // La note de l'accueil et le soin sont transmis au médecin dans la file.
+    expect(q.waiting[0]).toMatchObject({ patientId, isWalkIn: true, position: 1, appointmentTypeId: typeId, note: 'Fièvre depuis hier' });
 
     const history = await ctx.c.pool.query(`SELECT from_status, to_status FROM appointment_status_changes`);
     expect(history.rows).toEqual([{ from_status: null, to_status: 'checked_in' }]);

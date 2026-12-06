@@ -158,6 +158,11 @@ function AppointmentRow({
           </span>
           <span>· {ta.source[a.source]}</span>
         </p>
+        {a.note && (
+          <p className="mt-1 rounded bg-surface-muted px-2 py-1 text-sm whitespace-pre-line text-ink">
+            <span className="font-medium">{t.noteLabel}</span> {a.note}
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 gap-2">
         {canConfirm && (

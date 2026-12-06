@@ -32,6 +32,8 @@ export const QueueEntryDto = z.object({
   isLate: z.boolean(),
   /** Patient venu sans rendez-vous. */
   isWalkIn: z.boolean(),
+  /** Note laissée par le cabinet pour le médecin (accueil, prise de rendez-vous). Jamais montrée au patient. */
+  note: z.string().nullable(),
   /**
    * Priorité en salle d'attente (null hors salle d'attente) :
    *  - `due`     : RDV dont l'heure est arrivée, passent en premier, par heure de RDV ;

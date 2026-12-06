@@ -110,7 +110,11 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   if (!queue.data) return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   const { inConsultation, waiting, expected } = queue.data;
   const tz = doctor.timezone;
-  const typeLabel = (id: string) => types.get(id)?.label;
+  // « Soin : Consultation » : le médecin voit clairement pour quoi le patient vient.
+  const typeLabel = (id: string) => {
+    const label = types.get(id)?.label;
+    return label ? t.care(label) : undefined;
+  };
   // Un patient ne peut être qu'une fois en salle d'attente : son autre RDV du jour attend la fin de la visite.
   const present = new Set([...waiting, ...(inConsultation ? [inConsultation] : [])].map((e) => e.patientId));
   // Programme du jour : patients attendus et créneaux libres (pas encore terminés), dans l'ordre des heures.
@@ -385,6 +389,7 @@ function Row({
   badge?: ReactNode;
   actions?: ReactNode;
 }) {
+  const t = useText(queueText);
   return (
     <li className="flex items-center gap-3 px-5 py-3" aria-label={`${entry.patientFirstName} ${entry.patientLastName}`}>
       <div className="flex w-12 shrink-0 justify-center">{icon}</div>
@@ -396,6 +401,11 @@ function Row({
           {badge}
         </div>
         {detail && <p className="truncate text-xs text-ink-muted">{detail}</p>}
+        {entry.note && (
+          <p className="mt-1 rounded bg-surface-muted px-2 py-1 text-sm whitespace-pre-line text-ink">
+            <span className="font-medium">{t.noteLabel}</span> {entry.note}
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </li>

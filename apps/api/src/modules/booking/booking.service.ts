@@ -365,7 +365,7 @@ export class BookingService {
     return toPage(
       rows,
       query.limit,
-      (r) => ({ ...toAppointmentDto(r), patientFirstName: r.patientFirstName, patientLastName: r.patientLastName, patientPhone: r.patientPhone }),
+      (r) => ({ ...toAppointmentDto(r), patientFirstName: r.patientFirstName, patientLastName: r.patientLastName, patientPhone: r.patientPhone, note: r.note }),
       (r) => [r.startsAt.toISOString(), r.id],
     );
   }

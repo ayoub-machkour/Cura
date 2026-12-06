@@ -39,6 +39,7 @@ const entry = (n: number, over: Partial<QueueEntryDto>): QueueEntryDto => ({
   position: null,
   isLate: false,
   isWalkIn: false,
+  note: null,
   group: null,
   ...over,
 });

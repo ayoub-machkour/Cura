@@ -59,6 +59,7 @@ export interface AgendaRecord extends AppointmentRecord {
   patientFirstName: string;
   patientLastName: string;
   patientPhone: string;
+  note: string | null;
 }
 
 export interface OutboxEvent {
@@ -351,7 +352,7 @@ export class BookingRepository {
       keyset = `AND (a.starts_at, a.id) > ($5::timestamptz, $6::uuid)`;
     }
     const { rows } = await this.pool.query<AgendaRecord>(
-      `SELECT ${columns('a')}, p.first_name AS "patientFirstName", p.last_name AS "patientLastName", p.phone AS "patientPhone"
+      `SELECT ${columns('a')}, p.first_name AS "patientFirstName", p.last_name AS "patientLastName", p.phone AS "patientPhone", a.note
          FROM appointments a
          JOIN patients p ON p.id = a.patient_id
         WHERE a.doctor_id = $1 AND a.starts_at >= $2 AND a.starts_at < $3

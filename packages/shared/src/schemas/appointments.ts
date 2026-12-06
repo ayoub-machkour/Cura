@@ -83,6 +83,8 @@ export const AgendaEntryDto = AppointmentDto.extend({
   patientFirstName: z.string(),
   patientLastName: z.string(),
   patientPhone: z.string(),
+  /** Note laissée par le cabinet pour le médecin. Jamais montrée au patient. */
+  note: z.string().nullable(),
 });
 export type AgendaEntryDto = z.infer<typeof AgendaEntryDto>;
 export const AgendaPage = page(AgendaEntryDto);

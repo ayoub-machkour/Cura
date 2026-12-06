@@ -43,6 +43,7 @@ const BOOKED: AgendaEntryDto = {
   appointmentTypeId: CONSULT.id,
   slotId: 'a0000000-0000-4000-8000-000000000009',
   isWalkIn: false,
+  note: null,
   startsAt: `${DAY}T09:00:00.000Z`,
   endsAt: `${DAY}T09:30:00.000Z`,
   status: 'scheduled',

@@ -35,6 +35,7 @@ function entry(over: Partial<QueueEntryDto>): QueueEntryDto {
     position: null,
     isLate: false,
     isWalkIn: false,
+    note: null,
     group: null,
     ...over,
   };
@@ -65,6 +66,7 @@ const QUEUE: QueueDto = {
       position: 2,
       group: 'walk_in',
       isWalkIn: true,
+      note: 'Douleur au genou depuis hier',
       checkedInAt: new Date().toISOString(),
     }),
   ],
@@ -90,6 +92,11 @@ describe('file d’attente', () => {
     expect(waiting.map((li) => li.getAttribute('aria-label'))).toEqual(['Amina Amrani', 'Driss Fassi']);
     expect(within(waiting[0]!).getByText('À l’heure')).toBeInTheDocument();
     expect(within(waiting[1]!).getByText('Sans RDV')).toBeInTheDocument();
+    // Le soin et la note de l'accueil sont lisibles par le médecin.
+    expect(within(waiting[1]!).getByText(/Soin : /)).toBeInTheDocument();
+    expect(within(waiting[1]!).getByText('Note du cabinet :').parentElement).toHaveTextContent(
+      'Note du cabinet : Douleur au genou depuis hier',
+    );
 
     const leila = await row('Leila Berrada');
     expect(within(leila).getByText('En retard')).toBeInTheDocument();

@@ -23,6 +23,7 @@ const toEntry = (row: QueueRow, now: Date, position: number | null): QueueEntryD
   position,
   isLate: (row.status === 'scheduled' || row.status === 'confirmed') && row.startsAt < now,
   isWalkIn: row.isWalkIn,
+  note: row.note,
   group: row.status === 'checked_in' ? waitingGroup(row, now) : null,
 });
 
