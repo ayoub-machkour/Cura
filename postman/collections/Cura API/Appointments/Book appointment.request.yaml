@@ -2,7 +2,7 @@ $kind: http-request
 name: 'Book appointment'
 description: |-
   201 = created · 200 = idempotent replay (same idempotencyKey) · 409 = slot taken, `alternatives` lists the closest free slots.
-  Staff (secretary/admin/doctor) must add "patientId": "{{patient_id}}" to the body.
+  Staff (secretary/doctor) must add "patientId": "{{patient_id}}" to the body.
 method: POST
 url: '{{base_url}}/appointments'
 order: 2000

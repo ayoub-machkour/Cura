@@ -84,7 +84,7 @@ Modules : `auth`, `patients`, `doctors`, `appointment-types`, `slots`, `booking`
 
 ## Application cabinet
 
-Application web du **personnel** (accueil, médecins, administrateur), en français, servie par Nginx sur la
+Application web du **personnel** (accueil, médecins), en français, servie par Nginx sur la
 **même origine** que l'API : cookies de session `SameSite=Strict`, aucune règle CORS à ouvrir.
 
 | Section | Rôles | Ce qu'on y fait |
@@ -93,10 +93,10 @@ Application web du **personnel** (accueil, médecins, administrateur), en franç
 | Agenda | tous | Journée du médecin (fuseau du cabinet) : créneaux libres et rendez-vous avec le téléphone du patient. Réserver, confirmer, annuler. |
 | Patients | tous | Recherche par nom ou téléphone (« 06 12… »), dossier, rendez-vous et historique, compte famille, code d'activation de l'app, doublon. **Profil médical : médecin uniquement.** |
 | Dossiers à rapprocher | tous | Inscriptions dans l'app correspondant à un dossier existant : comparaison côte à côte, fusion confirmée. |
-| Soins et tarifs | médecin, admin | Durée, tarif (saisi en dirhams, envoyé en centimes), couleur, réservable en ligne ou non. |
-| Créneaux | accueil, admin | Ouverture des créneaux d'une période et de jours choisis. |
-| Personnel | admin | Médecins, comptes, désactivation immédiate. |
-| Équipe | titulaire, admin | Remplaçants et stagiaires avec une **période datée** (un an au plus) : modifier les dates, mettre fin à l’accès (sessions coupées aussitôt). |
+| Premiers pas | titulaire | Juste après l'installation : profil, soins, horaires, secrétaire, jours fériés ; chaque étape se coche d'elle-même. |
+| Soins et tarifs | médecin | Durée, tarif (saisi en dirhams, envoyé en centimes), couleur, réservable en ligne ou non. |
+| Créneaux | accueil, titulaire | Ouverture des créneaux d'une période et de jours choisis. |
+| Équipe | titulaire | Secrétariat (comptes, désactivation immédiate), remplaçants et stagiaires avec une **période datée** (un an au plus) : modifier les dates, mettre fin à l’accès (sessions coupées aussitôt). |
 
 **Un cabinet, un médecin titulaire.** Tout le monde travaille sur l’agenda du titulaire, et les patients le réservent.
 - **Remplaçant** : un médecin avec sa propre identité (n° d’inscription, d’où la traçabilité de qui a consulté), qui agit sur l’agenda du titulaire pendant sa période. Il ne gère ni les tarifs ni l’équipe.
@@ -171,7 +171,7 @@ Les champs hors schéma sont ignorés, ce qui empêche l'assignation de masse.
 | Mots de passe | scrypt (N=2¹⁵, r=8), 12 caractères minimum, re-hachage transparent si les paramètres sont durcis |
 | Force brute | verrouillage 15 min après 5 échecs, même réponse pour un email inconnu ou un mauvais mot de passe (pas d'énumération) |
 | Rate limiting | Nginx (`limit_req`) + API (`@fastify/rate-limit` partagé via Redis), limite stricte sur login/register |
-| RBAC | rôles `admin`, `doctor`, `secretary`, `patient` : `app.authorize(...)` sur chaque route ; un patient n'accède qu'à ses données (404 et non 403 sur les données d'autrui) |
+| RBAC | rôles `doctor`, `secretary`, `intern`, `patient` (pas de compte administrateur : le médecin titulaire administre le cabinet) : `app.authorize(...)` sur chaque route ; un patient n'accède qu'à ses données (404 et non 403 sur les données d'autrui) |
 | SQL | requêtes paramétrées uniquement ; noms de colonnes dynamiques issus de listes blanches |
 | Conteneurs | utilisateur non-root, système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges` (prod) ; ports dev liés à 127.0.0.1 |
 | Secrets | `.env*` exclus de Git et de l'image Docker ; seuls les `*.example` sont versionnés |
@@ -193,25 +193,23 @@ Documentation interactive sur **`/docs`** (OpenAPI 3.1 générée depuis les sch
 |---|---|---|
 | POST | `/api/v1/auth/register` · `/login` · `/refresh` · `/logout` | public / session |
 | GET | `/api/v1/auth/me` | connecté |
-| POST | `/api/v1/users` | admin |
 | GET/POST/PATCH | `/api/v1/patients[/:id]` (liste paginée + recherche `q`) | personnel |
 | GET/PATCH | `/api/v1/patients/me` | patient |
-| GET/POST | `/api/v1/doctors[/:id]` | connecté / admin |
-| GET/POST/PATCH | `/api/v1/appointment-types[/:id]` | connecté / admin |
+| GET | `/api/v1/doctors[/:id]` | connecté (médecins créés par l'installation et l'équipe) |
+| GET/POST/PATCH | `/api/v1/appointment-types[/:id]` | connecté / médecin (ses soins ; le titulaire, aussi les motifs communs) |
 | GET | `/api/v1/doctors/:doctorId/slots` (disponibilités paginées) | connecté |
-| POST | `/api/v1/doctors/:doctorId/slots/generate` | admin, secrétaire |
+| POST | `/api/v1/doctors/:doctorId/slots/generate` | secrétaire, médecin titulaire (son agenda) |
 | POST | `/api/v1/slots/:slotId/hold` (pré-réservation Redis) | patient |
 | POST | `/api/v1/appointments` (201 · 200 rejeu · 409 + alternatives) | patient, personnel |
 | POST | `/api/v1/appointments/:id/cancel` | propriétaire, personnel |
 | GET | `/api/v1/appointments/me` (soi + famille, `?patientId=`) · `/api/v1/appointments` (agenda) | patient · personnel |
 | POST | `/api/v1/appointments/:id/confirm` · `/check-in` · `/start` · `/complete` · `/no-show` | selon l’action (voir « File d’attente ») |
-| POST | `/api/v1/walk-ins` (patient sans RDV → salle d’attente) | secrétariat, admin, médecin (sa file) |
+| POST | `/api/v1/walk-ins` (patient sans RDV → salle d’attente) | secrétariat, médecin (sa file) |
 | GET/POST | `/api/v1/me/family` · POST `/me/family/link` · DELETE `/me/family/:patientId` | patient (compte famille) |
 | POST/DELETE | `/api/v1/patients/:id/guardians[/:userId]` (rattachement au guichet) | personnel |
 | GET/PUT | `/api/v1/patients/:id/medical-profile` | **médecin**, patient (soi et ses proches) |
 | GET | `/api/v1/patients/:id/appointments` (historique des visites, paginé) | personnel |
 | GET | `/api/v1/public/doctors` · `/public/doctors/:id/services` · `/public/doctors/:id/slots` (paginés) | **sans compte** |
-| GET · POST | `/api/v1/users` (paginé) · `/users/:id/deactivate` · `/users/:id/reactivate` | admin |
 | GET · POST | `/api/v1/appointment-actions?token=` · `/appointment-actions` (boutons de l'email de rappel) | **sans compte** (lien signé) |
 | GET | `/api/v1/appointments/:id/reminders` (suivi des rappels) | personnel |
 | GET · POST | `/api/v1/patient-link-requests` (paginé) · `/:id/approve` · `/:id/reject` · POST `/patients/:id/link-requests` | personnel |
@@ -247,10 +245,10 @@ scheduled ─confirm─▶ confirmed ─check-in─▶ checked_in ─start─▶
 
 | Action | Rôles | Règle |
 |---|---|---|
-| `confirm` | patient (ses RDV), secrétariat, admin | RDV futur |
-| `check-in` | secrétariat, admin, médecin (son agenda) | le jour du RDV, dans le fuseau du médecin |
-| `start` / `complete` | médecin (son agenda), admin | un seul patient en consultation par médecin |
-| `no-show` | secrétariat, admin, médecin (son agenda) | pas avant l'heure du RDV |
+| `confirm` | patient (ses RDV), secrétariat, médecin (son agenda) | RDV futur |
+| `check-in` | secrétariat, médecin (son agenda) | le jour du RDV, dans le fuseau du médecin |
+| `start` / `complete` | médecin (son agenda) | un seul patient en consultation par médecin |
+| `no-show` | secrétariat, médecin (son agenda) | pas avant l'heure du RDV |
 
 Chaque transition s'exécute dans **une seule transaction**, qui :
 - verrouille la ligne du RDV ;
@@ -306,7 +304,7 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 |---|---|
 | **Nouveau patient, même éloigné** | consulte médecins, soins, prix et créneaux **sans compte**, puis s'inscrit librement et réserve |
 | **Patient déjà venu qui s'inscrit** | dossier historique détecté automatiquement ; un clic du secrétariat rattache tout son historique |
-| **Une secrétaire quitte le cabinet** | l'admin désactive son compte : accès coupé **immédiatement** sur tous ses appareils, connexions temps réel comprises |
+| **Une secrétaire quitte le cabinet** | le médecin titulaire désactive son compte (« Équipe ») : accès coupé **immédiatement** sur tous ses appareils, connexions temps réel comprises |
 | **Patient déjà suivi, contrôle fixé par le médecin** | le personnel réserve avec `followUpOfId` : le contrôle reste rattaché à la visite d'origine (même patient, visite réalisée) |
 | **Famille** (parent + enfants, enfant adulte + parent âgé) | un compte gère les dossiers de ses proches (10 au maximum). Chaque proche garde **son** dossier, ses RDV, son historique et son profil médical. Le titulaire réserve pour chacun (`patientId`), voit tous les RDV de la famille et reçoit leurs notifications en temps réel |
 | Même enfant sur deux créneaux qui se chevauchent | refusé : « Yasmine a déjà un rendez-vous sur cet horaire. Choisissez un autre créneau ou un autre membre de la famille. » |
@@ -319,7 +317,7 @@ séparées (`patients` ≠ `users`), ce qui permet de servir tout le monde.
 | **Historique d'un patient** | le cabinet consulte toutes ses visites (`GET /patients/:id/appointments`, paginé) |
 | **Tout comptabilisé au cabinet** | une seule base : tout ce qui est fait dans l'app apparaît immédiatement au guichet. La caisse viendra s'y brancher |
 
-**Confidentialité (secret médical) :** le profil médical est réservé au **médecin** et au patient (ou au proche qui gère son dossier). Le secrétariat (personnel qui change) et l'admin (rôle technique) reçoivent un **403**, et chaque refus est journalisé. Ils gardent l'accès à l'administratif : identité, coordonnées, RDV, file d'attente. La règle est centralisée dans [`patient-access.ts`](apps/api/src/modules/family/patient-access.ts).
+**Confidentialité (secret médical) :** le profil médical est réservé au **médecin** et au patient (ou au proche qui gère son dossier). Le secrétariat (personnel qui change) reçoit un **403**, et chaque refus est journalisé. Il garde l'accès à l'administratif : identité, coordonnées, RDV, file d'attente. La règle est centralisée dans [`patient-access.ts`](apps/api/src/modules/family/patient-access.ts).
 
 **Révocation immédiate des sessions :** un jeton d'accès (JWT) reste normalement valide 15 min. À la désactivation d'un compte (ou au rapprochement de dossiers), l'instant de révocation est enregistré dans Redis et vérifié à chaque requête (~1 ms). Les WebSockets de toutes les instances sont coupés par pub/sub, et les refresh tokens sont révoqués en base. Si Redis est indisponible, la vérification est ignorée (journalisée) et l'accès s'éteint au plus tard à l'expiration du jeton.
 

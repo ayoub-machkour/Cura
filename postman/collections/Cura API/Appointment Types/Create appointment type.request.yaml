@@ -1,5 +1,5 @@
 $kind: http-request
-name: 'Create appointment type (admin)'
+name: 'Create appointment type (doctor)'
 method: POST
 url: '{{base_url}}/appointment-types'
 order: 2000

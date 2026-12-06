@@ -27,9 +27,9 @@ description: |-
   | Role | Description |
   |------|-------------|
   | `patient` | Mobile app users |
-  | `doctor` | Medical staff |
+  | `doctor` | Medical staff; the titular doctor administers the practice (team, slots, services, profile) |
   | `secretary` | Front-desk staff |
-  | `admin` | Full access |
+  | `intern` | Temporary read-only access |
 variables:
   - key: host
     value: 'http://localhost:8080'

@@ -161,7 +161,7 @@ jobs:
       - name: Navigateur Chromium
         run: pnpm --filter @cura/web exec playwright install --with-deps --no-shell chromium
 
-      # Pile isolée (docker-compose.e2e.yml) : images construites, base vide, admin et démo, tests.
+      # Pile isolée (docker-compose.e2e.yml) : images construites, base vide, installation du cabinet et démo, tests.
       # Le fichier .env (valeurs d'exemple, aucun secret réel) sert seulement au script de démo.
       - name: Tests de bout en bout
         run: |

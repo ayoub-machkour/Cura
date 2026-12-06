@@ -7,10 +7,10 @@ description: |-
 
   | Action | Roles |
   |--------|-------|
-  | confirm | patient (own), secretary, admin |
-  | check-in | secretary, admin, doctor (own agenda) |
-  | start / complete | doctor (own agenda), admin |
-  | no-show | secretary, admin, doctor (own agenda) |
+  | confirm | patient (own), secretary, doctor (own agenda) |
+  | check-in | secretary, doctor (own agenda) |
+  | start / complete | doctor (own agenda) |
+  | no-show | secretary, doctor (own agenda) |
 
   Optional body `{ "expectedVersion": n }`: the call fails with 409 `STALE_VERSION` if the
   appointment changed in the meantime (two receptionists acting at once).

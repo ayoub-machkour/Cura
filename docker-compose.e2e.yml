@@ -1,7 +1,7 @@
 # =============================================================================
 # Cura : pile ISOLÉE pour les tests de bout en bout (navigateur)
 #
-#   pnpm e2e        → construit les images, démarre cette pile VIDE, crée l'admin et les
+#   pnpm e2e        → construit les images, démarre cette pile VIDE, installe le cabinet et crée les
 #                     données de démonstration, lance Playwright, puis arrête tout.
 #
 # Projet distinct (« cura-e2e ») : ses propres conteneurs, réseau et base. La base est en RAM

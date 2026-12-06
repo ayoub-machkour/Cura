@@ -1,5 +1,5 @@
 $kind: http-request
-name: 'Generate slots (admin/secretary)'
+name: 'Generate slots (secretary or titular doctor)'
 method: POST
 url: '{{base_url}}/doctors/:doctorId/slots/generate'
 order: 2000

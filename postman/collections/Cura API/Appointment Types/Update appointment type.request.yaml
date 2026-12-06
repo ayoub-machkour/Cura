@@ -1,5 +1,5 @@
 $kind: http-request
-name: 'Update appointment type (admin)'
+name: 'Update appointment type (doctor)'
 description: 'PATCH: send only the fields to change. Changing durationMinutes above the slot length makes those slots unbookable for this type.'
 method: PATCH
 url: '{{base_url}}/appointment-types/:id'
