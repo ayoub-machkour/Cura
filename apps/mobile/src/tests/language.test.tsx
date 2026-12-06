@@ -1,4 +1,5 @@
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { setLocale } from '@/i18n';
 import { fakeApi, nativeSession, PATIENT_USER } from '@/test/fake-api';
 import { renderApp } from '@/test/render';
@@ -11,6 +12,8 @@ afterEach(async () => {
 
 /** Vue racine qui porte le sens de lecture de toute l'application. */
 const rootDirection = () => (screen.getByTestId('app-root').props.style as { direction: string }).direction;
+/** Sens de lecture porté par chaque écran (les écrans natifs n'héritent pas de la vue racine). */
+const screenDirections = () => screen.getAllByTestId('screen').map((v) => StyleSheet.flatten(v.props.style).direction);
 
 describe('langue', () => {
   it('accueil : passage en darija avant connexion, de droite à gauche, et retour au français', async () => {
@@ -62,6 +65,8 @@ describe('langue', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^حسابي, tab/ })).toBeOnTheScreen());
     expect(screen.getByRole('button', { name: /^الرئيسية, tab/ })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'خروج' })).toBeOnTheScreen();
+    // En-tête, cartes, listes : de droite à gauche dans chaque écran (cloche à gauche, texte à droite).
+    expect(new Set(screenDirections())).toEqual(new Set(['rtl']));
     // Envoyée au serveur : les rappels (email, push) partiront en darija.
     await waitFor(() => expect(api.calls.filter((c) => c.route === 'PUT /me/locale').at(-1)?.body).toEqual({ locale: 'ar' }));
     expect(api.calls.find((c) => c.route === 'PUT /me/locale')?.body).toEqual({ locale: 'fr' });

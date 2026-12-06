@@ -12,9 +12,12 @@ import { makeStyles, type Palette, radius, space, type TextVariant, TOUCH_MIN, u
  */
 export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
   const styles = useStyles();
+  const rtl = useRtl();
   const content = <View style={styles.content}>{children}</View>;
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    // Sens de lecture posé sur chaque écran : les écrans natifs (react-native-screens) n'héritent pas
+    // de celui de la vue racine, l'en-tête restait donc de gauche à droite en darija.
+    <SafeAreaView testID="screen" style={[styles.screen, { direction: rtl ? 'rtl' : 'ltr' }]} edges={['top', 'left', 'right']}>
       {scroll ? (
         <KeyboardAwareScrollView bottomOffset={space.xl} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
           {content}

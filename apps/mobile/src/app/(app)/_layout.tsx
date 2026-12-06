@@ -45,6 +45,8 @@ function AppTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.inkMuted,
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        // Barre du bas identique dans les deux langues : les onglets ne changent jamais de place.
+        tabBarStyle: { direction: 'ltr' },
         sceneStyle: { backgroundColor: colors.canvas },
       }}
     >
