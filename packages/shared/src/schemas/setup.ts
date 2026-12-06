@@ -25,9 +25,11 @@ export const SetupRequest = z.object({
     .trim()
     .min(LIMITS.setupCode.min, "Code d'installation incomplet")
     .max(LIMITS.setupCode.max),
-  practice: CabinetInfo.pick({ address: true, city: true, phone: true }).extend({
-    name: PracticeName,
-  }),
+  practice: CabinetInfo.pick({ address: true, city: true, phone: true }).extend(
+    {
+      name: PracticeName,
+    },
+  ),
   /** Le médecin titulaire et son compte (il se connecte ensuite avec cet email et ce mot de passe). */
   doctor: CreateDoctorRequest.extend({ email: Email, password: Password }),
 });
