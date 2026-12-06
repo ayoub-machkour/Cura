@@ -76,6 +76,7 @@ export function sessionHandlers(user: UserDto | null) {
     http.get(api('/practice'), () => HttpResponse.json({ name: 'Cabinet Atlas' })),
     // Créneaux libres (file d'attente, agenda) : aucun, sauf si le test en déclare.
     http.get(api('/doctors/:id/slots'), () => HttpResponse.json(page([]))),
+    http.get(api('/waitlist'), () => HttpResponse.json({ data: [] })),
     http.get(api('/doctors'), () => HttpResponse.json(page([DOCTOR, DOCTOR_2]))),
     // Données lues par toutes les pages (alertes de réservation) : aucun soin, sauf si le test en déclare.
     http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
