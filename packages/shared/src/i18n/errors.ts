@@ -57,6 +57,8 @@ const API_ERRORS_AR: Record<string, string> = {
   DOCUMENT_TOO_LARGE: `الفيشي كبير بزاف: ${LIMITS.documentMaxBytes / 1024 / 1024} ميغا على الأكثر.`,
   DOCUMENT_TYPE_NOT_ALLOWED: "الأنواع المقبولة: PDF ولا JPG ولا PNG.",
   DOCUMENT_TYPE_MISMATCH: "المحتوى ديال الفيشي مامتافقش مع النوع ديالو.",
+  DOCUMENT_ACTIVE_CONTENT:
+    "هاد PDF فيه محتوى خطير (سكريبت، فيشي مخبي ولا برنامج كيتشعل): ترفض باش نحميوك. صيفط تصويرة ديال الوثيقة فبلاصتو.",
   DOCUMENT_UNREADABLE: "التصويرة ماكتقراش ولا مخسرة.",
   DOCUMENT_EMPTY: "الفيشي خاوي.",
   DOCUMENT_QUOTA: "المساحة ديال الوثائق فهاد الملف عامرة. مسح شي وثائق قدام.",

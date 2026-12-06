@@ -33,6 +33,7 @@ import type { MedicalRepository } from '../medical/medical.repository';
 import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { DocumentRecord, DocumentsRepository } from './documents.repository';
 import { detectMime, stripMetadata, UnreadableFileError } from './file-sanitizer';
+import { inspectPdf } from './pdf-guard';
 
 export class PayloadTooLargeError extends DomainError {
   readonly code = 'DOCUMENT_TOO_LARGE';
@@ -139,7 +140,8 @@ export class DocumentsService {
       if (mime !== file.declaredType) {
         throw new BusinessRuleError('DOCUMENT_TYPE_MISMATCH', 'Le contenu du fichier ne correspond pas à son format.');
       }
-      if (mime !== 'application/pdf') staged = await storage.replace(staged, this.clean(mime, await storage.read(staged)));
+      if (mime === 'application/pdf') this.assertSafePdf(await storage.read(staged), principal);
+      else staged = await storage.replace(staged, this.clean(mime, await storage.read(staged)));
       const sha256 = await storage.sha256(staged);
 
       const saved = await tx.run(async (db) => {
@@ -249,6 +251,17 @@ export class DocumentsService {
     if (principal.role === 'patient' && doc.uploadedByRole !== 'patient') {
       throw new ForbiddenError('Ce document a été ajouté par votre médecin : seul le cabinet peut le modifier ou le supprimer.');
     }
+  }
+
+  /** PDF avec script, fichier joint ou lancement de programme : refusé (jamais stocké ni ouvert). */
+  private assertSafePdf(content: Buffer, principal: AuthPrincipal): void {
+    const verdict = inspectPdf(content);
+    if (verdict.ok) return;
+    this.deps.logger.warn({ event: 'document.pdf_rejected', reason: verdict.reason, userId: principal.sub, role: principal.role }, 'pdf rejected');
+    throw new BusinessRuleError(
+      'DOCUMENT_ACTIVE_CONTENT',
+      'Ce PDF contient du contenu actif (script, fichier joint ou lancement de programme) : refusé par sécurité. Envoyez une photo du document à la place.',
+    );
   }
 
   private clean(mime: DocumentMimeType, content: Buffer): Buffer {

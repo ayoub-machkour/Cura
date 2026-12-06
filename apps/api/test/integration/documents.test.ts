@@ -109,6 +109,8 @@ describe('dépôt par le patient', () => {
     ['page HTML', Buffer.from('<html><script>alert(1)</script>'), 'text/html', 415, 'DOCUMENT_TYPE_NOT_ALLOWED'],
     ['fichier vide', Buffer.alloc(0), 'application/pdf', 422, 'DOCUMENT_EMPTY'],
     ['photo endommagée', Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x40, 0x00, 1, 2]), 'image/jpeg', 422, 'DOCUMENT_UNREADABLE'],
+    ['PDF avec script à l’ouverture', Buffer.from('%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF\n'), 'application/pdf', 422, 'DOCUMENT_ACTIVE_CONTENT'],
+    ['PDF qui lance un programme', Buffer.from('%PDF-1.7\n1 0 obj << /S /Launch /F (cmd.exe) >> endobj\n%%EOF\n'), 'application/pdf', 422, 'DOCUMENT_ACTIVE_CONTENT'],
   ])('refus : %s, rien n’est gardé', async (_label, content, type, status, code) => {
     const res = await upload(ctx, patient, pid, content, type);
     expect(res.statusCode).toBe(status);
