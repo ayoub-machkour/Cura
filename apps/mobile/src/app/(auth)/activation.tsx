@@ -23,7 +23,7 @@ export default function Activation() {
           autoComplete="email"
           textContentType="emailAddress"
         />
-        <PasswordField name="password" label={t.auth.password} hint={t.auth.passwordHint} isNew />
+        <PasswordField name="password" label={t.auth.choosePassword} hint={t.auth.choosePasswordHint} isNew />
         <SubmitButton form={form} title={t.auth.activate} onSubmit={(v) => signIn((api) => api.claim(v))} />
       </Form>
     </Screen>

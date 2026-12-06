@@ -139,8 +139,9 @@ describe('accès à l’application patient', () => {
     expect(screen.getByLabelText('Code d’activation')).toHaveDisplayValue('K7QM-4XRP');
     await user.type(screen.getByLabelText('Date de naissance'), '30011960');
     await user.type(screen.getByLabelText('Email'), 'omar@mail.ma');
-    await user.type(screen.getByLabelText('Mot de passe'), 'mot-de-passe-solide');
+    await user.type(screen.getByLabelText('Choisissez votre mot de passe'), 'mot-de-passe-solide');
     await user.press(screen.getByRole('button', { name: 'Activer mon compte' }));
+    expect(screen.getByText(/Le code ne sert qu’une seule fois/)).toBeOnTheScreen();
     await waitFor(() => expect(sent).toMatchObject({ code: 'K7QM4XRP', birthDate: '1960-01-30' }));
   });
 

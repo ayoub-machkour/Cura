@@ -57,6 +57,8 @@ export const ar: Messages = {
     activationBanner: 'دخّل الكود اللي عطاتك السكرتارية وتاريخ الازدياد ديالك: غادي تلقى المواعيد والملف ديالك.',
     activationCode: 'كود التفعيل',
     activate: 'فعّل الحساب ديالي',
+    choosePassword: 'ختار كلمة السر ديالك',
+    choosePasswordHint: 'الكود كيخدم غير مرة وحدة: من بعد غادي تدخل بالإيميل وهاد كلمة السر. على الأقل 12 حرف.',
   },
   form: {
     showPassword: 'بيّن كلمة السر',

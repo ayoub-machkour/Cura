@@ -60,6 +60,9 @@ export const fr = {
       'Saisissez le code remis par le secrétariat et votre date de naissance : vous retrouverez vos rendez-vous et votre dossier.',
     activationCode: 'Code d’activation',
     activate: 'Activer mon compte',
+    choosePassword: 'Choisissez votre mot de passe',
+    choosePasswordHint:
+      'Le code ne sert qu’une seule fois : c’est avec votre email et ce mot de passe que vous vous reconnecterez. 12 caractères minimum.',
   },
   form: {
     showPassword: 'Afficher le mot de passe',
