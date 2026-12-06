@@ -33,10 +33,7 @@ export const commonText = localized(
     appearance: 'Apparence',
     themes: { light: 'Clair', dark: 'Sombre', system: 'Système' },
     language: 'Langue',
-    roles: { admin: 'Administrateur', doctor: 'Médecin', secretary: 'Secrétariat', intern: 'Stagiaire' } satisfies Record<
-      StaffRole,
-      string
-    >,
+    roles: { doctor: 'Médecin', secretary: 'Secrétariat', intern: 'Stagiaire' } satisfies Record<StaffRole, string>,
     nav: {
       '/premiers-pas': 'Premiers pas',
       '/file': 'File d’attente',
@@ -49,7 +46,6 @@ export const commonText = localized(
       '/creneaux': 'Créneaux',
       '/fermetures': 'Jours fériés et congés',
       '/equipe': 'Équipe',
-      '/personnel': 'Personnel',
     },
     // Temps réel
     live: { live: 'En direct', connecting: 'Reconnexion…', offline: 'Hors ligne : actualisation périodique' },
@@ -82,7 +78,7 @@ export const commonText = localized(
     appearance: 'المظهر',
     themes: { light: 'فاتح', dark: 'غامق', system: 'بحال الجهاز' },
     language: 'اللغة',
-    roles: { admin: 'المدير', doctor: 'الطبيب', secretary: 'السكرتارية', intern: 'متدرب' },
+    roles: { doctor: 'الطبيب', secretary: 'السكرتارية', intern: 'متدرب' },
     nav: {
       '/premiers-pas': 'الخطوات الأولى',
       '/file': 'قاعة الانتظار',
@@ -95,7 +91,6 @@ export const commonText = localized(
       '/creneaux': 'الأوقات',
       '/fermetures': 'العطل والكونجيات',
       '/equipe': 'الفريق',
-      '/personnel': 'الموظفين',
     },
     live: { live: 'مباشر', connecting: 'كيعاود يتصل…', offline: 'ماكاينش الاتصال: كيتحدّث كل شوية' },
   },

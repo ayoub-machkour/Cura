@@ -9,7 +9,6 @@ import {
   ListOrdered,
   type LucideIcon,
   Stethoscope,
-  UserCog,
   Users,
   UsersRound,
 } from 'lucide-react';
@@ -25,22 +24,21 @@ export interface NavItem {
   notForReplacement?: boolean;
 }
 
-const ALL: readonly StaffRole[] = ['admin', 'doctor', 'secretary', 'intern'];
-const STAFF: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
+const ALL: readonly StaffRole[] = ['doctor', 'secretary', 'intern'];
+const STAFF: readonly StaffRole[] = ['doctor', 'secretary'];
 
 export const NAVIGATION = [
-  // Le titulaire est l'administrateur du cabinet : il démarre ici après l'installation.
-  { path: '/premiers-pas', label: 'Premiers pas', icon: ListChecks, roles: ['admin', 'doctor'], notForReplacement: true },
+  // Le médecin titulaire administre le cabinet : il démarre ici après l'installation.
+  { path: '/premiers-pas', label: 'Premiers pas', icon: ListChecks, roles: ['doctor'], notForReplacement: true },
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
-  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
-  { path: '/profil-medecin', label: 'Profil et cabinet', icon: IdCard, roles: ['admin', 'doctor'], notForReplacement: true },
-  { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'doctor', 'secretary'], notForReplacement: true },
+  { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['doctor'] },
+  { path: '/profil-medecin', label: 'Profil et cabinet', icon: IdCard, roles: ['doctor'], notForReplacement: true },
+  { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['doctor', 'secretary'], notForReplacement: true },
   { path: '/fermetures', label: 'Jours fériés et congés', icon: CalendarOff, roles: STAFF },
-  { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
-  { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },
+  { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['doctor'], notForReplacement: true },
   { path: '/tableau-de-bord', label: 'Tableau de bord', icon: ChartColumn, roles: ['doctor'], notForReplacement: true },
 ] as const satisfies readonly NavItem[];
 
@@ -54,7 +52,6 @@ export const canSee = (item: NavItem, user: StaffUser) =>
 export const navigationFor = (user: StaffUser) => NAVIGATION.filter((item) => canSee(item, user));
 
 export const ROLE_LABELS: Record<StaffRole, string> = {
-  admin: 'Administrateur',
   doctor: 'Médecin',
   secretary: 'Secrétariat',
   intern: 'Stagiaire',

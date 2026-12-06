@@ -39,8 +39,12 @@ describe('soins et tarifs', () => {
     expect(screen.getByRole('listitem', { name: 'Consultation' })).toHaveTextContent('Commun au cabinet');
   });
 
-  it('médecin : modifie ses soins, pas les motifs communs (réservés à l’admin)', async () => {
-    renderApp('/soins', { user: USERS.doctor, handlers: [list()] });
+  it('médecin titulaire : modifie ses soins et les motifs communs ; un remplaçant, seulement les soins du titulaire', async () => {
+    const { unmount } = renderApp('/soins', { user: USERS.doctor, handlers: [list()] });
+    expect(await screen.findByRole('button', { name: 'Modifier Échographie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifier Consultation' })).toBeInTheDocument();
+    unmount();
+    renderApp('/soins', { user: { ...USERS.doctor, access: { kind: 'replacement', endsOn: '2030-08-15' } }, handlers: [list()] });
     expect(await screen.findByRole('button', { name: 'Modifier Échographie' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Modifier Consultation' })).not.toBeInTheDocument();
   });
@@ -117,10 +121,10 @@ describe('soins et tarifs', () => {
     expect(posted).toBe(false);
   });
 
-  it('admin : peut créer un motif commun au cabinet ; nom déjà pris → message de l’API', async () => {
+  it('nom déjà pris → message de l’API ; le soin est celui du médecin (pas de choix de portée)', async () => {
     let body: Record<string, unknown> | undefined;
     const { user } = renderApp('/soins', {
-      user: USERS.admin,
+      user: USERS.doctor,
       handlers: [
         list(),
         http.post(api('/appointment-types'), async ({ request }) => {
@@ -132,10 +136,10 @@ describe('soins et tarifs', () => {
     await user.click(await screen.findByRole('button', { name: 'Nouveau soin' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(/^Libellé/), 'Certificat médical');
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Portée' }), '');
+    expect(within(dialog).queryByRole('combobox', { name: 'Portée' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Créer le soin' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('est déjà proposé');
-    expect(body).not.toHaveProperty('doctorId');
+    expect(body).toMatchObject({ doctorId: DOCTOR.id });
   });
 
   it('modification : désactiver un soin et changer son tarif', async () => {

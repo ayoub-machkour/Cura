@@ -6,7 +6,7 @@ import type { StaffRole } from '@/features/auth/session';
 
 /**
  * Langue du site : français pour tout le cabinet ; la SECRÉTAIRE peut passer en darija (lettres
- * arabes, de droite à gauche), choix gardé sur son poste. Le médecin, l'administrateur et le
+ * arabes, de droite à gauche), choix gardé sur son poste. Le médecin et le
  * stagiaire restent en français (vocabulaire médical, dossiers).
  *
  * Textes : chaque fonctionnalité déclare les siens dans les deux langues (`localized`), et les lit

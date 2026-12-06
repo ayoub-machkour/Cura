@@ -2,7 +2,7 @@ import { type AppointmentTypeDto, CreateAppointmentTypeRequest, type DoctorDto, 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Stethoscope } from 'lucide-react';
 import { useState } from 'react';
-import { CheckboxField, Form, NumberField, SelectField, TextField, useZodForm } from '@/components/form/form';
+import { CheckboxField, Form, NumberField, TextField, useZodForm } from '@/components/form/form';
 import { ColorField, MoneyField } from '@/components/form/special-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { useAppointmentTypes } from '@/features/appointments/api';
 import { type StaffUser, useCurrentUser } from '@/features/auth/session';
+import { isReplacement } from '@/app/navigation';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
@@ -18,9 +19,12 @@ import { formatPrice, LIMITS } from '@cura/shared';
 
 const LABEL_HINT = `${LIMITS.appointmentTypeLabel.min} à ${LIMITS.appointmentTypeLabel.max} caractères, avec des lettres`;
 
-/** Un médecin gère SES soins ; les motifs communs au cabinet relèvent de l'administrateur (règle de l'API). */
-const canEdit = (user: StaffUser, type: AppointmentTypeDto) =>
-  user.role === 'admin' || (type.doctorId !== null && type.doctorId === user.doctorId);
+/**
+ * Un médecin gère SES soins ; les motifs communs au cabinet, le médecin titulaire (il administre le
+ * cabinet), jamais un remplaçant (règle de l'API).
+ */
+const canEdit = (user: StaffUser, doctor: DoctorDto, type: AppointmentTypeDto) =>
+  type.doctorId === null ? doctor.isTitular && doctor.id === user.doctorId && !isReplacement(user) : type.doctorId === user.doctorId;
 
 function useInvalidateTypes() {
   const qc = useQueryClient();
@@ -74,7 +78,7 @@ function Services({ doctor }: { doctor: DoctorDto }) {
                   <p className="text-xs text-ink-muted">{t.durationMinutes} min</p>
                 </div>
                 <span className="font-medium tabular-nums">{formatPrice(t.defaultPriceCents)}</span>
-                {canEdit(user, t) ? (
+                {canEdit(user, doctor, t) ? (
                   <Button size="sm" variant="ghost" aria-label={`Modifier ${t.label}`} onClick={() => setEditing(t)}>
                     <Pencil className="size-3.5" />
                   </Button>
@@ -101,7 +105,6 @@ function Services({ doctor }: { doctor: DoctorDto }) {
 
 function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () => void }) {
   const api = useApi();
-  const user = useCurrentUser();
   const invalidate = useInvalidateTypes();
   const create = useMutation({
     mutationFn: (body: CreateAppointmentTypeRequest) => api.post<AppointmentTypeDto>('/appointment-types', body),
@@ -114,14 +117,10 @@ function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () =
       colorHex: '#0f766e',
       bookableOnline: true,
       defaultPriceCents: undefined,
-      // Un médecin crée toujours pour lui-même (imposé par l'API) ; l'admin choisit.
+      // Un médecin crée toujours pour lui-même (imposé par l'API).
       doctorId: doctor.id,
     },
   });
-  const scopeOptions = [
-    { value: doctor.id, label: `Propre à ${doctorName(doctor)}` },
-    { value: '', label: 'Commun au cabinet (tous les médecins)' },
-  ];
   return (
     <Form
       form={form}
@@ -132,7 +131,6 @@ function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () =
     >
       <TextField name="label" label="Libellé" placeholder="ex. Consultation de suivi" hint={LABEL_HINT} required />
       <ServiceSharedFields />
-      {user.role === 'admin' && <SelectField name="doctorId" label="Portée" options={scopeOptions} />}
       <FormActions onCancel={onDone} submitting={form.formState.isSubmitting} label="Créer le soin" />
     </Form>
   );

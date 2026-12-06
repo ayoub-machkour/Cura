@@ -61,8 +61,8 @@ const handlers = (medical: ReturnType<typeof vi.fn>, extra: RequestHandler[] = [
 ];
 
 describe('profil médical', () => {
-  it('secrétariat et admin : section absente et jamais demandée à l’API', async () => {
-    for (const user of [USERS.secretary, USERS.admin]) {
+  it('secrétariat : section absente et jamais demandée à l’API', async () => {
+    for (const user of [USERS.secretary]) {
       const medical = vi.fn(() => HttpResponse.json(PROFILE));
       const health = vi.fn(() => HttpResponse.json(HEALTH));
       const { unmount } = renderApp(`/patients/${AMINA.id}`, { user, handlers: handlers(medical, [], health) });

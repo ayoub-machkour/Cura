@@ -38,7 +38,6 @@ export const USERS = {
     patientId: null,
     doctorId: DOCTOR.id,
   },
-  admin: { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'admin@cabinet.ma', role: 'admin', patientId: null, doctorId: null },
   intern: {
     id: 'aaaaaaaa-0000-4000-8000-000000000005',
     email: 'stagiaire@cabinet.ma',

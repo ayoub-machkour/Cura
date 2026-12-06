@@ -1,6 +1,6 @@
 /**
  * Tableau de bord du médecin : son activité sur une période, comparée à la période précédente.
- * Réservé au médecin (l'API refuse le secrétariat, l'administrateur et le remplaçant).
+ * Réservé au médecin (l'API refuse le secrétariat et le remplaçant).
  * Uniquement des agrégats : aucun nom de patient, aucune donnée médicale.
  */
 import { addDays, type DoctorStatsDto, formatPrice, type StatsDayDto, type StatsSummaryDto } from '@cura/shared';

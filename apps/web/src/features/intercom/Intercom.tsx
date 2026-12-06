@@ -59,7 +59,7 @@ const text = localized(
 );
 
 /** Le stagiaire ne fait qu'observer : pas d'appel interne. */
-const canCall = (role: string) => role === 'doctor' || role === 'secretary' || role === 'admin';
+const canCall = (role: string) => role === 'doctor' || role === 'secretary';
 
 function useSend() {
   const api = useApi();

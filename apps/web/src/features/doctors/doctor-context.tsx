@@ -1,7 +1,7 @@
 /**
  * Médecin « courant » : la file d'attente et l'agenda sont toujours ceux d'un médecin.
  * - Un médecin voit le sien, sans choix possible.
- * - Le secrétariat et l'admin choisissent ; le choix est mémorisé sur ce poste.
+ * - Le secrétariat choisit ; le choix est mémorisé sur ce poste.
  */
 import type { DoctorDto, Page } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';

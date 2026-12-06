@@ -10,7 +10,7 @@ import { profileText } from './text';
 
 const PRACTICE_KEY = ['practice'] as const;
 
-/** Nom du cabinet (saisi à l'installation), modifiable par le titulaire ou l'administrateur. */
+/** Nom du cabinet (saisi à l'installation), modifiable par le médecin titulaire. */
 export function PracticeNameForm() {
   const api = useApi();
   const practice = useQuery({ queryKey: PRACTICE_KEY, queryFn: () => api.get<PracticeDto>('/practice') });

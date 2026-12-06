@@ -19,14 +19,14 @@ export const VISIT_ACTION_LABELS: Record<VisitAction, string> = {
 
 /** Qui peut faire quoi : miroir exact des rôles autorisés par l'API. */
 const PERMISSIONS: Record<VisitAction | 'cancel' | 'walk-in' | 'book', readonly StaffRole[]> = {
-  confirm: ['secretary', 'admin', 'doctor'],
-  'check-in': ['secretary', 'admin', 'doctor'],
-  start: ['doctor', 'admin'],
-  complete: ['doctor', 'admin'],
-  'no-show': ['secretary', 'admin', 'doctor'],
-  cancel: ['secretary', 'admin', 'doctor'],
-  'walk-in': ['secretary', 'admin', 'doctor'],
-  book: ['secretary', 'admin', 'doctor'],
+  confirm: ['secretary', 'doctor'],
+  'check-in': ['secretary', 'doctor'],
+  start: ['doctor'],
+  complete: ['doctor'],
+  'no-show': ['secretary', 'doctor'],
+  cancel: ['secretary', 'doctor'],
+  'walk-in': ['secretary', 'doctor'],
+  book: ['secretary', 'doctor'],
 };
 
 export const canDo = (role: StaffRole, action: keyof typeof PERMISSIONS) => PERMISSIONS[action].includes(role);

@@ -57,8 +57,7 @@ export const patientText = localized(
     generateCode: 'Générer un code d’activation',
     accessTitle: 'Qui accède à ce dossier dans l’application',
     accessNone: 'Personne n’accède encore à ce dossier depuis l’application.',
-    accessHint:
-      'Montrez cette liste au patient s’il a un doute. Une adresse qu’il ne reconnaît pas : retirez l’accès (médecin ou administrateur).',
+    accessHint: 'Montrez cette liste au patient s’il a un doute. Une adresse qu’il ne reconnaît pas : le médecin retire l’accès.',
     ownAccount: 'Compte du patient',
     familyAccount: (relationship: string) => `Compte famille d’un proche (${relationship})`,
     since: (date: string) => `depuis le ${date}`,
@@ -167,7 +166,7 @@ export const patientText = localized(
     generateCode: 'صايب كود التفعيل',
     accessTitle: 'شكون كيدخل لهاد الملف فالتطبيق',
     accessNone: 'حتى واحد مازال ماكيدخل لهاد الملف من التطبيق.',
-    accessHint: 'ورّي هاد الليستة للمريض إلا شك فشي حاجة. عنوان مايعرفوش: حيّد الولوج (الطبيب ولا المدير).',
+    accessHint: 'ورّي هاد الليستة للمريض إلا شك فشي حاجة. عنوان مايعرفوش: الطبيب كيحيّد الولوج.',
     ownAccount: 'الحساب ديال المريض',
     familyAccount: (relationship) => `حساب العائلة ديال شي قريب (${relationship})`,
     since: (date) => `من ${date}`,

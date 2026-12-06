@@ -150,7 +150,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Créneaux', 'Jours fériés et congés']);
   });
 
-  it('médecin titulaire (administrateur du cabinet) : premiers pas, créneaux, soins et tarifs, équipe, tableau de bord', async () => {
+  it('médecin titulaire (il administre le cabinet) : premiers pas, créneaux, soins et tarifs, équipe, tableau de bord', async () => {
     renderApp('/file', { user: USERS.doctor });
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
     expect(navLinks()).toEqual([
@@ -167,13 +167,6 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
       'Tableau de bord',
     ]);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-  });
-
-  it('admin : tout ; un seul agenda, celui du titulaire (pas de choix de médecin)', async () => {
-    renderApp('/file', { user: USERS.admin });
-    expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(navLinks()).toEqual(expect.arrayContaining(['Équipe', 'Personnel', 'Créneaux', 'Soins et tarifs']));
   });
 
   it('remplaçant : agenda du titulaire, soins et tarifs comme lui, ni l’équipe ni le tableau de bord ; date de fin rappelée', async () => {
@@ -197,7 +190,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   });
 
   it('URL saisie à la main hors de son rôle → « Accès réservé »', async () => {
-    renderApp('/personnel', { user: USERS.secretary });
+    renderApp('/equipe', { user: USERS.secretary });
     expect(await screen.findByText('Accès réservé')).toBeInTheDocument();
   });
 });

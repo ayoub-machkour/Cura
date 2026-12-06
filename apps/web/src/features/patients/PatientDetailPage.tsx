@@ -107,7 +107,7 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         </CardBody>
       </Card>
 
-      {/* Données de santé : le médecin seulement (l'API refuse le secrétariat et l'admin). */}
+      {/* Données de santé : le médecin seulement (l'API refuse le secrétariat). */}
       {(user.role === 'doctor' || user.role === 'intern') && (
         <>
           <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
@@ -339,7 +339,7 @@ function AccessList({ patientId, timezone }: { patientId: string; timezone: stri
   const unblock = useUnblockAppAccount(patientId);
   const [blocking, setBlocking] = useState<AppAccessEntry | null>(null);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
-  const canRevoke = user.role === 'doctor' || user.role === 'admin';
+  const canRevoke = user.role === 'doctor';
   const who = (issuer: CodeIssuer | null) => (issuer ? `${issuer.label} (${tc.roles[issuer.role]})` : '?');
 
   return (

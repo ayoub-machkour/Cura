@@ -114,7 +114,7 @@ describe('horaires du médecin (créneaux)', () => {
   });
 
   it('règles partagées : période ordonnée, plage assez longue, plages sans chevauchement, au moins un jour', async () => {
-    const { user } = renderApp('/creneaux', { user: USERS.admin });
+    const { user } = renderApp('/creneaux', { user: USERS.doctor });
     await screen.findByRole('heading', { name: 'Créneaux' });
     await setField(user, /^Date de début/, '2030-06-10');
     await setField(user, /^Date de fin/, '2030-06-01');

@@ -26,7 +26,6 @@ const PAGES: Record<NavPath, ComponentType> = {
   '/creneaux': page(() => import('@/features/slots/SlotsPage'), 'SlotsPage'),
   '/fermetures': page(() => import('@/features/closures/ClosuresPage'), 'ClosuresPage'),
   '/equipe': page(() => import('@/features/team/TeamPage'), 'TeamPage'),
-  '/personnel': page(() => import('@/features/staff/StaffPage'), 'StaffPage'),
 };
 
 export const routes: RouteObject[] = [

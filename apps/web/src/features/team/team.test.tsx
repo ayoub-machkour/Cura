@@ -111,7 +111,7 @@ describe('équipe', () => {
   it('mettre fin à un accès : confirmation explicite, puis appel', async () => {
     let ended = false;
     const { user } = renderApp('/equipe', {
-      user: USERS.admin,
+      user: USERS.doctor,
       handlers: [
         http.get(api('/team'), () => HttpResponse.json(team([access({ status: ended ? 'ended' : 'active' })]))),
         http.post(api('/team/:id/end'), () => {

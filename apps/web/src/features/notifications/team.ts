@@ -2,7 +2,7 @@
  * Alertes d'équipe (en direct, non enregistrées dans l'historique) : le médecin et l'accueil
  * savent ce que fait l'autre sans se déplacer.
  *  - médecin : un patient arrive en salle d'attente (accueil ou patient sans rendez-vous) ;
- *  - accueil (secrétaire, administrateur) : le médecin appelle un patient, puis termine la consultation.
+ *  - accueil (secrétaire) : le médecin appelle un patient, puis termine la consultation.
  * Jamais pour ses propres actions : chaque poste mémorise brièvement ce qu'il vient de faire.
  */
 import type { AppointmentEventData, AppointmentStatus, RealtimeEventType } from '@cura/shared';
@@ -11,7 +11,7 @@ import type { StaffRole } from '@/features/auth/session';
 export type TeamNoticeKind = 'arrived' | 'called' | 'finished';
 
 const FOR_DOCTOR: readonly StaffRole[] = ['doctor'];
-const FOR_DESK: readonly StaffRole[] = ['secretary', 'admin'];
+const FOR_DESK: readonly StaffRole[] = ['secretary'];
 
 export function teamNotice(
   role: StaffRole,

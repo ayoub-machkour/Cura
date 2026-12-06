@@ -12,7 +12,7 @@ export const authText = localized(
     newVersion: 'Une nouvelle version de Cura est disponible',
     newVersionDetail: 'L’application a été mise à jour pendant que la page était ouverte. Rechargez pour continuer.',
     pageFailed: 'Cette page n’a pas pu s’afficher',
-    pageFailedDetail: 'Une erreur inattendue est survenue. Rechargez la page ; si le problème continue, prévenez l’administrateur.',
+    pageFailedDetail: 'Une erreur inattendue est survenue. Rechargez la page ; si le problème continue, prévenez le médecin du cabinet.',
     reload: 'Recharger',
     choosePassword: 'Choisissez votre mot de passe',
     choosePasswordIntro:

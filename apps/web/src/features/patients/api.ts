@@ -115,7 +115,7 @@ export function useAppAccess(id: string) {
   });
 }
 
-/** Retirer l'accès d'un compte (médecin, administrateur). */
+/** Retirer l'accès d'un compte (médecin). */
 export function useRevokeAppAccess(id: string) {
   const api = useApi();
   const qc = useQueryClient();
@@ -126,7 +126,7 @@ export function useRevokeAppAccess(id: string) {
   });
 }
 
-/** Bloquer un compte de l'application qui abuse (médecin, administrateur). */
+/** Bloquer un compte de l'application qui abuse (médecin). */
 export function useBlockAppAccount(id: string) {
   const api = useApi();
   const qc = useQueryClient();

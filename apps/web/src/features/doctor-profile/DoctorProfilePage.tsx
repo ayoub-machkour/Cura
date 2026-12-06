@@ -35,7 +35,6 @@ import { Input } from '@/components/ui/input';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useLocale, useText } from '@/i18n';
 import { useApi } from '@/lib/api/provider';
-import { useCurrentUser } from '@/features/auth/session';
 import { PracticeNameForm } from './PracticeNameForm';
 import { profileText } from './text';
 import { profileKey, useDoctorProfile } from './api';
@@ -51,7 +50,7 @@ function ProfileLoader({ doctor }: { doctor: DoctorDto }) {
   const profile = useDoctorProfile(doctor.id);
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />;
   if (profile.isPending) return <Spinner />;
-  // Clé : un autre médecin choisi (administrateur) repart d'un formulaire neuf.
+  // Clé : un autre médecin repart d'un formulaire neuf.
   return <ProfileForm key={doctor.id} doctor={doctor} profile={profile.data} />;
 }
 
@@ -75,7 +74,6 @@ function ProfileForm({ doctor, profile }: { doctor: DoctorDto; profile: DoctorPr
   const api = useApi();
   const qc = useQueryClient();
   const labels = labelsFor(useLocale());
-  const user = useCurrentUser();
   const form = useZodForm(UpdateDoctorProfileRequest, { defaultValues: toForm(profile) as never });
   const [saved, setSaved] = useState(false);
   const save = useMutation({
@@ -94,7 +92,7 @@ function ProfileForm({ doctor, profile }: { doctor: DoctorDto; profile: DoctorPr
         <p className="mt-0.5 text-ink-muted">{t.subtitle(doctorName(doctor))}</p>
       </div>
       <Alert tone="info">{t.rules}</Alert>
-      {(user.role === 'admin' || doctor.isTitular) && <PracticeNameForm />}
+      {doctor.isTitular && <PracticeNameForm />}
 
       <Form
         form={form}
