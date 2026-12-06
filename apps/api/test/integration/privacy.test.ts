@@ -60,15 +60,31 @@ describe('export de mes données', () => {
     const res = await call('GET', '/me/data-export', amina);
     expect(res.statusCode).toBe(200);
     const data = res.json();
-    expect(data.account).toEqual({ email, createdAt: expect.any(String), locale: 'fr' });
-    expect(data.people.map((p: { identity: { firstName: string }; relationship: string | null }) => [p.identity.firstName, p.relationship])).toEqual([
-      ['Amina', null],
-      ['Yasmine', 'child'],
+    // Fuseau du cabinet (celui de son médecin, ici UTC) ; heures avec leur décalage.
+    expect(data).toMatchObject({ format: 'cura-mes-donnees/2', timeZone: 'UTC', language: 'fr', exportedAt: '2030-06-20T08:00:00+00:00' });
+    expect(data.account).toEqual({ email, createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/) });
+    expect(data.people.map((p: { identity: { firstName: string }; relationship: string | null; relationshipLabel: string | null }) => [p.identity.firstName, p.relationship, p.relationshipLabel])).toEqual([
+      ['Amina', null, null],
+      ['Yasmine', 'child', 'Enfant'],
     ]);
-    expect(data.people[1].appointments).toEqual([expect.objectContaining({ status: 'confirmed', care: 'Consultation', doctor: 'Dr Karim Alaoui', bookedFrom: 'mobile' })]);
-    expect(data.people[0].waitlist).toEqual([expect.objectContaining({ from: '2030-06-22', to: '2030-06-25', status: 'waiting' })]);
+    expect(data.people[1].appointments).toEqual([
+      {
+        startsAt: '2030-06-21T09:00:00+00:00',
+        endsAt: '2030-06-21T09:20:00+00:00',
+        care: 'Consultation',
+        doctor: 'Dr Karim Alaoui',
+        status: 'confirmed',
+        statusLabel: 'Confirmé',
+        walkIn: false,
+        bookedFrom: 'mobile',
+        bookedFromLabel: 'Depuis l’application',
+      },
+    ]);
+    expect(data.people[0].waitlist).toEqual([
+      expect.objectContaining({ from: '2030-06-22', to: '2030-06-25', moment: 'any', momentLabel: 'Toute la journée', status: 'waiting', statusLabel: 'En attente' }),
+    ]);
     const raw = res.body;
-    for (const internal of [child, amina.user.patientId!, doctorId, typeId, slot, 'password', 'storage']) expect(raw).not.toContain(internal);
+    for (const internal of [child, amina.user.patientId!, doctorId, typeId, slot, 'password', 'storage', 'fileName']) expect(raw).not.toContain(internal);
   });
 
   it('réservé au patient', async () => {

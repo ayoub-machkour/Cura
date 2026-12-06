@@ -29,8 +29,12 @@ function api() {
     })
     .on('GET /me/data-export', {
       body: {
-        exportedAt: '2030-06-20T08:00:00.000Z',
-        account: { email: 'amina@cura.test', createdAt: '2030-01-01T00:00:00.000Z', locale: 'fr' },
+        format: 'cura-mes-donnees/2',
+        about: 'Vos données Cura.',
+        exportedAt: '2030-06-20T09:00:00+01:00',
+        timeZone: 'Africa/Casablanca',
+        language: 'fr',
+        account: { email: 'amina@cura.test', createdAt: '2030-01-01T01:00:00+01:00' },
         people: [],
       },
     });

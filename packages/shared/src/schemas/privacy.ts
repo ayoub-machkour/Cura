@@ -23,18 +23,27 @@ export type RequestAccountDeletion = z.infer<typeof RequestAccountDeletion>;
 
 const Row = z.record(z.string(), z.unknown());
 
-/** Export de mes données : mon compte et, pour moi et chaque proche que je gère, tout ce que l'application montre. */
+/** Heure locale avec son décalage : « 2026-12-02T17:00:00+01:00 ». */
+const LocalStamp = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
+
+/**
+ * Export de mes données : mon compte et, pour moi et chaque proche que je gère, tout ce que l'application
+ * montre. Heures dans le fuseau du cabinet ; chaque code suivi de son libellé (« status » / « statusLabel »).
+ */
 export const DataExportDto = z.object({
-  exportedAt: IsoDateTime,
-  account: z.object({
-    email: z.string(),
-    createdAt: IsoDateTime,
-    locale: z.string(),
-  }),
+  format: z.literal("cura-mes-donnees/2"),
+  about: z.string(),
+  exportedAt: LocalStamp,
+  timeZone: z.string(),
+  language: z.enum(["fr", "ar"]),
+  account: z.object({ email: z.string(), createdAt: LocalStamp }),
   people: z.array(
     z.object({
-      identity: Row,
       relationship: z.string().nullable(),
+      relationshipLabel: z.string().nullable(),
+      identity: Row,
       appointments: z.array(Row),
       healthEntries: z.array(Row),
       measurements: z.array(Row),

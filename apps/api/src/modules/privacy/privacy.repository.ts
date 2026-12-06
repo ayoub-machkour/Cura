@@ -2,11 +2,11 @@
  * Mes données : export lisible de tout ce que l'application montre au patient (pour lui et ses proches),
  * et suppression différée du compte. Les identifiants internes et le stockage des fichiers ne sortent pas.
  */
-import type { Pool } from 'pg';
+import type { Pool, QueryResultRow } from 'pg';
 import type { Locale } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 
-type Row = Record<string, unknown>;
+import type { RawPerson } from './export-format';
 
 export interface AccountRow {
   email: string;
@@ -95,45 +95,59 @@ export class PrivacyRepository {
     return rows;
   }
 
-  async exportPerson(patientId: string): Promise<{
-    identity: Row;
-    appointments: Row[];
-    healthEntries: Row[];
-    measurements: Row[];
-    lifestyle: Row | null;
-    medicalProfile: Row | null;
-    documents: Row[];
-    waitlist: Row[];
-  }> {
-    const q = async (sql: string) => (await this.pool.query<{ r: Row }>(sql, [patientId])).rows.map((x) => x.r);
+  /** Fuseau du cabinet (celui de son médecin) : toutes les heures de l'export y sont données. */
+  async practiceTimezone(): Promise<string> {
+    const { rows } = await this.pool.query<{ timezone: string }>(
+      `SELECT timezone FROM doctors WHERE is_active ORDER BY created_at LIMIT 1`,
+    );
+    return rows[0]?.timezone ?? 'Africa/Casablanca';
+  }
+
+  /** Colonnes brutes (dates du calendrier en texte AAAA-MM-JJ) : la mise en forme est faite par export-format. */
+  async exportPerson(patientId: string): Promise<RawPerson> {
+    const q = async <T>(sql: string) => (await this.pool.query<T & QueryResultRow>(sql, [patientId])).rows as T[];
     const [identity, appointments, healthEntries, measurements, lifestyle, medicalProfile, documents, waitlist] = await Promise.all([
-      q(`SELECT jsonb_build_object('firstName', first_name, 'lastName', last_name, 'birthDate', birth_date, 'sex', sex,
-                'phone', phone, 'email', email, 'nationalId', national_id, 'coverage', coverage, 'createdAt', created_at) AS r
-           FROM patients WHERE id = $1`),
-      q(`SELECT jsonb_build_object('startsAt', a.starts_at, 'endsAt', a.ends_at, 'status', a.status, 'care', t.label,
-                'doctor', 'Dr ' || d.first_name || ' ' || d.last_name, 'bookedFrom', a.source, 'walkIn', a.is_walk_in,
-                'cancelledAt', a.cancelled_at, 'cancelReason', a.cancel_reason, 'note', a.note) AS r
+      q<RawPerson['identity']>(
+        `SELECT first_name AS "firstName", last_name AS "lastName", birth_date::text AS "birthDate", sex, phone,
+                email::text AS email, national_id AS "nationalId", coverage, created_at AS "createdAt"
+           FROM patients WHERE id = $1`,
+      ),
+      q<RawPerson['appointments'][number]>(
+        `SELECT a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.status::text AS status, t.label AS care,
+                'Dr ' || d.first_name || ' ' || d.last_name AS doctor, a.source::text AS "bookedFrom", a.is_walk_in AS "walkIn",
+                a.cancelled_at AS "cancelledAt", a.cancel_reason AS "cancelReason", a.note
            FROM appointments a JOIN appointment_types t ON t.id = a.appointment_type_id JOIN doctors d ON d.id = a.doctor_id
-          WHERE a.patient_id = $1 ORDER BY a.starts_at`),
-      q(`SELECT jsonb_strip_nulls(jsonb_build_object('kind', kind, 'label', label, 'year', year, 'month', month,
-                'status', status, 'relative', relative, 'detail', detail, 'updatedAt', updated_at)) AS r
-           FROM health_entries WHERE patient_id = $1 ORDER BY kind, created_at`),
-      q(`SELECT jsonb_strip_nulls(jsonb_build_object('measuredOn', measured_on, 'heightCm', height_cm, 'weightKg', weight_kg)) AS r
-           FROM patient_measurements WHERE patient_id = $1 ORDER BY measured_on`),
-      q(`SELECT jsonb_strip_nulls(jsonb_build_object('tobacco', tobacco, 'alcohol', alcohol, 'activity', activity, 'updatedAt', updated_at)) AS r
-           FROM patient_lifestyle WHERE patient_id = $1`),
-      q(`SELECT jsonb_strip_nulls(jsonb_build_object('bloodType', blood_type, 'emergencyContactName', emergency_contact_name, 'emergencyContactPhone', emergency_contact_phone,
-                'notes', notes, 'updatedAt', updated_at)) AS r
-           FROM patient_medical_profiles WHERE patient_id = $1`),
-      q(`SELECT jsonb_strip_nulls(jsonb_build_object('title', title, 'category', category, 'fileName', file_name, 'type', mime_type,
-                'sizeBytes', size_bytes, 'documentDate', document_date, 'addedBy', uploaded_by_role, 'addedAt', created_at)) AS r
-           FROM patient_documents WHERE patient_id = $1 ORDER BY created_at`),
-      q(`SELECT jsonb_build_object('doctor', 'Dr ' || d.first_name || ' ' || d.last_name, 'from', w.from_date, 'to', w.to_date,
-                'moment', w.day_period, 'status', w.status, 'createdAt', w.created_at) AS r
-           FROM waitlist_entries w JOIN doctors d ON d.id = w.doctor_id WHERE w.patient_id = $1 ORDER BY w.created_at`),
+          WHERE a.patient_id = $1 ORDER BY a.starts_at`,
+      ),
+      q<RawPerson['healthEntries'][number]>(
+        `SELECT kind, label, year, month, status, relative, detail, updated_at AS "updatedAt"
+           FROM health_entries WHERE patient_id = $1 ORDER BY kind, created_at`,
+      ),
+      q<RawPerson['measurements'][number]>(
+        `SELECT measured_on::text AS "measuredOn", height_cm::float8 AS "heightCm", weight_kg::float8 AS "weightKg"
+           FROM patient_measurements WHERE patient_id = $1 ORDER BY measured_on`,
+      ),
+      q<NonNullable<RawPerson['lifestyle']>>(
+        `SELECT tobacco, alcohol, activity, updated_at AS "updatedAt" FROM patient_lifestyle WHERE patient_id = $1`,
+      ),
+      q<NonNullable<RawPerson['medicalProfile']>>(
+        `SELECT blood_type AS "bloodType", emergency_contact_name AS "emergencyContactName",
+                emergency_contact_phone AS "emergencyContactPhone", notes, updated_at AS "updatedAt"
+           FROM patient_medical_profiles WHERE patient_id = $1`,
+      ),
+      q<RawPerson['documents'][number]>(
+        `SELECT title, category, mime_type AS type, size_bytes::int AS "sizeBytes", document_date::text AS "documentDate",
+                uploaded_by_role AS "addedBy", created_at AS "addedAt"
+           FROM patient_documents WHERE patient_id = $1 ORDER BY created_at`,
+      ),
+      q<RawPerson['waitlist'][number]>(
+        `SELECT 'Dr ' || d.first_name || ' ' || d.last_name AS doctor, w.from_date::text AS "from", w.to_date::text AS "to",
+                w.day_period AS moment, w.status, w.created_at AS "createdAt"
+           FROM waitlist_entries w JOIN doctors d ON d.id = w.doctor_id WHERE w.patient_id = $1 ORDER BY w.created_at`,
+      ),
     ]);
     return {
-      identity: identity[0] ?? {},
+      identity: identity[0]!,
       appointments,
       healthEntries,
       measurements,

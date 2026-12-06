@@ -13,6 +13,7 @@ import type { PasswordHasher } from '../../common/security/password-hasher';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { EmailSender } from '../../infra/email';
 import type { AppLogger } from '../../infra/logger';
+import { formatExport } from './export-format';
 import type { PrivacyRepository } from './privacy.repository';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -109,15 +110,14 @@ export class PrivacyService {
   async exportData(principal: AuthPrincipal): Promise<DataExportDto> {
     const { repo, clock, logger } = this.deps;
     const account = await this.accountOf(principal);
-    const people = await Promise.all(
-      (await repo.people(principal.sub)).map(async (p) => ({ relationship: p.relationship, ...(await repo.exportPerson(p.patientId)) })),
-    );
+    const [timeZone, people] = await Promise.all([
+      repo.practiceTimezone(),
+      Promise.all(
+        (await repo.people(principal.sub)).map(async (p) => ({ relationship: p.relationship, ...(await repo.exportPerson(p.patientId)) })),
+      ),
+    ]);
     logger.info({ event: 'privacy.exported', userId: principal.sub, people: people.length }, 'data exported');
-    return {
-      exportedAt: clock.now().toISOString(),
-      account: { email: account.email, createdAt: account.createdAt.toISOString(), locale: account.locale },
-      people,
-    };
+    return formatExport({ now: clock.now(), timeZone, account, people });
   }
 
   /** Comptes arrivés à échéance : supprimés, sessions coupées. Public pour les tests. */
