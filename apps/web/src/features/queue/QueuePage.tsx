@@ -1,6 +1,6 @@
-import type { DoctorDto, QueueDto, QueueEntryDto } from '@cura/shared';
+import type { DoctorDto, QueueDto, QueueEntryDto, SlotDto } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, DoorOpen, LogOut, Stethoscope, UserPlus } from 'lucide-react';
+import { CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,9 @@ import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
 import { ApiError } from '@/lib/api/client';
 import { useApi } from '@/lib/api/provider';
-import { durationSince, formatDayLong, formatTime } from '@cura/shared';
+import { durationSince, formatDayLong, formatTime, localDate } from '@cura/shared';
+import { BookingDialog } from '@/features/agenda/BookingDialog';
+import { useFreeSlots } from '@/features/agenda/api';
 import { keys } from '@/lib/query-keys';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
 import { WalkInDialog } from './WalkInDialog';
@@ -54,6 +56,9 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   const [walkIn, setWalkIn] = useState(false);
   const [followUp, setFollowUp] = useState<ScheduleTarget | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [booking, setBooking] = useState<SlotDto | null>(null);
+  // Tous les créneaux encore libres aujourd'hui : la secrétaire voit d'un coup d'œil où placer un patient.
+  const freeSlots = useFreeSlots(doctor, localDate(now, doctor.timezone), 1, { includeCurrent: true });
 
   const queue = useQuery({
     queryKey: keys.queue(doctor.id),
@@ -85,6 +90,12 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   const typeLabel = (id: string) => types.get(id)?.label;
   // Un patient ne peut être qu'une fois en salle d'attente : son autre RDV du jour attend la fin de la visite.
   const present = new Set([...waiting, ...(inConsultation ? [inConsultation] : [])].map((e) => e.patientId));
+  // Programme du jour : patients attendus et créneaux libres (pas encore terminés), dans l'ordre des heures.
+  const free = (freeSlots.data ?? []).filter((s) => new Date(s.endsAt) > now);
+  const program = [
+    ...expected.map((e) => ({ kind: 'expected' as const, at: e.startsAt, entry: e })),
+    ...free.map((s) => ({ kind: 'free' as const, at: s.startsAt, slot: s })),
+  ].sort((a, b) => a.at.localeCompare(b.at) || (a.kind === b.kind ? 0 : a.kind === 'expected' ? -1 : 1));
 
   const action = (
     entry: QueueEntryDto,
@@ -216,37 +227,75 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </Card>
 
         <Card>
-          <CardHeader title={t.expected(expected.length)} />
-          {expected.length === 0 ? (
+          <CardHeader title={t.expected(expected.length)} description={freeSlots.data && t.freeToday(free.length)} />
+          {program.length === 0 ? (
             <EmptyState icon={<Clock />} title={t.noneExpected} />
           ) : (
             <ul aria-label={t.expectedLabel} className="divide-y divide-border">
-              {expected.map((e) => (
-                <Row
-                  key={e.appointmentId}
-                  entry={e}
-                  icon={<span className="w-12 font-semibold tabular-nums">{formatTime(e.startsAt, tz)}</span>}
-                  detail={typeLabel(e.appointmentTypeId) ?? ''}
-                  badge={
-                    <>
-                      <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
-                      {present.has(e.patientId) ? (
-                        <Badge tone="primary" title={t.alreadyHereDetail}>
-                          {t.alreadyHere}
-                        </Badge>
-                      ) : (
-                        e.isLate && <Badge tone="danger">{t.late}</Badge>
-                      )}
-                    </>
-                  }
-                  actions={
-                    <>
-                      {action(e, 'check-in', t.arrived, 'primary', present.has(e.patientId))}
-                      {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
-                    </>
-                  }
-                />
-              ))}
+              {program.map((item) => {
+                if (item.kind === 'free') {
+                  const s = item.slot;
+                  const current = new Date(s.startsAt) <= now;
+                  return (
+                    <li
+                      key={s.id}
+                      aria-label={`${t.free} ${formatTime(s.startsAt, tz)}`}
+                      className="flex items-center gap-3 bg-surface-muted/40 px-5 py-2"
+                    >
+                      <span className="w-12 shrink-0 text-center tabular-nums text-ink-muted">{formatTime(s.startsAt, tz)}</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        {current ? (
+                          <Badge tone="success" title={t.freeNowHint}>
+                            {t.freeNow}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-ink-muted">{t.free}</span>
+                        )}
+                      </div>
+                      {current
+                        ? can('walk-in') && (
+                            <Button size="sm" variant="secondary" title={t.freeNowHint} onClick={() => setWalkIn(true)}>
+                              <UserPlus className="size-3.5" aria-hidden />
+                              {t.walkInShort}
+                            </Button>
+                          )
+                        : can('book') && (
+                            <Button size="sm" variant="ghost" title={t.bookHint} onClick={() => setBooking(s)}>
+                              <CalendarPlus className="size-3.5" aria-hidden />
+                              {t.book}
+                            </Button>
+                          )}
+                    </li>
+                  );
+                }
+                const e = item.entry;
+                return (
+                  <Row
+                    key={e.appointmentId}
+                    entry={e}
+                    icon={<span className="w-12 font-semibold tabular-nums">{formatTime(e.startsAt, tz)}</span>}
+                    detail={typeLabel(e.appointmentTypeId) ?? ''}
+                    badge={
+                      <>
+                        <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
+                        {present.has(e.patientId) ? (
+                          <Badge tone="primary" title={t.alreadyHereDetail}>
+                            {t.alreadyHere}
+                          </Badge>
+                        ) : (
+                          e.isLate && <Badge tone="danger">{t.late}</Badge>
+                        )}
+                      </>
+                    }
+                    actions={
+                      <>
+                        {action(e, 'check-in', t.arrived, 'primary', present.has(e.patientId))}
+                        {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
+                      </>
+                    }
+                  />
+                );
+              })}
             </ul>
           )}
         </Card>
@@ -254,6 +303,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
 
       <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
       <ScheduleDialog doctor={doctor} target={followUp} onClose={() => setFollowUp(null)} />
+      <BookingDialog doctor={doctor} slot={booking} onClose={() => setBooking(null)} />
     </div>
   );
 }

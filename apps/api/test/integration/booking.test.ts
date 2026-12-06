@@ -13,6 +13,7 @@ import {
   seedDoctor,
   seedPatients,
   seedSlots,
+  type Session,
   staffSession,
   type TestContext,
   tomorrowAt10,
@@ -372,6 +373,27 @@ describe('créneaux et agenda (cabinet)', () => {
     expect(shorter.outside.map((a: { patientFirstName: string }) => a.patientFirstName)).toEqual(['Samira']);
     expect(shorter.outsideCount).toBe(1);
     expect(shorter.skipped).toBe(2); // 10:00-10:20 et 10:20-10:40
+  });
+
+  it('créneau EN COURS resté libre : visible du cabinet (place pour un sans-RDV), jamais du patient ; terminé : invisible', async () => {
+    const { rows } = await ctx.c.pool.query<{ id: string }>(
+      `INSERT INTO slots (doctor_id, starts_at, ends_at) VALUES
+         ($1, now() - interval '50 minutes', now() - interval '30 minutes'),
+         ($1, now() - interval '10 minutes', now() + interval '10 minutes')
+       RETURNING id`,
+      [doctorId],
+    );
+    const [ended, current] = rows.map((r) => r.id);
+    const from = new Date(Date.now() - 3_600_000).toISOString();
+    const to = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const ids = async (s: Session) =>
+      (await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctorId}/slots?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=50`, headers: as(s) }))
+        .json()
+        .data.map((x: { id: string }) => x.id) as string[];
+    const desk = await ids(await staffSession(ctx, 'secretary'));
+    expect(desk).toContain(current);
+    expect(desk).not.toContain(ended);
+    expect(await ids(await registerPatient(ctx.app))).not.toContain(current);
   });
 
   it('les créneaux réservés disparaissent de la liste des disponibilités (paginée)', async () => {

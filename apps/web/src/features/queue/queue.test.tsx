@@ -96,6 +96,43 @@ describe('file d’attente', () => {
     expect(within(leila).getByText('Confirmé')).toBeInTheDocument();
   });
 
+  it('programme du jour : tous les créneaux libres avec les attendus, dans l’ordre ; en cours → sans RDV, à venir → réserver', async () => {
+    const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+    const slot = (id: string, start: number) => ({ id, doctorId: DOCTOR.id, startsAt: at(start), endsAt: at(start + 20) });
+    const queue = {
+      ...QUEUE,
+      expected: [entry({ patientFirstName: 'Leila', patientLastName: 'Berrada', status: 'confirmed', startsAt: at(30) })],
+    };
+    const { user } = renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        ...queueHandlers(() => queue),
+        http.get(api(`/doctors/${DOCTOR.id}/slots`), () =>
+          HttpResponse.json(
+            page([
+              slot('a0000000-0000-4000-8000-000000000001', -30), // terminé : ignoré
+              slot('a0000000-0000-4000-8000-000000000002', -5), // en cours
+              slot('a0000000-0000-4000-8000-000000000003', 60),
+            ]),
+          ),
+        ),
+      ],
+    });
+    const program = await screen.findByRole('list', { name: 'Programme du jour' });
+    await waitFor(() => expect(within(program).getAllByRole('listitem')).toHaveLength(3));
+    const items = within(program).getAllByRole('listitem');
+    expect(items[1]!.getAttribute('aria-label')).toBe('Leila Berrada');
+    expect(within(items[0]!).getByText('Libre maintenant')).toBeInTheDocument();
+    expect(within(items[2]!).getByText('Libre')).toBeInTheDocument();
+    expect(screen.getByText(/2 créneaux libres/)).toBeInTheDocument();
+
+    await user.click(within(items[0]!).getByRole('button', { name: 'Sans RDV' }));
+    expect(await screen.findByRole('dialog', { name: 'Patient sans rendez-vous' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(within(items[2]!).getByRole('button', { name: 'Réserver' }));
+    expect(await screen.findByRole('dialog', { name: 'Nouveau rendez-vous' })).toBeInTheDocument();
+  });
+
   it('secrétariat : enregistre les arrivées, mais n’appelle pas en consultation (réservé au médecin)', async () => {
     renderApp('/file', { user: USERS.secretary, handlers: queueHandlers() });
     const leila = await row('Leila Berrada');
@@ -118,7 +155,7 @@ describe('file d’attente', () => {
       ],
     };
     renderApp('/file', { user: USERS.secretary, handlers: queueHandlers(() => queue) });
-    const expected = await screen.findByRole('list', { name: 'Patients attendus' });
+    const expected = await screen.findByRole('list', { name: 'Programme du jour' });
     const second = within(expected).getByRole('listitem', { name: 'Amina Amrani' });
     expect(within(second).getByText('Déjà en salle d’attente')).toBeInTheDocument();
     expect(within(second).getByRole('button', { name: 'Arrivé' })).toBeDisabled();
@@ -325,7 +362,8 @@ describe('contrôle fixé par le médecin', () => {
     // « 1 mois » proposé par défaut ; « 3 mois » recharge les créneaux de la semaine visée.
     expect(within(dialog).getByRole('button', { name: '1 mois' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(within(dialog).getByRole('button', { name: '3 mois' }));
-    await waitFor(() => expect(new Set(slotQueries).size).toBe(2));
+    // Aujourd'hui (programme du jour de la file), puis les deux semaines visées par le contrôle.
+    await waitFor(() => expect(new Set(slotQueries).size).toBe(3));
 
     // Créneaux groupés par jour.
     const slots = within(dialog).getByRole('region', { name: 'Créneaux libres' });

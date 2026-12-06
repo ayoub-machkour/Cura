@@ -76,19 +76,30 @@ export class SlotsRepository {
     onlineOnly: boolean;
     minDurationMinutes: number;
     limit: number;
+    /** Seulement les créneaux qui ne sont pas terminés à cet instant (un créneau en cours compte). */
+    endsAfter: Date;
     after?: readonly [string, string];
   }): Promise<SlotRecord[]> {
-    const values: unknown[] = [params.doctorId, params.from, params.to, params.onlineOnly, params.minDurationMinutes, params.limit + 1];
+    const values: unknown[] = [
+      params.doctorId,
+      params.from,
+      params.to,
+      params.onlineOnly,
+      params.minDurationMinutes,
+      params.limit + 1,
+      params.endsAfter,
+    ];
     let keyset = '';
     if (params.after) {
       values.push(params.after[0], params.after[1]);
-      keyset = `AND (s.starts_at, s.id) > ($7::timestamptz, $8::uuid)`;
+      keyset = `AND (s.starts_at, s.id) > ($8::timestamptz, $9::uuid)`;
     }
     const { rows } = await this.pool.query<SlotRecord>(
       `SELECT ${COLUMNS}
          FROM slots s
         WHERE s.doctor_id = $1
           AND s.starts_at >= $2 AND s.starts_at < $3
+          AND s.ends_at > $7
           AND ($4::boolean = false OR s.online_bookable)
           AND s.ends_at - s.starts_at >= make_interval(mins => $5::int)
           AND ${AVAILABLE_SQL}

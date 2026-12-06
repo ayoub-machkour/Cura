@@ -40,14 +40,21 @@ export function byDay<T extends { startsAt: string }>(items: readonly T[], tz: s
   return days;
 }
 
+/**
+ * L'API rend aussi au cabinet le créneau EN COURS resté libre (place pour un patient sans RDV) ;
+ * il ne se réserve plus : seule la file d'attente le montre.
+ */
+const notStarted = (slots: SlotDto[]) => slots.filter((s) => new Date(s.startsAt) > new Date());
+
 /** Créneaux libres de `days` jours à partir de `fromDate` (sans les rendez-vous). */
-export function useFreeSlots(doctor: DoctorDto, fromDate: string, days: number) {
+export function useFreeSlots(doctor: DoctorDto, fromDate: string, days: number, opts: { includeCurrent?: boolean } = {}) {
   const api = useApi();
   const from = dayBounds(fromDate, doctor.timezone).from;
   const to = dayBounds(addDays(fromDate, days - 1), doctor.timezone).to;
   return useQuery({
     queryKey: keys.slots(doctor.id, from, to),
     queryFn: ({ signal }) => fetchAllPages<SlotDto>(api, `/doctors/${doctor.id}/slots`, { from, to }, signal),
+    select: opts.includeCurrent ? undefined : notStarted,
   });
 }
 
@@ -67,6 +74,7 @@ export function useRangeAgenda(doctor: DoctorDto, fromDate: string, days: number
   const slots = useQuery({
     queryKey: keys.slots(doctor.id, from, to),
     queryFn: ({ signal }) => fetchAllPages<SlotDto>(api, `/doctors/${doctor.id}/slots`, { from, to }, signal),
+    select: notStarted,
   });
   return { appointments, slots };
 }

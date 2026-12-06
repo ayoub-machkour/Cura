@@ -44,9 +44,12 @@ export class SlotsService {
       minDuration = type.durationMinutes;
     }
 
+    // Patient : créneaux qui commencent après le délai minimal. Cabinet : aussi le créneau EN COURS resté
+    // libre (un patient sans RDV peut y entrer), jamais un créneau terminé.
     const isPatient = role === 'patient';
-    const earliest = isPatient ? new Date(clock.now().getTime() + minLeadMinutes * 60_000) : clock.now();
-    const from = new Date(Math.max(Date.parse(query.from), earliest.getTime()));
+    const now = clock.now();
+    const earliest = isPatient ? new Date(now.getTime() + minLeadMinutes * 60_000) : null;
+    const from = earliest ? new Date(Math.max(Date.parse(query.from), earliest.getTime())) : new Date(query.from);
 
     const rows = await slots.listAvailable({
       doctorId,
@@ -55,6 +58,7 @@ export class SlotsService {
       onlineOnly: isPatient,
       minDurationMinutes: minDuration,
       limit: query.limit,
+      endsAfter: now,
       after: decodeCursor(query.cursor, TimeIdCursor),
     });
     return toPage(rows, query.limit, toSlotDto, (r) => [r.startsAt.toISOString(), r.id]);
