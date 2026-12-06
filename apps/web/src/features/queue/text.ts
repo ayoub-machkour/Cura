@@ -48,6 +48,13 @@ export const queueText = localized(
     noteForDoctor: 'Note pour le médecin',
     noteHint: 'Facultatif, 500 caractères maximum',
     addToWaiting: 'Ajouter à la salle d’attente',
+    // Coupure d'internet
+    offlineTitle: 'Connexion perdue',
+    offlineSaved: (time: string) =>
+      `Programme du jour tel qu’à ${time}. Les boutons reviendront avec la connexion ; notez en attendant les arrivées sur papier.`,
+    offlinePageTitle: (doctor: string) => `Programme du jour · Dr ${doctor}`,
+    offlinePageHint: 'Sans connexion, cette page montre le dernier programme enregistré sur ce poste. Rien ne peut être modifié.',
+    retry: 'Réessayer la connexion',
   },
   {
     noDoctor: 'ماكاين حتى طبيب خدام',
@@ -92,5 +99,10 @@ export const queueText = localized(
     noteForDoctor: 'ملاحظة للطبيب',
     noteHint: 'ماشي ضروري، 500 حرف على الأكثر',
     addToWaiting: 'زيدو لقاعة الانتظار',
+    offlineTitle: 'الانترنيت تقطع',
+    offlineSaved: (time) => `البرنامج ديال اليوم كيف كان مع ${time}. الأزرار غادي يرجعو ملي يرجع الاتصال؛ فهاد الوقت كتب اللي وصلو فورقة.`,
+    offlinePageTitle: (doctor) => `البرنامج ديال اليوم · د. ${doctor}`,
+    offlinePageHint: 'بلا اتصال، هاد الصفحة كتوري آخر برنامج تسجل فهاد الجهاز. ماتقدر تبدل والو.',
+    retry: 'عاود جرب الاتصال',
   },
 );

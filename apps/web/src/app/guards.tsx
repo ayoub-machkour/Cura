@@ -8,6 +8,9 @@ import { canSee, type NavItem } from './navigation';
 import { useLocalePreference, useText } from '@/i18n';
 import { authText } from '@/features/auth/text';
 import { commonText } from '@/i18n/common';
+import { OfflineProgramView } from '@/features/queue/OfflineProgramView';
+import { ApiError } from '@/lib/api/client';
+import { loadOfflineProgram } from '@/lib/offline-program';
 
 /** Sans session du personnel → écran de connexion, en mémorisant la page demandée. */
 export function RequireSession({ children }: { children: ReactNode }) {
@@ -15,7 +18,12 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const location = useLocation();
   const opening = authText[useLocalePreference()].opening;
   if (session.isPending) return <Spinner label={opening} className="min-h-screen" />;
-  if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
+  if (session.isError) {
+    // Ouverte sans connexion (poste redémarré pendant une coupure) : le programme du jour gardé sur ce poste.
+    const offline = session.error instanceof ApiError && session.error.code === 'NETWORK_ERROR' ? loadOfflineProgram() : null;
+    if (offline) return <OfflineProgramView program={offline} onRetry={() => void session.refetch()} />;
+    return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
+  }
   if (!isStaff(session.data)) {
     return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
   }

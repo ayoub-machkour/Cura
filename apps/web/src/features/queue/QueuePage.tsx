@@ -1,6 +1,6 @@
 import type { DoctorDto, QueueDto, QueueEntryDto, SlotDto } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus } from 'lucide-react';
+import { CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus, WifiOff } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,14 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { Alert } from '@/components/ui/alert';
 import { useCurrentUser } from '@/features/auth/session';
-import { canDo, useAppointmentTypeMap, useCancelAppointment, useVisitTransition, type VisitAction } from '@/features/appointments/api';
+import {
+  canDo,
+  useAppointmentTypeMap,
+  useAppointmentTypes,
+  useCancelAppointment,
+  useVisitTransition,
+  type VisitAction,
+} from '@/features/appointments/api';
 import { STATUS } from '@/features/appointments/status';
 import { appointmentText } from '@/features/appointments/text';
 import { useText } from '@/i18n';
@@ -22,6 +29,7 @@ import { durationSince, formatDayLong, formatTime, localDate } from '@cura/share
 import { BookingDialog } from '@/features/agenda/BookingDialog';
 import { useFreeSlots } from '@/features/agenda/api';
 import { keys } from '@/lib/query-keys';
+import { saveOfflineProgram, useOnline } from '@/lib/offline-program';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
 import { WaitlistCard } from '@/features/waitlist/WaitlistCard';
 import { WalkInDialog } from './WalkInDialog';
@@ -67,6 +75,16 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
     // Filet de sécurité si le temps réel est coupé.
     refetchInterval: live === 'live' ? 120_000 : 20_000,
   });
+  // Coupure d'internet : le dernier programme reste affiché (lecture seule) et une copie est gardée
+  // sur ce poste pour le cas où la page serait rechargée sans connexion.
+  const online = useOnline();
+  const offline = !online || (queue.isError && queue.data !== undefined);
+  const careList = useAppointmentTypes(doctor.id).data;
+  useEffect(() => {
+    if (!online || queue.isError || !queue.data || !freeSlots.data) return;
+    const cares = Object.fromEntries((careList ?? []).map((c) => [c.id, c.label]));
+    saveOfflineProgram({ userId: user.id, doctor, queue: queue.data, free: freeSlots.data, cares });
+  }, [online, queue.isError, queue.data, freeSlots.data, careList, user.id, doctor]);
   const transition = useVisitTransition(doctor.id);
   const cancel = useCancelAppointment(doctor.id);
   const can = (action: Parameters<typeof canDo>[1]) => canDo(user.role, action);
@@ -85,7 +103,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
     (cancel.isPending && cancel.variables?.id === entry.appointmentId);
 
   if (queue.isPending) return <Spinner />;
-  if (queue.isError) return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
+  if (!queue.data) return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   const { inConsultation, waiting, expected } = queue.data;
   const tz = doctor.timezone;
   const typeLabel = (id: string) => types.get(id)?.label;
@@ -130,7 +148,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         <div className="flex items-center gap-3">
           <LiveIndicator status={live} />
           {can('walk-in') && (
-            <Button onClick={() => setWalkIn(true)}>
+            <Button disabled={offline} onClick={() => setWalkIn(true)}>
               <UserPlus className="size-4" aria-hidden />
               {t.walkIn}
             </Button>
@@ -138,173 +156,185 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </div>
       </div>
 
+      {offline && (
+        <Alert tone="warning" title={t.offlineTitle}>
+          <span className="flex items-start gap-2">
+            <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {t.offlineSaved(formatTime(new Date(queue.dataUpdatedAt), tz))}
+          </span>
+        </Alert>
+      )}
+
       {actionError && (
         <Alert tone="danger" title={tc.actionFailed}>
           {actionError}
         </Alert>
       )}
 
-      <Card>
-        <CardHeader title={t.inConsultation} />
-        {inConsultation ? (
-          <Row
-            entry={inConsultation}
-            icon={<Stethoscope className="size-5 text-primary" aria-hidden />}
-            detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · ${t.since(durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now))}`}
-            actions={
-              <>
-                {can('book') && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setFollowUp({
-                        patientId: inConsultation.patientId,
-                        patientName: `${inConsultation.patientFirstName} ${inConsultation.patientLastName}`,
-                        followUpOf: { appointmentId: inConsultation.appointmentId, appointmentTypeId: inConsultation.appointmentTypeId },
-                      })
-                    }
-                  >
-                    {t.planFollowUp}
-                  </Button>
-                )}
-                {action(inConsultation, 'complete', t.finish, 'primary')}
-              </>
-            }
-          />
-        ) : (
-          <p className="px-5 py-4 text-ink-muted">{t.nobody}</p>
-        )}
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Hors connexion, tous les boutons du programme sont désactivés d'un coup (lecture seule). */}
+      <fieldset disabled={offline} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <Card>
-          <CardHeader title={t.waitingRoom(waiting.length)} description={t.callOrder} />
-          {waiting.length === 0 ? (
-            <EmptyState icon={<DoorOpen />} title={t.emptyWaiting} />
+          <CardHeader title={t.inConsultation} />
+          {inConsultation ? (
+            <Row
+              entry={inConsultation}
+              icon={<Stethoscope className="size-5 text-primary" aria-hidden />}
+              detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · ${t.since(durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now))}`}
+              actions={
+                <>
+                  {can('book') && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setFollowUp({
+                          patientId: inConsultation.patientId,
+                          patientName: `${inConsultation.patientFirstName} ${inConsultation.patientLastName}`,
+                          followUpOf: { appointmentId: inConsultation.appointmentId, appointmentTypeId: inConsultation.appointmentTypeId },
+                        })
+                      }
+                    >
+                      {t.planFollowUp}
+                    </Button>
+                  )}
+                  {action(inConsultation, 'complete', t.finish, 'primary')}
+                </>
+              }
+            />
           ) : (
-            <ol aria-label={t.waitingRoomLabel} className="divide-y divide-border">
-              {waiting.map((e) => (
-                <Row
-                  key={e.appointmentId}
-                  entry={e}
-                  icon={
-                    <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
-                      {e.position}
-                    </span>
-                  }
-                  detail={[
-                    e.isWalkIn ? t.walkInShort : t.appointmentAt(formatTime(e.startsAt, tz)),
-                    typeLabel(e.appointmentTypeId),
-                    e.checkedInAt && t.waitingSince(durationSince(e.checkedInAt, now)),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  badge={
-                    e.group && (
-                      <Badge tone={e.group === 'due' ? 'primary' : e.group === 'walk_in' ? 'warning' : 'neutral'}>
-                        {t.groups[e.group]}
-                      </Badge>
-                    )
-                  }
-                  actions={
-                    <>
-                      {can('start') ? (
-                        action(e, 'start', t.call, 'primary', inConsultation !== null)
-                      ) : (
-                        // Le secrétariat installe le patient ; c'est le médecin qui l'appelle depuis son poste.
-                        <span className="text-xs text-ink-muted">{t.calledByDoctor}</span>
-                      )}
-                      {action(e, 'cancel', t.left, 'secondary', false, {
-                        icon: <LogOut className="size-3.5 rtl:rotate-180" aria-hidden />,
-                        title: t.leftHint,
-                      })}
-                    </>
-                  }
-                />
-              ))}
-            </ol>
+            <p className="px-5 py-4 text-ink-muted">{t.nobody}</p>
           )}
         </Card>
 
-        <Card>
-          <CardHeader title={t.program(expected.length, free.length)} description={freeSlots.data && t.freeToday(free.length)} />
-          {program.length === 0 ? (
-            <EmptyState icon={<Clock />} title={t.noneExpected}>
-              {t.noneExpectedHint}
-            </EmptyState>
-          ) : (
-            <ul aria-label={t.expectedLabel} className="divide-y divide-border">
-              {program.map((item) => {
-                if (item.kind === 'free') {
-                  const s = item.slot;
-                  const current = new Date(s.startsAt) <= now;
-                  return (
-                    <li
-                      key={s.id}
-                      aria-label={`${t.free} ${formatTime(s.startsAt, tz)}`}
-                      className="flex items-center gap-3 bg-surface-muted/40 px-5 py-2"
-                    >
-                      <span className="w-12 shrink-0 text-center tabular-nums text-ink-muted">{formatTime(s.startsAt, tz)}</span>
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        {current ? (
-                          <Badge tone="success" title={t.freeNowHint}>
-                            {t.freeNow}
-                          </Badge>
-                        ) : (
-                          <span className="text-sm text-ink-muted">{t.free}</span>
-                        )}
-                      </div>
-                      {current
-                        ? can('walk-in') && (
-                            <Button size="sm" variant="secondary" title={t.freeNowHint} onClick={() => setWalkIn(true)}>
-                              <UserPlus className="size-3.5" aria-hidden />
-                              {t.walkInShort}
-                            </Button>
-                          )
-                        : can('book') && (
-                            <Button size="sm" variant="ghost" title={t.bookHint} onClick={() => setBooking(s)}>
-                              <CalendarPlus className="size-3.5" aria-hidden />
-                              {t.book}
-                            </Button>
-                          )}
-                    </li>
-                  );
-                }
-                const e = item.entry;
-                return (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title={t.waitingRoom(waiting.length)} description={t.callOrder} />
+            {waiting.length === 0 ? (
+              <EmptyState icon={<DoorOpen />} title={t.emptyWaiting} />
+            ) : (
+              <ol aria-label={t.waitingRoomLabel} className="divide-y divide-border">
+                {waiting.map((e) => (
                   <Row
                     key={e.appointmentId}
                     entry={e}
-                    icon={<span className="w-12 font-semibold tabular-nums">{formatTime(e.startsAt, tz)}</span>}
-                    detail={typeLabel(e.appointmentTypeId) ?? ''}
+                    icon={
+                      <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
+                        {e.position}
+                      </span>
+                    }
+                    detail={[
+                      e.isWalkIn ? t.walkInShort : t.appointmentAt(formatTime(e.startsAt, tz)),
+                      typeLabel(e.appointmentTypeId),
+                      e.checkedInAt && t.waitingSince(durationSince(e.checkedInAt, now)),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                     badge={
-                      <>
-                        <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
-                        {present.has(e.patientId) ? (
-                          <Badge tone="primary" title={t.alreadyHereDetail}>
-                            {t.alreadyHere}
-                          </Badge>
-                        ) : (
-                          e.isLate && <Badge tone="danger">{t.late}</Badge>
-                        )}
-                      </>
+                      e.group && (
+                        <Badge tone={e.group === 'due' ? 'primary' : e.group === 'walk_in' ? 'warning' : 'neutral'}>
+                          {t.groups[e.group]}
+                        </Badge>
+                      )
                     }
                     actions={
                       <>
-                        {action(e, 'check-in', t.arrived, 'primary', present.has(e.patientId))}
-                        {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
+                        {can('start') ? (
+                          action(e, 'start', t.call, 'primary', inConsultation !== null)
+                        ) : (
+                          // Le secrétariat installe le patient ; c'est le médecin qui l'appelle depuis son poste.
+                          <span className="text-xs text-ink-muted">{t.calledByDoctor}</span>
+                        )}
+                        {action(e, 'cancel', t.left, 'secondary', false, {
+                          icon: <LogOut className="size-3.5 rtl:rotate-180" aria-hidden />,
+                          title: t.leftHint,
+                        })}
                       </>
                     }
                   />
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      </div>
+                ))}
+              </ol>
+            )}
+          </Card>
 
-      <WaitlistCard doctor={doctor} canEdit={user.role !== 'intern'} />
+          <Card>
+            <CardHeader title={t.program(expected.length, free.length)} description={freeSlots.data && t.freeToday(free.length)} />
+            {program.length === 0 ? (
+              <EmptyState icon={<Clock />} title={t.noneExpected}>
+                {t.noneExpectedHint}
+              </EmptyState>
+            ) : (
+              <ul aria-label={t.expectedLabel} className="divide-y divide-border">
+                {program.map((item) => {
+                  if (item.kind === 'free') {
+                    const s = item.slot;
+                    const current = new Date(s.startsAt) <= now;
+                    return (
+                      <li
+                        key={s.id}
+                        aria-label={`${t.free} ${formatTime(s.startsAt, tz)}`}
+                        className="flex items-center gap-3 bg-surface-muted/40 px-5 py-2"
+                      >
+                        <span className="w-12 shrink-0 text-center tabular-nums text-ink-muted">{formatTime(s.startsAt, tz)}</span>
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          {current ? (
+                            <Badge tone="success" title={t.freeNowHint}>
+                              {t.freeNow}
+                            </Badge>
+                          ) : (
+                            <span className="text-sm text-ink-muted">{t.free}</span>
+                          )}
+                        </div>
+                        {current
+                          ? can('walk-in') && (
+                              <Button size="sm" variant="secondary" title={t.freeNowHint} onClick={() => setWalkIn(true)}>
+                                <UserPlus className="size-3.5" aria-hidden />
+                                {t.walkInShort}
+                              </Button>
+                            )
+                          : can('book') && (
+                              <Button size="sm" variant="ghost" title={t.bookHint} onClick={() => setBooking(s)}>
+                                <CalendarPlus className="size-3.5" aria-hidden />
+                                {t.book}
+                              </Button>
+                            )}
+                      </li>
+                    );
+                  }
+                  const e = item.entry;
+                  return (
+                    <Row
+                      key={e.appointmentId}
+                      entry={e}
+                      icon={<span className="w-12 font-semibold tabular-nums">{formatTime(e.startsAt, tz)}</span>}
+                      detail={typeLabel(e.appointmentTypeId) ?? ''}
+                      badge={
+                        <>
+                          <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
+                          {present.has(e.patientId) ? (
+                            <Badge tone="primary" title={t.alreadyHereDetail}>
+                              {t.alreadyHere}
+                            </Badge>
+                          ) : (
+                            e.isLate && <Badge tone="danger">{t.late}</Badge>
+                          )}
+                        </>
+                      }
+                      actions={
+                        <>
+                          {action(e, 'check-in', t.arrived, 'primary', present.has(e.patientId))}
+                          {e.isLate && action(e, 'no-show', t.absent, 'ghost')}
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <WaitlistCard doctor={doctor} canEdit={user.role !== 'intern'} />
+      </fieldset>
 
       <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
       <ScheduleDialog doctor={doctor} target={followUp} onClose={() => setFollowUp(null)} />

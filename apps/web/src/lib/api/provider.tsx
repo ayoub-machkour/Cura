@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useState } from 'react';
+import { clearOfflineProgram } from '../offline-program';
 import { ApiClient, ApiError } from './client';
 
 const ApiContext = createContext<ApiClient | null>(null);
@@ -21,6 +22,7 @@ export const SESSION_KEY = ['session'] as const;
 
 /** Fin de session : plus aucune donnée en cache, et la session vaut « personne » (retour à la connexion). */
 export function endSession(qc: QueryClient): void {
+  clearOfflineProgram();
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
   qc.setQueryData(SESSION_KEY, null);
 }
