@@ -243,11 +243,11 @@ describe('agenda du jour', () => {
     await waitFor(() => expect(calls).toContainEqual({ path: `${BOOKED.id}/cancel`, body: { reason: 'Empêchement' } }));
   });
 
-  it('médecin : consulte, réserve, mais ne confirme pas à la place du patient', async () => {
+  it('médecin : consulte, réserve et confirme (sans secrétaire, il fait l’accueil)', async () => {
     const { handlers } = agendaHandlers();
     renderApp(`/agenda?jour=${DAY}`, { user: USERS.doctor, handlers });
     const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
-    expect(within(youssef).queryByRole('button', { name: 'Confirmer' })).not.toBeInTheDocument();
+    expect(within(youssef).getByRole('button', { name: 'Confirmer' })).toBeInTheDocument();
     expect(within(screen.getByRole('listitem', { name: 'Libre 10:00' })).getByRole('button', { name: 'Réserver' })).toBeInTheDocument();
   });
 

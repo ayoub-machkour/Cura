@@ -120,6 +120,12 @@ describe('parcours complet', () => {
     expect((await act(patient, other, 'confirm')).statusCode).toBe(404);
   });
 
+  it('le médecin confirme un RDV de son agenda (il fait l’accueil sans secrétaire) ; pas celui d’un confrère (404)', async () => {
+    const id = await bookSlot(0);
+    expect((await act(otherDoctor, id, 'confirm')).statusCode).toBe(404);
+    expect((await act(doctor, id, 'confirm')).json().status).toBe('confirmed');
+  });
+
   it('absence : refusée avant l’heure (422), acceptée après', async () => {
     const id = await bookSlot(0);
     const early = await act(secretary, id, 'no-show');

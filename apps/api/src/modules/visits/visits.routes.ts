@@ -1,6 +1,6 @@
 /**
  * Transitions du parcours de visite. Rôles (moindre privilège) :
- *  - confirm  : patient (ses RDV), secrétariat, admin
+ *  - confirm  : patient (ses RDV), secrétariat, admin, médecin (son agenda : sans secrétaire, il fait l'accueil)
  *  - check-in : secrétariat, admin, médecin (son agenda), stagiaire
  *  - start / complete : médecin (son agenda), admin
  *  - no-show  : secrétariat, admin, médecin (son agenda)
@@ -15,7 +15,7 @@ import type { VisitsService } from './visits.service';
 const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse };
 
 const ROUTES: { path: string; action: VisitAction; roles: Role[]; summary: string }[] = [
-  { path: 'confirm', action: 'confirm', roles: ['patient', 'secretary', 'admin'], summary: 'Confirmer sa présence (rappel J-1 / H-2)' },
+  { path: 'confirm', action: 'confirm', roles: ['patient', 'secretary', 'admin', 'doctor'], summary: 'Confirmer sa présence (rappel J-1 / H-2)' },
   { path: 'check-in', action: 'check_in', roles: ['secretary', 'admin', 'doctor'], summary: 'Enregistrer l’arrivée du patient (entrée en salle d’attente)' },
   { path: 'start', action: 'start', roles: ['doctor', 'admin'], summary: 'Appeler le patient : début de consultation' },
   { path: 'complete', action: 'complete', roles: ['doctor', 'admin'], summary: 'Terminer la consultation' },
