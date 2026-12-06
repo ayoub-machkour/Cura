@@ -53,6 +53,24 @@ export const queueText = localized(
     noteForDoctor: 'Note pour le médecin',
     noteHint: 'Facultatif, 500 caractères maximum',
     addToWaiting: 'Ajouter à la salle d’attente',
+    // Retard du médecin
+    delayButton: 'Prévenir d’un retard',
+    delayTitle: 'Prévenir les patients d’un retard',
+    delayDescription: (doctor: string) =>
+      `Les patients du jour encore attendus chez ${doctor} (en salle d’attente ou à venir) reçoivent des excuses sur leur téléphone, avec la durée choisie. Ceux qui n’ont pas l’application vous seront listés avec leur numéro, pour les appeler.`,
+    delayHowLong: 'Retard d’environ :',
+    delayMinutes: (m: number) => (m < 60 ? `${m} min` : m === 60 ? '1 h' : `1 h ${m - 60}`),
+    delaySend: (duration: string) => `Prévenir les patients (${duration})`,
+    delayDone: (n: number) =>
+      n === 0
+        ? 'Aucun patient attendu n’a l’application.'
+        : `${n} patient${n > 1 ? 's' : ''} prévenu${n > 1 ? 's' : ''} sur ${n > 1 ? 'leur' : 'son'} téléphone.`,
+    delayNobodyToCall: 'Tous les patients attendus ont été prévenus : personne à appeler.',
+    delayToCall: (n: number) => `${n} patient${n > 1 ? 's' : ''} sans l’application, à appeler :`,
+    delayToCallLabel: 'Patients à appeler',
+    noPhone: 'Pas de numéro',
+    delayAnnounced: (time: string, duration: string, n: number) =>
+      `Retard annoncé à ${time} : environ ${duration}. ${n} patient${n > 1 ? 's' : ''} prévenu${n > 1 ? 's' : ''} sur ${n > 1 ? 'leur' : 'son'} téléphone.`,
     // Coupure d'internet
     offlineTitle: 'Connexion perdue',
     offlineSaved: (time: string) =>
@@ -109,6 +127,19 @@ export const queueText = localized(
     noteForDoctor: 'ملاحظة للطبيب',
     noteHint: 'ماشي ضروري، 500 حرف على الأكثر',
     addToWaiting: 'زيدو لقاعة الانتظار',
+    delayButton: 'علن على تعطال',
+    delayTitle: 'علم المرضى بالتعطال',
+    delayDescription: (doctor) =>
+      `المرضى ديال اليوم اللي باقي كنتسناوهم عند ${doctor} (فقاعة الانتظار ولا جايين) كيوصلهم اعتذار فالتيليفون، مع المدة اللي ختاريتي. اللي ماعندهمش التطبيق غادي يبانو ليك بالنمرة ديالهم باش تعيط ليهم.`,
+    delayHowLong: 'التعطال تقريبا:',
+    delayMinutes: (m) => (m < 60 ? `${m} دقيقة` : m === 60 ? 'ساعة' : `ساعة و${m - 60} دقيقة`),
+    delaySend: (duration) => `علم المرضى (${duration})`,
+    delayDone: (n) => (n === 0 ? 'حتى مريض من اللي كنتسناوهم ماعندو التطبيق.' : `${n} مريض توصل بالخبر فالتيليفون.`),
+    delayNobodyToCall: 'كاع المرضى اللي كنتسناوهم توصلو بالخبر: حتى واحد ماخصك تعيط ليه.',
+    delayToCall: (n) => `${n} مريض بلا التطبيق، عيط ليهم:`,
+    delayToCallLabel: 'المرضى اللي خصك تعيط ليهم',
+    noPhone: 'ماكاينش النمرة',
+    delayAnnounced: (time, duration, n) => `تعلن على تعطال مع ${time}: تقريبا ${duration}. ${n} مريض توصل بالخبر فالتيليفون.`,
     offlineTitle: 'الانترنيت تقطع',
     offlineSaved: (time) => `البرنامج ديال اليوم كيف كان مع ${time}. الأزرار غادي يرجعو ملي يرجع الاتصال؛ فهاد الوقت كتب اللي وصلو فورقة.`,
     offlinePageTitle: (doctor) => `البرنامج ديال اليوم · د. ${doctor}`,

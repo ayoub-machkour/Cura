@@ -1,6 +1,6 @@
 import type { DoctorDto, QueueDto, QueueEntryDto, SlotDto } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus, WifiOff } from 'lucide-react';
+import { AlarmClock, CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus, WifiOff } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,7 @@ import { useFreeSlots } from '@/features/agenda/api';
 import { keys } from '@/lib/query-keys';
 import { saveOfflineProgram, useOnline } from '@/lib/offline-program';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
+import { DelayDialog, useTodayDelay } from './DelayDialog';
 import { WalkInDialog } from './WalkInDialog';
 
 /** Rafraîchit l'affichage des durées (« attend depuis 12 min ») chaque minute. */
@@ -62,6 +63,8 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   useDoctorLive(doctor.id);
   const types = useAppointmentTypeMap(doctor.id);
   const [walkIn, setWalkIn] = useState(false);
+  const [delaying, setDelaying] = useState(false);
+  const delay = useTodayDelay(doctor.id);
   /** Créneau libre en cours d'où la fenêtre a été ouverte (rappelé en haut de la fenêtre). */
   const [walkInSlot, setWalkInSlot] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<ScheduleTarget | null>(null);
@@ -149,6 +152,12 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         <div className="flex items-center gap-3">
           <LiveIndicator status={live} />
           {can('walk-in') && (
+            <Button variant="secondary" disabled={offline} onClick={() => setDelaying(true)}>
+              <AlarmClock className="size-4" aria-hidden />
+              {t.delayButton}
+            </Button>
+          )}
+          {can('walk-in') && (
             <Button disabled={offline} onClick={() => setWalkIn(true)}>
               <UserPlus className="size-4" aria-hidden />
               {t.walkIn}
@@ -164,6 +173,13 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
             {t.offlineSaved(formatTime(new Date(queue.dataUpdatedAt), tz))}
           </span>
         </Alert>
+      )}
+
+      {delay.data && (
+        <Alert
+          tone="info"
+          title={t.delayAnnounced(formatTime(delay.data.sentAt, tz), t.delayMinutes(delay.data.minutes), delay.data.notified)}
+        />
       )}
 
       {actionError && (
@@ -340,6 +356,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </div>
       </fieldset>
 
+      <DelayDialog doctor={doctor} open={delaying} onOpenChange={setDelaying} />
       <WalkInDialog
         doctor={doctor}
         slot={walkInSlot}

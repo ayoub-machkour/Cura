@@ -77,6 +77,8 @@ export function sessionHandlers(user: UserDto | null) {
     // Créneaux libres (file d'attente, agenda) : aucun, sauf si le test en déclare.
     http.get(api('/doctors/:id/slots'), () => HttpResponse.json(page([]))),
     http.get(api('/waitlist'), () => HttpResponse.json({ data: [] })),
+    // Aucun retard annoncé aujourd'hui, sauf si le test en déclare.
+    http.get(api('/doctors/:id/delay-announcements/today'), () => HttpResponse.json({ last: null })),
     http.get(api('/doctors'), () => HttpResponse.json(page([DOCTOR, DOCTOR_2]))),
     // Données lues par toutes les pages (alertes de réservation) : aucun soin, sauf si le test en déclare.
     http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
