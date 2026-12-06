@@ -260,3 +260,42 @@ describe('liens famille visibles au cabinet', () => {
     expect((await familyOf(randomUUID(), await staffSession(ctx, 'secretary'))).statusCode).toBe(404);
   });
 });
+
+describe('le cabinet est prévenu quand un patient ajoute un proche', () => {
+  const cabinetFeed = async () => {
+    const secretary = await staffSession(ctx, 'secretary');
+    return (await ctx.app.inject({ method: 'GET', url: '/api/v1/notifications', headers: as(secretary) })).json().data as {
+      kind: string;
+      patient: { id: string; firstName: string };
+      doctorId: string | null;
+    }[];
+  };
+
+  it('nouveau dossier ou dossier rattaché par code : notification pour l’accueil, jamais pour le patient', async () => {
+    const child = (await addChild('Yasmine')).json().patient.id as string;
+    expect(await cabinetFeed()).toEqual([expect.objectContaining({ kind: 'family_member_added', patient: expect.objectContaining({ id: child, firstName: 'Yasmine' }), doctorId: null })]);
+
+    const secretary = await staffSession(ctx, 'secretary');
+    const grandma = (
+      await ctx.app.inject({ method: 'POST', url: '/api/v1/patients', headers: as(secretary), payload: { firstName: 'Fatima', lastName: 'Amrani', birthDate: '1948-02-20', phone: '+212600000999' } })
+    ).json().id as string;
+    const code = (await ctx.app.inject({ method: 'POST', url: `/api/v1/patients/${grandma}/invitations`, headers: as(secretary) })).json().code as string;
+    const linked = await ctx.app.inject({ method: 'POST', url: '/api/v1/me/family/link', headers: as(papa), payload: { code, birthDate: '1948-02-20', relationship: 'parent' } });
+    expect(linked.statusCode).toBe(201);
+    expect((await cabinetFeed()).map((n) => [n.kind, n.patient.firstName])).toEqual([
+      ['family_member_added', 'Fatima'],
+      ['family_member_added', 'Yasmine'],
+    ]);
+
+    const mine = (await ctx.app.inject({ method: 'GET', url: '/api/v1/notifications', headers: as(papa) })).json().data;
+    expect(mine).toEqual([]);
+    const { rows } = await ctx.c.pool.query(`SELECT count(*)::int AS n FROM outbox_events WHERE event_type = 'family.member_added'`);
+    expect(rows[0].n).toBe(2);
+  });
+
+  it('un ajout refusé (code faux) ne prévient personne', async () => {
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/me/family/link', headers: as(papa), payload: { code: 'ABCDEFGH', birthDate: '1948-02-20', relationship: 'parent' } });
+    expect(res.statusCode).toBe(422);
+    expect(await cabinetFeed()).toEqual([]);
+  });
+});

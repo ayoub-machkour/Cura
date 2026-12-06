@@ -411,3 +411,28 @@ describe('relais de l’outbox', () => {
     }
   });
 });
+
+describe('proche ajouté depuis l’application', () => {
+  it('tout le cabinet (accueil compris) est prévenu en direct ; les patients jamais', async () => {
+    const desk = collect(await connect({ session: await staffSession(ctx, 'secretary') }));
+    const doctor = collect(await connect({ session: await staffSession(ctx, 'doctor', doctorId) }));
+    const papa = await registerPatient(ctx.app);
+    const mine = collect(await connect({ session: papa }));
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/me/family',
+      headers: as(papa),
+      payload: { firstName: 'Yasmine', lastName: 'Amrani', birthDate: '2016-05-10', relationship: 'child' },
+    });
+    await flush();
+    const expected = [
+      expect.objectContaining({
+        type: 'family.member_added',
+        data: { patientId: res.json().patient.id, guardianPatientId: papa.user.patientId, linked: false },
+      }),
+    ];
+    expect(desk).toEqual(expected);
+    expect(doctor).toEqual(expected);
+    expect(mine).toEqual([]);
+  });
+});

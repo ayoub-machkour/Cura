@@ -93,8 +93,8 @@ describe('qui est prévenu de quoi', () => {
     expect(forPapa.map((n: { kind: string }) => n.kind)).toEqual(['cancelled_by_cabinet', 'booked_by_cabinet', 'follow_up_scheduled', 'booked_by_cabinet']);
     expect(forPapa[0].patient.firstName).toBe('Yasmine');
     expect(await kinds(stranger)).toEqual([]);
-    // Le cabinet n'est pas prévenu de ses propres actions.
-    expect(await kinds(secretary)).toEqual([]);
+    // Le cabinet n'est pas prévenu de ses propres actions (seulement de l'ajout de Yasmine par son papa).
+    expect(await kinds(secretary)).toEqual(['family_member_added']);
   });
 
   it('patient venu sans rendez-vous : déjà au cabinet, aucune notification', async () => {

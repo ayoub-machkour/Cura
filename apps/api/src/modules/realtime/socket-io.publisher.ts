@@ -1,4 +1,11 @@
-import { AVAILABILITY_EVENT, DOCUMENT_ADDED_EVENT, DocumentAddedEvent, RealtimeEnvelope } from '@cura/shared';
+import {
+  AVAILABILITY_EVENT,
+  DOCUMENT_ADDED_EVENT,
+  DocumentAddedEvent,
+  FAMILY_MEMBER_ADDED_EVENT,
+  FamilyMemberAddedEvent,
+  RealtimeEnvelope,
+} from '@cura/shared';
 import type { AppLogger } from '../../infra/logger';
 import type { EventPublisher } from './outbox.relay';
 import type { OutboxRecord } from './outbox.repository';
@@ -17,6 +24,7 @@ export class SocketIoPublisher implements EventPublisher {
 
   publish(event: OutboxRecord): boolean {
     if (event.eventType === DOCUMENT_ADDED_EVENT) return this.publishDocument(event);
+    if (event.eventType === FAMILY_MEMBER_ADDED_EVENT) return this.publishFamily(event);
     const parsed = RealtimeEnvelope.safeParse({
       id: event.id,
       type: event.eventType,
@@ -58,6 +66,22 @@ export class SocketIoPublisher implements EventPublisher {
     const { data } = parsed.data;
     const room = data.uploadedByRole === 'patient' ? rooms.clinicians : rooms.patient(data.patientId);
     this.io.to(room).emit(DOCUMENT_ADDED_EVENT, parsed.data);
+    return true;
+  }
+
+  /** Proche ajouté depuis l'application → tout le cabinet (accueil compris : aucune donnée de santé). */
+  private publishFamily(event: OutboxRecord): boolean {
+    const parsed = FamilyMemberAddedEvent.safeParse({
+      id: event.id,
+      type: event.eventType,
+      occurredAt: event.createdAt.toISOString(),
+      data: event.payload,
+    });
+    if (!parsed.success) {
+      this.logger.error({ eventId: event.id, eventType: event.eventType, issues: parsed.error.issues }, 'invalid outbox event');
+      return false;
+    }
+    this.io.to(rooms.cabinet).emit(FAMILY_MEMBER_ADDED_EVENT, parsed.data);
     return true;
   }
 }

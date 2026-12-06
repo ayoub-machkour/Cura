@@ -74,6 +74,23 @@ export const DocumentAddedEvent = z.object({
 });
 export type DocumentAddedEvent = z.infer<typeof DocumentAddedEvent>;
 
+/**
+ * Un patient a ajouté un proche depuis l'application : nouveau dossier, ou dossier déjà suivi
+ * rattaché avec le code du guichet. Envoyé à tout le cabinet (aucune donnée de santé).
+ */
+export const FAMILY_MEMBER_ADDED_EVENT = "family.member_added";
+export const FamilyMemberAddedEvent = z.object({
+  id: z.string(),
+  type: z.literal(FAMILY_MEMBER_ADDED_EVENT),
+  occurredAt: IsoDateTime,
+  data: z.object({
+    patientId: Uuid,
+    guardianPatientId: Uuid,
+    linked: z.boolean(),
+  }),
+});
+export type FamilyMemberAddedEvent = z.infer<typeof FamilyMemberAddedEvent>;
+
 export const SubscribeRequest = z.object({ doctorId: Uuid });
 export type SubscribeRequest = z.infer<typeof SubscribeRequest>;
 

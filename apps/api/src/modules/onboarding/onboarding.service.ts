@@ -36,7 +36,8 @@ import type { AppLogger } from '../../infra/logger';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { AuthService, ClientContext, Session } from '../auth/auth.service';
 import type { FamilyRepository } from '../family/family.repository';
-import { cannotLinkSelf, ownPatientId, tooManyDependents } from '../family/family.service';
+import { cannotLinkSelf, notifyMemberAdded, ownPatientId, tooManyDependents } from '../family/family.service';
+import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { PatientsRepository } from '../patients/patients.repository';
 import { toPatientDto } from '../patients/patients.service';
 import type { ActivityRepository } from '../activity/activity.repository';
@@ -60,6 +61,7 @@ interface Deps {
   tx: TransactionManager;
   onboarding: OnboardingRepository;
   family: FamilyRepository;
+  notifications: NotificationsRepository;
   patients: PatientsRepository;
   users: AuthRepository;
   auth: AuthService;
@@ -167,6 +169,7 @@ export class OnboardingService {
 
       await family.link({ userId: principal.sub, patientId: invitation.patientId, relationship: input.relationship, createdBy: principal.sub }, db);
       await onboarding.markUsed(invitation.id, { userId: principal.sub, purpose: 'family_link' }, db);
+      await notifyMemberAdded(this.deps, { patientId: invitation.patientId, guardianPatientId, linked: true }, db);
       return { kind: 'ok' as const, patientId: invitation.patientId };
     });
 

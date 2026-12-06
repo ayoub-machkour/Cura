@@ -20,6 +20,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     cancelled_by_cabinet: "Rendez-vous annulé par le cabinet",
     confirmed_by_cabinet: "Rendez-vous confirmé par le cabinet",
     document_added_by_patient: "Nouveau document du patient",
+    family_member_added: "Proche ajouté depuis l’application",
     document_added_by_cabinet: "Nouveau document de votre médecin",
   },
   ar: {
@@ -31,6 +32,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     cancelled_by_cabinet: "العيادة لغات الموعد",
     confirmed_by_cabinet: "العيادة أكدات الموعد",
     document_added_by_patient: "وثيقة جديدة من المريض",
+    family_member_added: "تزاد فرد من العائلة من التطبيق",
     document_added_by_cabinet: "وثيقة جديدة من الطبيب ديالك",
   },
 };

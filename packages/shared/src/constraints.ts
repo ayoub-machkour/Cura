@@ -339,6 +339,7 @@ export const CABINET_NOTIFICATION_KINDS = [
   "cancelled_by_patient",
   "confirmed_by_patient",
   "document_added_by_patient",
+  "family_member_added",
 ] as const;
 export const PATIENT_NOTIFICATION_KINDS = [
   "booked_by_cabinet",

@@ -5,10 +5,11 @@
 import { type AddDependentRequest, type FamilyMemberDto, LIMITS, type LinkGuardianRequest, type RecordFamilyDto } from '@cura/shared';
 import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../common/errors';
 import type { AuthPrincipal } from '../../common/security/tokens';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { AuthRepository } from '../auth/auth.repository';
 import type { PatientsRepository } from '../patients/patients.repository';
+import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { RecordsRepository } from '../records/records.repository';
 import { toPatientDto } from '../patients/patients.service';
 import type { FamilyRepository } from './family.repository';
@@ -25,6 +26,7 @@ interface Deps {
   patients: PatientsRepository;
   users: AuthRepository;
   records: RecordsRepository;
+  notifications: NotificationsRepository;
   logger: AppLogger;
 }
 
@@ -54,6 +56,7 @@ export class FamilyService {
       await family.link({ userId: principal.sub, patientId: patient.id, relationship: input.relationship, createdBy: principal.sub }, db);
       // Enfant déjà suivi au cabinet ? Proposé au secrétariat pour rattacher son historique.
       await this.deps.records.createAutoMatchRequests(patient.id, db);
+      await notifyMemberAdded(this.deps, { patientId: patient.id, guardianPatientId, linked: false }, db);
       return patient;
     });
 
@@ -98,6 +101,31 @@ export class FamilyService {
     if (!(await this.deps.family.unlink(userId, patientId))) throw new NotFoundError('Rattachement');
     this.deps.logger.info({ event: 'family.guardian_unlinked', patientId, guardianId: userId, actorId: actor.sub }, 'guardian unlinked');
   }
+}
+
+/**
+ * Prévient tout le cabinet qu'un patient a ajouté un proche depuis l'application (nouveau dossier ou
+ * dossier rattaché par code), dans la transaction de l'ajout : l'accueil vérifie l'identité ou un doublon.
+ */
+export async function notifyMemberAdded(
+  deps: { family: FamilyRepository; notifications: NotificationsRepository },
+  data: { patientId: string; guardianPatientId: string; linked: boolean },
+  db: Db,
+): Promise<void> {
+  const sourceEventId = await deps.family.insertMemberAddedEvent(data, db);
+  await deps.notifications.insert(
+    {
+      audience: 'cabinet',
+      kind: 'family_member_added',
+      doctorId: null,
+      patientId: data.patientId,
+      appointmentId: null,
+      appointmentTypeId: null,
+      startsAt: null,
+      sourceEventId,
+    },
+    db,
+  );
 }
 
 export function ownPatientId(principal: AuthPrincipal): string {

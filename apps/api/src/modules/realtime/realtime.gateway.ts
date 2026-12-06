@@ -24,6 +24,8 @@ import {
   type SubscribeAck,
   SubscribeRequest,
   DOCUMENT_ADDED_EVENT,
+  FAMILY_MEMBER_ADDED_EVENT,
+  type FamilyMemberAddedEvent,
   type DocumentAddedEvent,
 } from '@cura/shared';
 import { isSessionRevoked, type SessionRevocationStore } from '../../common/security/session-revocation';
@@ -37,6 +39,8 @@ export const rooms = {
   availability: (doctorId: string) => `availability:${doctorId}`,
   /** Soignants (médecins, stagiaires) : documents ajoutés par les patients (donnée de santé). */
   clinicians: 'clinicians',
+  /** Tout le personnel du cabinet : actions des patients sans donnée de santé (proche ajouté…). */
+  cabinet: 'cabinet',
   /** Toutes les connexions d'un utilisateur (coupure immédiate à la révocation). */
   user: (userId: string) => `user:${userId}`,
 };
@@ -59,6 +63,7 @@ type ServerToClientEvents = {
   'session.expired': () => void;
   [AVAILABILITY_EVENT]: (event: AvailabilityEvent) => void;
   [DOCUMENT_ADDED_EVENT]: (event: DocumentAddedEvent) => void;
+  [FAMILY_MEMBER_ADDED_EVENT]: (event: FamilyMemberAddedEvent) => void;
 };
 
 interface SocketData {
@@ -178,6 +183,7 @@ export const realtimeGateway = fp<RealtimeOptions>(
       for (const patientId of socket.data.patientIds) void socket.join(rooms.patient(patientId));
       if (principal.role === 'doctor' && principal.did) void socket.join(rooms.doctor(principal.did));
       if (principal.role === 'doctor' || principal.role === 'intern') void socket.join(rooms.clinicians);
+      if (principal.role !== 'patient') void socket.join(rooms.cabinet);
       void socket.join(rooms.user(principal.sub));
 
       const handle = (action: 'subscribe' | 'unsubscribe') => (payload: unknown, ack?: (res: SubscribeAck) => void) => {

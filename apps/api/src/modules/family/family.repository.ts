@@ -33,6 +33,16 @@ const person = (alias: string) =>
 export class FamilyRepository {
   constructor(private readonly pool: Pool) {}
 
+  /** Événement « proche ajouté depuis l'application » (outbox : diffusé en direct au cabinet). */
+  async insertMemberAddedEvent(data: { patientId: string; guardianPatientId: string; linked: boolean }, db: Db): Promise<string> {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
+       VALUES ('patient', $1, 'family.member_added', $2) RETURNING id::text AS id`,
+      [data.patientId, JSON.stringify(data)],
+    );
+    return rows[0]!.id;
+  }
+
   /** Comptes qui gèrent ce dossier, avec le dossier de leur titulaire s'il en a un. */
   async guardiansOf(patientId: string): Promise<GuardianRow[]> {
     const { rows } = await this.pool.query<GuardianRow>(
