@@ -9,6 +9,7 @@ import { errorText } from '@/ui/errors';
 import { makeStyles, radius, space, useTheme } from '@/ui/theme';
 import { useDoctorProfile } from '@/features/booking/api';
 import { Directions } from '@/features/doctors/Directions';
+import { addToCalendar } from '@/lib/calendar';
 import { useAppointmentAction, useQueuePosition } from './api';
 import { dateBlock, relativeDay } from './when';
 
@@ -66,7 +67,31 @@ export function AppointmentCard({
   const block = dateBlock(a.startsAt, tz);
   // Itinéraire vers le cabinet : seulement pour un rendez-vous à venir (pas une fois sur place).
   const upcoming = CAN_ACT.has(a.status) && !isPast;
-  const location = useDoctorProfile(upcoming ? a.doctorId : undefined).data?.cabinet.location ?? null;
+  const cabinet = useDoctorProfile(upcoming ? a.doctorId : undefined).data?.cabinet;
+  const location = cabinet?.location ?? null;
+  // Ajout au calendrier du téléphone : rendez-vous à venir avec une heure (pas une visite sans rendez-vous).
+  const calendarButton = (light: boolean) =>
+    upcoming &&
+    a.slotId && (
+      <Button
+        title={t.appointment.addToCalendar}
+        icon="calendar-outline"
+        variant={light ? 'outlineLight' : 'secondary'}
+        onPress={() =>
+          void addToCalendar(
+            {
+              id: a.id,
+              title: `${labels.service} · ${labels.doctor}`,
+              startsAt: a.startsAt,
+              endsAt: a.endsAt,
+              location: [cabinet?.address, cabinet?.city].filter(Boolean).join(', ') || null,
+              notes: t.appointment.calendarNotes(labels.forWhom),
+            },
+            t.appointment.addToCalendar,
+          ).catch(() => Alert.alert(t.errors.unexpected))
+        }
+      />
+    );
 
   const cancel = () =>
     Alert.alert(
@@ -143,6 +168,7 @@ export function AppointmentCard({
         {labels.forWhom && <Text style={s.heroFor}>{t.common.forWhom(labels.forWhom)}</Text>}
         {feedback}
         {location && <Directions location={location} light />}
+        {calendarButton(true)}
         {actions(true)}
       </View>
     );
@@ -169,6 +195,7 @@ export function AppointmentCard({
       </View>
       {feedback}
       {location && <Directions location={location} />}
+      {calendarButton(false)}
       {actions(false)}
     </Card>
   );

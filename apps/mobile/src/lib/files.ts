@@ -22,6 +22,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { UserFacingError } from './errors';
+import { loadIntentLauncher } from './native-modules';
 
 export interface PickedFile {
   uri: string;
@@ -134,7 +135,7 @@ const GRANT_READ = 1;
  */
 export async function openWithViewer(uri: string, mimeType: string, title: string): Promise<void> {
   // Application installée avant l'ajout du module natif : repli sur le partage (en attendant la mise à jour).
-  const launcher = Platform.OS === 'android' ? await import('expo-intent-launcher').catch(() => null) : null;
+  const launcher = Platform.OS === 'android' ? await loadIntentLauncher() : null;
   if (launcher) {
     const { startActivityAsync } = launcher;
     const data = await getContentUriAsync(uri);
@@ -155,14 +156,20 @@ export async function shareFile(uri: string, mimeType: string, title: string): P
 }
 
 /**
- * Partage d'un fichier texte produit par l'application (export de mes données) : écrit dans le cache,
+ * Partage d'un fichier texte produit par l'application (export de mes données, rendez-vous .ics) : écrit dans le cache,
  * proposé au partage du téléphone (enregistrer, envoyer par email…), puis retiré du cache au retour.
  */
-export async function shareTextFile(fileName: string, content: string, mimeType: string, title: string): Promise<void> {
+export async function shareTextFile(
+  fileName: string,
+  content: string,
+  mimeType: string,
+  title: string,
+  uti = 'public.json',
+): Promise<void> {
   const local = `${cacheDirectory}${fileName.replace(/[^\w.\-]+/g, '_')}`;
   await writeAsStringAsync(local, content);
   try {
-    await Sharing.shareAsync(local, { mimeType, dialogTitle: title, UTI: 'public.json' });
+    await Sharing.shareAsync(local, { mimeType, dialogTitle: title, UTI: uti });
   } finally {
     await discardFile(local);
   }

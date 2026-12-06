@@ -117,6 +117,8 @@ export const ar: Messages = {
     yesterday: 'البارح',
     inDays: (n) => `من هنا ${n} ${arCount(n, 'يوم', 'أيام')}`,
     daysAgo: (n) => `هادي ${n} ${arCount(n, 'يوم', 'أيام')}`,
+    addToCalendar: 'زيدو للأجندة ديالي',
+    calendarNotes: (forWhom) => `${forWhom ? `ل ${forWhom}. ` : ''}موعد تاخد ف Cura: باش تأكدو ولا تلغيه، حل التطبيق.`,
   },
   booking: {
     steps: ['الطبيب', 'الخدمة', 'النهار', 'التأكيد'],

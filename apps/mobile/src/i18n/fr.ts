@@ -123,6 +123,9 @@ export const fr = {
     yesterday: 'Hier',
     inDays: (n: number) => `Dans ${n} jours`,
     daysAgo: (n: number) => `Il y a ${n} jours`,
+    addToCalendar: 'Ajouter à mon calendrier',
+    calendarNotes: (forWhom: string | null) =>
+      `${forWhom ? `Pour ${forWhom}. ` : ''}Rendez-vous pris avec Cura : pour le confirmer ou l’annuler, ouvrez l’application.`,
   },
   booking: {
     steps: ['Médecin', 'Soin', 'Date', 'Confirmation'] as readonly string[],
