@@ -129,8 +129,11 @@ describe('horaires du médecin (créneaux)', () => {
     expect(screen.getByText('Choisissez au moins un jour.')).toBeInTheDocument();
   });
 
-  it('médecin : page non accessible (horaires gérés par l’accueil et l’admin)', async () => {
-    renderApp('/creneaux', { user: USERS.doctor });
+  it('médecin titulaire : ouvre lui-même ses créneaux ; un remplaçant n’y a pas accès', async () => {
+    const { unmount } = renderApp('/creneaux', { user: USERS.doctor });
+    expect(await screen.findByRole('group', { name: 'Jours' })).toBeInTheDocument();
+    unmount();
+    renderApp('/creneaux', { user: { ...USERS.doctor, access: { kind: 'replacement', endsOn: '2030-08-15' } } });
     expect(await screen.findByText('Accès réservé')).toBeInTheDocument();
   });
 

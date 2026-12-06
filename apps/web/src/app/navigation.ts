@@ -5,6 +5,7 @@ import {
   CalendarOff,
   GitMerge,
   IdCard,
+  ListChecks,
   ListOrdered,
   type LucideIcon,
   Stethoscope,
@@ -28,13 +29,15 @@ const ALL: readonly StaffRole[] = ['admin', 'doctor', 'secretary', 'intern'];
 const STAFF: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
 
 export const NAVIGATION = [
+  // Le titulaire est l'administrateur du cabinet : il démarre ici après l'installation.
+  { path: '/premiers-pas', label: 'Premiers pas', icon: ListChecks, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
   { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['admin', 'doctor'] },
   { path: '/profil-medecin', label: 'Profil et cabinet', icon: IdCard, roles: ['admin', 'doctor'], notForReplacement: true },
-  { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
+  { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'doctor', 'secretary'], notForReplacement: true },
   { path: '/fermetures', label: 'Jours fériés et congés', icon: CalendarOff, roles: STAFF },
   { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },

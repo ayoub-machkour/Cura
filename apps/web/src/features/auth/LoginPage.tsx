@@ -53,7 +53,8 @@ function Login() {
             form={form}
             onSubmit={async (values) => {
               await login.mutateAsync(values);
-              void navigate(from, { replace: true });
+              // Juste après l'installation : le médecin commence par les premiers pas.
+              void navigate(installedEmail ? '/premiers-pas' : from, { replace: true });
             }}
           >
             <TextField name="email" label={t.email} type="email" autoComplete="username" autoFocus={!installedEmail} required />
