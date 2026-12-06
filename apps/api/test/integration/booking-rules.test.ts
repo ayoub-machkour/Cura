@@ -318,6 +318,14 @@ describe('POST /doctors/:doctorId/slots/generate', () => {
     expect((await generate(secretary, doctorId, { ...body, weekdays: [8] })).statusCode).toBe(400);
   });
 
+  it('le médecin titulaire ouvre ses propres créneaux ; pas ceux d’un confrère', async () => {
+    const own = await staffSession(ctx, 'doctor', doctorId);
+    const later = { ...body, from: '2027-02-01', to: '2027-02-02' };
+    expect((await generate(own, doctorId, later)).json().created).toBe(6);
+    const other = await seedDoctor(ctx.c.pool);
+    expect((await generate(own, other, later)).statusCode).toBe(403);
+  });
+
   it('une plage non multiple de la durée ne déborde pas (09:00-10:00 par 25 min → 2 créneaux/jour)', async () => {
     const paris = await seedDoctor(ctx.c.pool, 'Europe/Paris');
     expect((await generate(secretary, paris, { ...body, slotMinutes: 25 })).json().created).toBe(4);
