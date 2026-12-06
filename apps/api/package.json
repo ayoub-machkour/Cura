@@ -19,7 +19,8 @@
     "test:coverage": "vitest run --coverage",
     "load:test": "tsx load/booking-load.ts",
     "load:journey": "tsx load/journey-load.ts",
-    "seed:demo": "tsx --env-file=../../.env scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file=../../.env scripts/seed-demo.ts",
+    "seed:patients": "tsx --env-file=../../.env scripts/seed-patients.ts"
   },
   "dependencies": {
     "@cura/shared": "workspace:*",
