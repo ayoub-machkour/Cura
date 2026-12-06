@@ -3,7 +3,7 @@
  * diplômes et expériences, adresse et position exacte (itinéraire Google Maps / Waze).
  *
  * Informations FACTUELLES uniquement (code de déontologie : pas de publicité) : ni avis, ni note.
- * Rempli par le médecin titulaire (ou l'administrateur) ; lisible par tous, même sans compte.
+ * Rempli par le médecin titulaire ; lisible par tous, même sans compte.
  */
 import { z } from "zod";
 import {

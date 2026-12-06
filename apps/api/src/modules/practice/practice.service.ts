@@ -92,13 +92,11 @@ export class PracticeService {
     return { name: await this.name() };
   }
 
-  /** Le médecin titulaire (pas un remplaçant) ou l'administrateur renomme le cabinet. */
+  /** Le médecin titulaire (pas un remplaçant) renomme le cabinet. */
   async rename(name: string, actor: AuthPrincipal): Promise<PracticeDto> {
-    if (actor.role !== 'admin') {
-      const titular = await this.deps.doctors.findTitular();
-      if (actor.role !== 'doctor' || actor.rep || !titular || actor.did !== titular.id) {
-        throw new ForbiddenError('Le nom du cabinet est modifié par le médecin titulaire ou l’administrateur.');
-      }
+    const titular = await this.deps.doctors.findTitular();
+    if (actor.role !== 'doctor' || actor.rep || !titular || actor.did !== titular.id) {
+      throw new ForbiddenError('Le nom du cabinet est modifié par le médecin titulaire.');
     }
     await this.deps.repo.rename(name);
     this.cachedName = null;

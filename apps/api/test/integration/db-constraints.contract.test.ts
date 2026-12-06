@@ -188,7 +188,14 @@ describe('invariants propres à la base', () => {
   it('le rôle d’un compte détermine exactement ses liens (patient ↔ patient_id)', async () => {
     const hash = 'scrypt$1024$8$1$c2FsdA$aGFzaA';
     expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('p@cura.test', $1, 'patient')`, [hash])).toBe(false);
-    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('a@cura.test', $1, 'admin')`, [hash])).toBe(true);
-    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('x@cura.test', 'plaintext', 'admin')`, [])).toBe(false);
+    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('a@cura.test', $1, 'secretary')`, [hash])).toBe(true);
+    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('x@cura.test', 'plaintext', 'secretary')`, [])).toBe(false);
+  });
+
+  it('plus de compte administrateur actif : un ancien compte « admin » reste en base, désactivé (historique)', async () => {
+    const hash = 'scrypt$1024$8$1$c2FsdA$aGFzaA';
+    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role) VALUES ('admin@cura.test', $1, 'admin')`, [hash])).toBe(false);
+    expect(await dbAccepts(`INSERT INTO users (email, password_hash, role, is_active) VALUES ('ancien@cura.test', $1, 'admin', false)`, [hash])).toBe(true);
+    expect(await dbAccepts(`UPDATE users SET is_active = true WHERE email = 'ancien@cura.test'`, [])).toBe(false);
   });
 });

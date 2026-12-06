@@ -14,7 +14,7 @@ export const delayRoutes =
     }, async (req) => service.today(req.params.doctorId));
 
     app.post('/doctors/:doctorId/delay-announcements', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor', 'secretary')],
+      onRequest: [app.authenticate, app.authorize('doctor', 'secretary')],
       schema: {
         tags: ['visits'],
         summary: 'Annoncer un retard du médecin aux patients du jour (notification) ; liste ceux à appeler',

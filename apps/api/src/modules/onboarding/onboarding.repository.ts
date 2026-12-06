@@ -145,7 +145,7 @@ export class OnboardingRepository {
         WHERE id = $1 AND blocked_at IS NULL`,
       [userId, reason, actorId],
     );
-    await db.query(`UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'admin' WHERE user_id = $1 AND revoked_at IS NULL`, [userId]);
+    await db.query(`UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'practice' WHERE user_id = $1 AND revoked_at IS NULL`, [userId]);
     return (rowCount ?? 0) > 0;
   }
 
@@ -163,7 +163,7 @@ export class OnboardingRepository {
     const own = await db.query(`UPDATE users SET is_active = false WHERE id = $1 AND patient_id = $2 AND is_active`, [userId, patientId]);
     if (own.rowCount) {
       await db.query(
-        `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'admin' WHERE user_id = $1 AND revoked_at IS NULL`,
+        `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'practice' WHERE user_id = $1 AND revoked_at IS NULL`,
         [userId],
       );
       return 'own_account';

@@ -17,7 +17,7 @@ import { principalOf } from '../../http/auth-guard';
 import type { ClosuresService } from './closures.service';
 
 const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 422: ErrorResponse };
-const MANAGERS = ['admin', 'doctor', 'secretary'] as const;
+const MANAGERS = ['doctor', 'secretary'] as const;
 
 export const closuresRoutes =
   (service: ClosuresService): FastifyPluginAsyncZod =>

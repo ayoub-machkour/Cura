@@ -202,46 +202,12 @@ describe('cas limites de session', () => {
   });
 });
 
-describe('comptes du personnel (RBAC)', () => {
-  it('compte médecin : lié à un médecin existant, une seule fois', async () => {
-    const admin = await staffSession(ctx, 'admin');
-    const { rows } = await ctx.c.pool.query(
-      `INSERT INTO doctors (first_name, last_name, specialty, registration_number) VALUES ('Karim', 'Alaoui', 'Cardiologie', 'MED-9') RETURNING id`,
-    );
-    const create = (email: string, doctorId: string) =>
-      ctx.app.inject({ method: 'POST', url: '/api/v1/users', headers: as(admin), payload: { email, password: PASSWORD, role: 'doctor', doctorId } });
-
-    const ok = await create('dr@cura.test', rows[0].id);
-    expect(ok.statusCode).toBe(201);
-    expect(ok.json().doctorId).toBe(rows[0].id);
-
-    const twice = await create('dr2@cura.test', rows[0].id);
-    expect(twice.statusCode).toBe(409);
-    expect(twice.json().code).toBe('DOCTOR_ALREADY_LINKED');
-
-    const unknown = await create('dr3@cura.test', '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f');
-    expect(unknown.statusCode).toBe(422);
-    expect(unknown.json().code).toBe('DOCTOR_NOT_FOUND');
-
-    const dupEmail = await create('dr@cura.test', rows[0].id);
-    expect(dupEmail.statusCode).toBe(409);
-
-    // Le médecin connecté accède aux dossiers patients.
-    const doctor = await login(ctx.app, 'dr@cura.test');
-    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/patients', headers: as(doctor) })).statusCode).toBe(200);
-  });
-
-
-  it('seul un admin peut créer un compte du personnel', async () => {
-    const admin = await staffSession(ctx, 'admin');
+describe('comptes du personnel', () => {
+  it('pas de création de compte par une route d’administration : le médecin titulaire ajoute son équipe (« Équipe »)', async () => {
     const secretary = await staffSession(ctx, 'secretary');
     const payload = { email: 'sec2@cura.test', password: PASSWORD, role: 'secretary' };
-
-    expect((await ctx.app.inject({ method: 'POST', url: '/api/v1/users', headers: as(secretary), payload })).statusCode).toBe(403);
-    const ok = await ctx.app.inject({ method: 'POST', url: '/api/v1/users', headers: as(admin), payload });
-    expect(ok.statusCode).toBe(201);
-    expect(ok.json()).toMatchObject({ email: 'sec2@cura.test', role: 'secretary' });
-    await expect(login(ctx.app, 'sec2@cura.test')).resolves.toBeTruthy();
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/v1/users', headers: as(secretary), payload })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/users', headers: as(secretary) })).statusCode).toBe(404);
   });
 });
 

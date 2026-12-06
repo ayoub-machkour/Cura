@@ -2,7 +2,7 @@ import { getDisplayLocale } from "../i18n/locale";
 /**
  * Documents du dossier patient (ordonnances, analyses, imagerie…), déposés par le patient
  * (pour lui ou un proche) ou par le médecin. Mêmes règles d'accès que les données de santé :
- * jamais le secrétariat ni l'administration.
+ * jamais le secrétariat.
  *
  * Le fichier est envoyé TEL QUEL dans le corps de la requête (Content-Type = son format) ;
  * ses informations (catégorie, titre, nom d'origine, date) passent dans la query string.

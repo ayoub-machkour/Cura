@@ -43,7 +43,7 @@ describe('AccessTokenService', () => {
   it('rejette un jeton altéré', () => {
     const token = service.sign(principal);
     const [h, , s] = token.split('.');
-    const forged = Buffer.from(JSON.stringify({ ...principal, role: 'admin' })).toString('base64url');
+    const forged = Buffer.from(JSON.stringify({ ...principal, role: 'doctor' })).toString('base64url');
     expect(service.verify(`${h}.${forged}.${s}`)).toBeNull();
   });
 

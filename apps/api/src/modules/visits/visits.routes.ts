@@ -1,9 +1,9 @@
 /**
  * Transitions du parcours de visite. Rôles (moindre privilège) :
- *  - confirm  : patient (ses RDV), secrétariat, admin, médecin (son agenda : sans secrétaire, il fait l'accueil)
- *  - check-in : secrétariat, admin, médecin (son agenda), stagiaire
- *  - start / complete : médecin (son agenda), admin
- *  - no-show  : secrétariat, admin, médecin (son agenda)
+ *  - confirm  : patient (ses RDV), secrétariat, médecin (son agenda : sans secrétaire, il fait l'accueil)
+ *  - check-in : secrétariat, médecin (son agenda), stagiaire
+ *  - start / complete : médecin (son agenda)
+ *  - no-show  : secrétariat, médecin (son agenda)
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Role } from '@cura/shared';
@@ -15,11 +15,11 @@ import type { VisitsService } from './visits.service';
 const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse };
 
 const ROUTES: { path: string; action: VisitAction; roles: Role[]; summary: string }[] = [
-  { path: 'confirm', action: 'confirm', roles: ['patient', 'secretary', 'admin', 'doctor'], summary: 'Confirmer sa présence (rappel J-1 / H-2)' },
-  { path: 'check-in', action: 'check_in', roles: ['secretary', 'admin', 'doctor'], summary: 'Enregistrer l’arrivée du patient (entrée en salle d’attente)' },
-  { path: 'start', action: 'start', roles: ['doctor', 'admin'], summary: 'Appeler le patient : début de consultation' },
-  { path: 'complete', action: 'complete', roles: ['doctor', 'admin'], summary: 'Terminer la consultation' },
-  { path: 'no-show', action: 'no_show', roles: ['secretary', 'admin', 'doctor'], summary: 'Déclarer le patient absent' },
+  { path: 'confirm', action: 'confirm', roles: ['patient', 'secretary', 'doctor'], summary: 'Confirmer sa présence (rappel J-1 / H-2)' },
+  { path: 'check-in', action: 'check_in', roles: ['secretary', 'doctor'], summary: 'Enregistrer l’arrivée du patient (entrée en salle d’attente)' },
+  { path: 'start', action: 'start', roles: ['doctor'], summary: 'Appeler le patient : début de consultation' },
+  { path: 'complete', action: 'complete', roles: ['doctor'], summary: 'Terminer la consultation' },
+  { path: 'no-show', action: 'no_show', roles: ['secretary', 'doctor'], summary: 'Déclarer le patient absent' },
 ];
 
 export const visitsRoutes =
@@ -39,12 +39,12 @@ export const visitsRoutes =
     }
   };
 
-/** Patient sans rendez-vous : secrétariat, admin, médecin (sa propre file). */
+/** Patient sans rendez-vous : secrétariat, médecin (sa propre file). */
 export const walkInRoutes =
   (service: VisitsService): FastifyPluginAsyncZod =>
   async (app) => {
     app.post('/walk-ins', {
-      onRequest: [app.authenticate, app.authorize('secretary', 'admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('secretary', 'doctor')],
       schema: {
         tags: ['visits'],
         summary: 'Patient sans rendez-vous : entrée directe en salle d’attente',

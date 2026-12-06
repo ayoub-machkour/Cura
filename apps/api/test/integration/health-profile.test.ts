@@ -5,7 +5,7 @@
  */
 import { addDays, LIMITS, localDate } from '@cura/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as, createTestContext, login, PASSWORD, registerPatient, resetState, type Session, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, login, PASSWORD, registerPatient, resetState, type Session, staffSession, type TestContext, titularSession } from './helpers';
 
 let ctx: TestContext;
 let patient: Session;
@@ -122,20 +122,16 @@ describe('accès', () => {
     expect((await call(patient, 'GET', base(child))).json().entries).toHaveLength(1);
   });
 
-  it('le médecin lit et complète ; le stagiaire lit seulement ; secrétariat et admin : jamais', async () => {
+  it('le médecin lit et complète ; le stagiaire lit seulement ; secrétariat : jamais', async () => {
     await add(patient, pid, DIABETES);
-    // Le premier médecin créé devient le titulaire ; le stagiaire reçoit un accès daté.
-    const admin = await staffSession(ctx, 'admin');
+    // Le médecin titulaire (installation) ; il donne au stagiaire un accès daté.
     const tz = 'Africa/Casablanca';
-    const doctorId = (
-      await call(admin, 'POST', '/api/v1/doctors', { firstName: 'Karim', lastName: 'Benali', specialty: 'Médecine générale', registrationNumber: 'TIT-001', timezone: tz })
-    ).json().id;
-    const doctor = await staffSession(ctx, 'doctor', doctorId);
+    const { session: doctor } = await titularSession(ctx, tz);
     expect((await call(doctor, 'GET', base(pid))).json().entries).toHaveLength(1);
     expect((await add(doctor, pid, { kind: 'allergy', label: 'Aspirine' })).statusCode).toBe(201);
 
     const today = localDate(new Date(), tz);
-    const created = await call(admin, 'POST', '/api/v1/team/interns', {
+    const created = await call(doctor, 'POST', '/api/v1/team/interns', {
       firstName: 'Yassine', lastName: 'Idrissi', email: 'yassine@cabinet.ma', password: PASSWORD, startsOn: today, endsOn: addDays(today, 30),
     });
     expect(created.statusCode).toBe(201);
@@ -143,7 +139,7 @@ describe('accès', () => {
     expect((await call(intern, 'GET', base(pid))).statusCode).toBe(200);
     expect((await add(intern, pid, { kind: 'allergy', label: 'Iode' })).statusCode).toBe(403);
 
-    for (const role of ['secretary', 'admin'] as const) {
+    for (const role of ['secretary'] as const) {
       const staff = await staffSession(ctx, role);
       const read = await call(staff, 'GET', base(pid));
       expect(read.statusCode).toBe(403);

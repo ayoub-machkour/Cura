@@ -80,7 +80,7 @@ const EXPORT_LABELS = {
       no_show: 'Absent',
     },
     bookedFrom: { mobile: 'Depuis l’application', desk: 'Au cabinet', phone: 'Par téléphone' },
-    addedBy: { patient: 'Vous', doctor: 'Le médecin', secretary: 'Le secrétariat', admin: 'Le cabinet', intern: 'Le cabinet' },
+    addedBy: { patient: 'Vous', doctor: 'Le médecin', secretary: 'Le secrétariat', intern: 'Le cabinet' },
     moment: { any: 'Toute la journée', morning: 'Le matin', afternoon: 'L’après-midi' },
     waitlistStatus: { waiting: 'En attente', booked: 'Place obtenue', cancelled: 'Retiré', expired: 'Période passée' },
     about:
@@ -97,7 +97,7 @@ const EXPORT_LABELS = {
       no_show: 'ماجاش',
     },
     bookedFrom: { mobile: 'من التطبيق', desk: 'فالعيادة', phone: 'بالتيليفون' },
-    addedBy: { patient: 'نتا', doctor: 'الطبيب', secretary: 'السكريتارية', admin: 'العيادة', intern: 'العيادة' },
+    addedBy: { patient: 'نتا', doctor: 'الطبيب', secretary: 'السكريتارية', intern: 'العيادة' },
     moment: { any: 'النهار كامل', morning: 'الصباح', afternoon: 'العشية' },
     waitlistStatus: { waiting: 'كيتسنى', booked: 'خدا البلاصة', cancelled: 'تحيد', expired: 'فاتت المدة' },
     about: 'المعطيات ديالك فCura، وديال الناس اللي كتسير الملف ديالهم. الساعات هي ديال العيادة. كل رمز موراه المعنى ديالو.',

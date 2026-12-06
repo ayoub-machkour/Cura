@@ -1,6 +1,6 @@
 /**
  * Profil public du médecin et de son cabinet : lisible sans compte, modifiable seulement par le
- * médecin concerné ou l'administrateur, validé (texte sans HTML, années cohérentes, position complète).
+ * médecin concerné, validé (texte sans HTML, années cohérentes, position complète).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MapsLinkResolver } from '../../src/infra/maps-link';
@@ -73,8 +73,8 @@ describe('profil du médecin', () => {
     expect(after.cabinet).toMatchObject({ location: null, accessInfo: null });
   });
 
-  it('qui peut modifier : le médecin concerné et l’administrateur ; jamais un confrère, le secrétariat ni sans session', async () => {
-    expect((await save(await staffSession(ctx, 'admin'), PROFILE)).statusCode).toBe(200);
+  it('qui peut modifier : le médecin concerné ; jamais un confrère, le secrétariat ni sans session', async () => {
+    expect((await save(doctor, PROFILE)).statusCode).toBe(200);
     const colleague = await staffSession(ctx, 'doctor', await seedDoctor(ctx.c.pool));
     expect((await save(colleague, PROFILE)).statusCode).toBe(403);
     expect((await save(await staffSession(ctx, 'secretary'), PROFILE)).statusCode).toBe(403);
@@ -113,7 +113,7 @@ describe('position depuis un lien Google Maps', () => {
   const link = (s: Session | null, url: string, context = ctx) =>
     context.app.inject({ method: 'POST', url: '/api/v1/doctors/location-from-link', headers: s ? as(s) : {}, payload: { url } });
 
-  it('le médecin colle le lien court du bouton Partager : position exacte ; réservé au médecin et à l’admin', async () => {
+  it('le médecin colle le lien court du bouton Partager : position exacte ; réservé au médecin', async () => {
     const short = 'https://maps.app.goo.gl/SUj25bEKGdRrr2oR7';
     const withMaps = await createTestContext(
       {},

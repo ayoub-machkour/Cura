@@ -350,9 +350,9 @@ describe('abonnements : validation et autorisations', () => {
   });
 
   it('limite le nombre d’agendas suivis par connexion', async () => {
-    const admin = await connect({ session: await staffSession(ctx, 'admin') });
-    for (let i = 0; i < 50; i++) expect((await emitWithAck(admin, 'subscribe', { doctorId: randomUUID() })).ok).toBe(true);
-    expect(await emitWithAck(admin, 'subscribe', { doctorId: randomUUID() })).toMatchObject({ ok: false, code: 'TOO_MANY_SUBSCRIPTIONS' });
+    const desk = await connect({ session: await staffSession(ctx, 'secretary') });
+    for (let i = 0; i < 50; i++) expect((await emitWithAck(desk, 'subscribe', { doctorId: randomUUID() })).ok).toBe(true);
+    expect(await emitWithAck(desk, 'subscribe', { doctorId: randomUUID() })).toMatchObject({ ok: false, code: 'TOO_MANY_SUBSCRIPTIONS' });
   });
 });
 

@@ -10,7 +10,7 @@ import { addDays, localDate } from '@cura/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Clock } from '../../src/common/clock';
 import { INTERN_SELF_WRITES } from '../../src/http/auth-guard';
-import { as, createTestContext, login, PASSWORD, resetState, type Session, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, login, PASSWORD, resetState, type Session, staffSession, type TestContext, titularSession } from './helpers';
 
 const NOW = new Date('2030-06-20T08:00:00Z');
 const clock: Clock = { now: () => NOW };
@@ -64,20 +64,13 @@ beforeAll(async () => {
     })),
   );
 
-  // Cabinet minimal : un titulaire, puis un stagiaire créé par l'administrateur.
-  const admin = await staffSession(ctx, 'admin');
-  const doctor = await ctx.app.inject({
-    method: 'POST',
-    url: '/api/v1/doctors',
-    headers: as(admin),
-    payload: { firstName: 'Karim', lastName: 'Benali', specialty: 'Médecine générale', registrationNumber: 'TIT-001', timezone: 'Africa/Casablanca' },
-  });
-  expect(doctor.statusCode).toBe(201);
+  // Cabinet minimal : le médecin titulaire (installation), qui crée un stagiaire.
+  const { session: titular } = await titularSession(ctx);
   const today = localDate(NOW, 'Africa/Casablanca');
   const created = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/team/interns',
-    headers: as(admin),
+    headers: as(titular),
     payload: { firstName: 'Yassine', lastName: 'Idrissi', email: 'stagiaire@cabinet.ma', password: PASSWORD, startsOn: today, endsOn: addDays(today, 30) },
   });
   expect(created.statusCode).toBe(201);

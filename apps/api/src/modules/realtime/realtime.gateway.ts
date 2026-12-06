@@ -204,7 +204,6 @@ export const realtimeGateway = fp<RealtimeOptions>(
 
         const { doctorId } = parsed.data;
         const allowedToFollow =
-          principal.role === 'admin' ||
           principal.role === 'secretary' ||
           principal.role === 'intern' ||
           (principal.role === 'doctor' && principal.did === doctorId);

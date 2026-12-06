@@ -289,11 +289,11 @@ describe('parcours HTTP patient', () => {
 
 describe('créneaux et agenda (cabinet)', () => {
   it('horaires dans le fuseau du médecin ; relancés à l’identique : rien ne change', async () => {
-    const admin = await staffSession(ctx, 'admin');
+    const desk = await staffSession(ctx, 'secretary');
     const doctor = await seedDoctor(ctx.c.pool, 'Europe/Paris');
     // Du lundi 4 au dimanche 10 janvier 2027 : 5 jours ouvrés.
     const payload = { from: '2027-01-04', to: '2027-01-10', weekdays: [1, 2, 3, 4, 5], ranges: [{ start: '09:00', end: '12:00' }], slotMinutes: 30 };
-    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: body });
+    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(desk), payload: body });
 
     const first = await apply(payload);
     expect(first.statusCode).toBe(201);
@@ -311,9 +311,9 @@ describe('créneaux et agenda (cabinet)', () => {
   });
 
   it('nouveaux horaires : ils REMPLACENT les anciens (aperçu d’abord), sans jamais toucher un rendez-vous', async () => {
-    const admin = await staffSession(ctx, 'admin');
+    const desk = await staffSession(ctx, 'secretary');
     const doctor = await seedDoctor(ctx.c.pool, 'UTC');
-    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(admin), payload: body });
+    const apply = (body: object) => ctx.app.inject({ method: 'POST', url: `/api/v1/doctors/${doctor}/slots/generate`, headers: as(desk), payload: body });
     const summary = () => openSlotsByDay(doctor, 'UTC', '2027-01-04', '2027-01-10');
 
     // Ancien planning trop large : 09:00 à 22:00, du lundi au samedi.

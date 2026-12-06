@@ -74,7 +74,7 @@ export class UsersRepository {
   /** Ferme toutes les sessions (tous appareils) : aucun refresh possible. */
   async revokeAllRefreshTokens(userId: string, db: Db): Promise<number> {
     const { rowCount } = await db.query(
-      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'admin' WHERE user_id = $1 AND revoked_at IS NULL`,
+      `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'practice' WHERE user_id = $1 AND revoked_at IS NULL`,
       [userId],
     );
     return rowCount ?? 0;

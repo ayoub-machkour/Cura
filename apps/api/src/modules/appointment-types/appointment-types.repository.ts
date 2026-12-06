@@ -93,6 +93,12 @@ export class AppointmentTypesRepository {
     return rows[0] ?? null;
   }
 
+  /** Médecin titulaire du cabinet (il administre le cabinet, motifs communs compris). */
+  async isTitular(doctorId: string): Promise<boolean> {
+    const { rows } = await this.pool.query<{ titular: boolean }>(`SELECT is_titular AS titular FROM doctors WHERE id = $1`, [doctorId]);
+    return rows[0]?.titular === true;
+  }
+
   async findById(id: string, db: Db = this.pool): Promise<AppointmentTypeRecord | null> {
     const { rows } = await db.query<AppointmentTypeRecord>(`SELECT ${COLUMNS} FROM appointment_types WHERE id = $1`, [id]);
     return rows[0] ?? null;

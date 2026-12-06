@@ -1,6 +1,6 @@
 /**
- * Catalogue des soins / motifs. Le médecin gère SES soins et leurs prix ; l'admin gère tout,
- * y compris les motifs communs au cabinet (ex. « Première consultation »).
+ * Catalogue des soins / motifs. Le médecin gère SES soins et leurs prix ; le médecin titulaire
+ * (il administre le cabinet) modifie aussi les motifs communs au cabinet (ex. « Première consultation »).
  * Un remplaçant gère ceux du titulaire comme lui, chaque modification restant tracée à son nom.
  */
 import type { AppointmentTypeDto, CreateAppointmentTypeRequest, ListAppointmentTypesQuery, Page, UpdateAppointmentTypeRequest } from '@cura/shared';
@@ -38,8 +38,9 @@ export class AppointmentTypesService {
 
   async update(id: string, changes: UpdateAppointmentTypeRequest, principal: AuthPrincipal): Promise<AppointmentTypeDto> {
     const existing = await this.deps.repo.findById(id);
-    // Un médecin ne voit pas (404) les soins des autres ni les motifs communs, réservés à l'admin.
-    if (!existing || (principal.role === 'doctor' && existing.doctorId !== principal.did)) throw new NotFoundError('Soin');
+    // Un médecin ne voit pas (404) les soins d'un confrère ; les motifs communs sont au titulaire,
+    // pas à un remplaçant.
+    if (!existing || (principal.role === 'doctor' && !(await this.canEdit(existing.doctorId, principal)))) throw new NotFoundError('Soin');
     // Renommé ou réactivé : il ne doit pas faire doublon avec un soin déjà proposé.
     const willBeActive = changes.isActive ?? existing.isActive;
     if (willBeActive && (changes.label !== undefined || changes.isActive === true)) {
@@ -53,6 +54,12 @@ export class AppointmentTypesService {
     });
     this.deps.logger.info({ event: 'appointment_type.updated', appointmentTypeId: id, fields: Object.keys(changes), actorId: principal.sub }, 'appointment type updated');
     return type;
+  }
+
+  private async canEdit(typeDoctorId: string | null, principal: AuthPrincipal): Promise<boolean> {
+    if (!principal.did) return false;
+    if (typeDoctorId !== null) return typeDoctorId === principal.did;
+    return !principal.rep && (await this.deps.repo.isTitular(principal.did));
   }
 
   /** Code interne tiré du nom (« Détartrage complet » → DETARTRAGE_COMPLET), suffixé s'il est déjà pris. */

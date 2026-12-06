@@ -299,18 +299,14 @@ export const PATTERNS = {
   },
 } as const;
 
-/** intern : stagiaire, accès temporaire en LECTURE SEULE (agenda, file, dossiers). */
-export const USER_ROLES = [
-  "admin",
-  "doctor",
-  "secretary",
-  "patient",
-  "intern",
-] as const;
+/**
+ * Pas de rôle administrateur : le médecin titulaire administre son cabinet.
+ * intern : stagiaire, accès temporaire en LECTURE SEULE (agenda, file, dossiers).
+ */
+export const USER_ROLES = ["doctor", "secretary", "patient", "intern"] as const;
 export type Role = (typeof USER_ROLES)[number];
 /** Personnel qui AGIT (crée, modifie, réserve). */
 export const STAFF_ROLES = [
-  "admin",
   "doctor",
   "secretary",
 ] as const satisfies readonly Role[];
@@ -355,7 +351,7 @@ export const PATIENT_NOTIFICATION_KINDS = [
 ] as const;
 /**
  * Notifications de documents : une donnée de SANTÉ (la catégorie du document). Au cabinet, seuls
- * les soignants (médecin, stagiaire) les voient, jamais le secrétariat ni l'administration.
+ * les soignants (médecin, stagiaire) les voient, jamais le secrétariat.
  */
 export const DOCUMENT_NOTIFICATION_KINDS = [
   "document_added_by_patient",

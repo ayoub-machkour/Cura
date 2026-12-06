@@ -2,7 +2,7 @@
  * Installation du cabinet (premier lancement) et nom du cabinet.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as, createTestContext, login, resetState, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, login, resetState, staffSession, type TestContext, titularSession } from './helpers';
 
 let ctx: TestContext;
 
@@ -75,8 +75,8 @@ describe('installation du cabinet', () => {
     expect((await install(code, { practice: { ...PRACTICE, phone: '0600' } })).statusCode).toBe(400);
   });
 
-  it('installation antérieure (compte créé en ligne de commande) : déjà installé, pas de code', async () => {
-    await staffSession(ctx, 'admin');
+  it('un médecin a déjà un compte : déjà installé, pas de code', async () => {
+    await titularSession(ctx);
     expect(await status()).toBe(true);
     expect(await ctx.c.services.practice.issueSetupCode()).toBeNull();
     expect((await install('AAAA-BBBB-CCCC-DDDD-EEEE-FFFF')).statusCode).toBe(409);
@@ -84,26 +84,21 @@ describe('installation du cabinet', () => {
 });
 
 describe('nom du cabinet', () => {
-  it('renommé par l’admin ou le titulaire ; ni la secrétaire ni un remplaçant ; lu par toute l’équipe', async () => {
-    const admin = await staffSession(ctx, 'admin');
+  it('renommé par le médecin titulaire ; ni la secrétaire ni un autre médecin ; lu par toute l’équipe', async () => {
+    const { session: titular } = await titularSession(ctx);
     const secretary = await staffSession(ctx, 'secretary');
     const put = (s: Parameters<typeof as>[0], name: string) =>
       ctx.app.inject({ method: 'PUT', url: '/api/v1/practice', headers: as(s), payload: { name } });
 
-    expect((await put(admin, '  Cabinet Atlas  ')).json()).toEqual({ name: 'Cabinet Atlas' });
+    expect((await put(titular, '  Cabinet Atlas  ')).json()).toEqual({ name: 'Cabinet Atlas' });
     expect((await put(secretary, 'Autre')).statusCode).toBe(403);
-    expect((await put(admin, 'X')).statusCode).toBe(400);
+    expect((await put(titular, 'X')).statusCode).toBe(400);
     expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/practice', headers: as(secretary) })).json()).toEqual({ name: 'Cabinet Atlas' });
     expect(await ctx.c.services.practice.name()).toBe('Cabinet Atlas');
 
-    const doctors = await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/doctors',
-      headers: as(admin),
-      payload: { firstName: 'Omar', lastName: 'Tazi', specialty: 'Pédiatrie', registrationNumber: 'CNOM-1', timezone: 'UTC' },
-    });
-    const titular = await staffSession(ctx, 'doctor', doctors.json().id);
-    expect((await put(titular, 'Cabinet Tazi')).statusCode).toBe(200);
+    // Un autre médecin (non titulaire), connecté faute de titulaire actif : refusé.
+    await ctx.c.pool.query(`UPDATE doctors SET is_titular = false`);
+    expect((await put(titular, 'Cabinet Tazi')).statusCode).toBe(403);
     expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/practice' })).statusCode).toBe(401);
   });
 });

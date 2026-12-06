@@ -41,21 +41,6 @@ export const RegisterPatientRequest = z.object({
 });
 export type RegisterPatientRequest = z.infer<typeof RegisterPatientRequest>;
 
-/** Création d'un compte du personnel (admin uniquement). */
-export const CreateStaffUserRequest = z
-  .object({
-    email: Email,
-    password: Password,
-    role: z.enum(["admin", "doctor", "secretary"]),
-    doctorId: Uuid.optional(),
-  })
-  .refine((v) => (v.role === "doctor") === (v.doctorId !== undefined), {
-    error:
-      "Choisissez le médecin lié à ce compte (uniquement pour le rôle Médecin)",
-    path: ["doctorId"],
-  });
-export type CreateStaffUserRequest = z.infer<typeof CreateStaffUserRequest>;
-
 /** Changer son mot de passe : l'actuel (ou le temporaire) puis le nouveau, différent. */
 export const ChangePasswordRequest = z
   .object({
@@ -86,22 +71,6 @@ export const UserDto = z.object({
     .optional(),
 });
 export type UserDto = z.infer<typeof UserDto>;
-
-/** Compte vu par l'administrateur (gestion du personnel). */
-export const AccountDto = UserDto.extend({
-  isActive: z.boolean(),
-  lastLoginAt: IsoDateTime.nullable(),
-  createdAt: IsoDateTime,
-});
-export type AccountDto = z.infer<typeof AccountDto>;
-
-export const ListAccountsQuery = PaginationQuery.extend({
-  /** Par défaut : le personnel (admin, médecin, secrétariat). */
-  role: UserRole.optional(),
-});
-export type ListAccountsQuery = z.infer<typeof ListAccountsQuery>;
-
-export const AccountPage = page(AccountDto);
 
 /**
  * Session d'une APPLICATION NATIVE (mobile) : pas de cookies, les jetons sont dans la réponse.

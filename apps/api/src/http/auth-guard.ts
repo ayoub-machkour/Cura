@@ -1,7 +1,7 @@
 /**
  * Authentification et autorisation (RBAC).
  *
- *   onRequest: [app.authenticate, app.authorize('admin', 'secretary')]
+ *   onRequest: [app.authenticate, app.authorize('doctor', 'secretary')]
  *
  * - `authenticate` : lit l'access token (cookie httpOnly, ou en-tête Bearer pour les
  *   outils), le vérifie, et applique la protection CSRF aux requêtes à effet de bord

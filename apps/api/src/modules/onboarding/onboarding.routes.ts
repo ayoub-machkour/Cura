@@ -31,9 +31,9 @@ export const onboardingRoutes =
       },
     }, async (req) => service.appAccess(req.params.id));
 
-    // Retirer un accès : médecin ou administrateur (jamais celui qui a pu générer le code au guichet).
+    // Retirer un accès : le médecin (jamais celui qui a pu générer le code au guichet).
     app.delete('/patients/:id/app-access/:userId', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: {
         tags: ['patients'],
         summary: 'Retirer l’accès d’un compte au dossier (compte du patient désactivé, ou proche détaché)',
@@ -46,7 +46,7 @@ export const onboardingRoutes =
     });
 
     app.post('/patients/:id/app-access/:userId/block', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: {
         tags: ['patients'],
         summary: 'Bloquer un compte de l’application (abus) : connexion refusée, sessions coupées ; documents envoyés retirés en option',
@@ -57,7 +57,7 @@ export const onboardingRoutes =
     }, async (req) => service.blockAccount(req.params.id, req.params.userId, req.body, principalOf(req)));
 
     app.post('/patients/:id/app-access/:userId/unblock', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: { tags: ['patients'], summary: 'Débloquer un compte de l’application', params: AppAccessParams, response: { 204: z.null(), ...errors } },
     }, async (req, reply) => {
       await service.unblockAccount(req.params.id, req.params.userId, principalOf(req));

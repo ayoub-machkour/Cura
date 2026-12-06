@@ -1,15 +1,16 @@
 /**
- * Gestion des comptes : une secrétaire quitte le cabinet → accès coupé IMMÉDIATEMENT.
+ * Une secrétaire quitte le cabinet : le médecin titulaire désactive son compte (« Équipe ») et
+ * l'accès est coupé IMMÉDIATEMENT. Il n'y a pas de compte administrateur.
  */
 import type { AddressInfo } from 'node:net';
 import { REALTIME_PATH } from '@cura/shared';
 import { io as connectClient, type Socket } from 'socket.io-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { COOKIE } from '../../src/http/cookies';
-import { as, createTestContext, login, PASSWORD, resetState, type Session, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, login, PASSWORD, resetState, type Session, staffSession, type TestContext, titularSession } from './helpers';
 
 let ctx: TestContext;
-let admin: Session;
+let titular: Session;
 let baseUrl: string;
 
 beforeAll(async () => {
@@ -20,11 +21,12 @@ beforeAll(async () => {
 afterAll(async () => ctx.close());
 beforeEach(async () => {
   await resetState(ctx);
-  admin = await staffSession(ctx, 'admin');
+  titular = (await titularSession(ctx)).session;
 });
 
-const deactivate = (id: string, s: Session = admin) => ctx.app.inject({ method: 'POST', url: `/api/v1/users/${id}/deactivate`, headers: as(s) });
-const reactivate = (id: string) => ctx.app.inject({ method: 'POST', url: `/api/v1/users/${id}/reactivate`, headers: as(admin) });
+const deactivate = (id: string, s: Session = titular) =>
+  ctx.app.inject({ method: 'POST', url: `/api/v1/team/secretaries/${id}/deactivate`, headers: as(s) });
+const reactivate = (id: string) => ctx.app.inject({ method: 'POST', url: `/api/v1/team/secretaries/${id}/reactivate`, headers: as(titular) });
 const me = (s: Session) => ctx.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: as(s) });
 
 describe('désactivation d’un compte (départ d’une secrétaire)', () => {
@@ -34,7 +36,7 @@ describe('désactivation d’un compte (départ d’une secrétaire)', () => {
 
     const res = await deactivate(secretary.user.id);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ isActive: false, role: 'secretary' });
+    expect(res.json()).toMatchObject({ isActive: false });
 
     const after = await me(secretary);
     expect(after.statusCode).toBe(401);
@@ -83,7 +85,7 @@ describe('désactivation d’un compte (départ d’une secrétaire)', () => {
     const staying = await staffSession(ctx, 'secretary');
     await deactivate(leaving.user.id);
     expect((await me(staying)).statusCode).toBe(200);
-    expect((await me(admin)).statusCode).toBe(200);
+    expect((await me(titular)).statusCode).toBe(200);
   });
 
   it('réactivation : une nouvelle connexion fonctionne, les anciennes sessions restent fermées', async () => {
@@ -95,30 +97,11 @@ describe('désactivation d’un compte (départ d’une secrétaire)', () => {
     expect((await me(fresh)).statusCode).toBe(200);
   });
 
-  it('un admin ne peut pas se désactiver lui-même ; compte inconnu → 404 ; non-admin → 403', async () => {
-    const self = await deactivate(admin.user.id);
-    expect(self.statusCode).toBe(422);
-    expect(self.json().code).toBe('CANNOT_DEACTIVATE_SELF');
+  it('compte inconnu ou qui n’est pas du secrétariat → 404 ; la secrétaire ne désactive personne (403)', async () => {
     expect((await deactivate('3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f')).statusCode).toBe(404);
+    expect((await deactivate(titular.user.id)).statusCode).toBe(404);
     const secretary = await staffSession(ctx, 'secretary');
-    expect((await deactivate(admin.user.id, secretary)).statusCode).toBe(403);
-  });
-});
-
-describe('liste des comptes (admin)', () => {
-  it('le personnel par défaut, paginé par email, filtre par rôle', async () => {
-    for (let i = 0; i < 3; i++) await staffSession(ctx, 'secretary');
-    const page1 = await ctx.app.inject({ method: 'GET', url: '/api/v1/users?limit=2', headers: as(admin) });
-    expect(page1.json().data).toHaveLength(2);
-    expect(page1.json().page.hasMore).toBe(true);
-    const page2 = await ctx.app.inject({ method: 'GET', url: `/api/v1/users?limit=2&cursor=${page1.json().page.nextCursor}`, headers: as(admin) });
-    const all = [...page1.json().data, ...page2.json().data];
-    expect(all).toHaveLength(4); // 1 admin + 3 secrétaires
-    const emails = all.map((a: { email: string }) => a.email);
-    expect(emails).toEqual([...emails].sort());
-    expect(all[0]).not.toHaveProperty('passwordHash');
-
-    const onlyAdmins = await ctx.app.inject({ method: 'GET', url: '/api/v1/users?role=admin', headers: as(admin) });
-    expect(onlyAdmins.json().data.map((a: { role: string }) => a.role)).toEqual(['admin']);
+    const other = await staffSession(ctx, 'secretary');
+    expect((await deactivate(other.user.id, secretary)).statusCode).toBe(403);
   });
 });

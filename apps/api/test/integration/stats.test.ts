@@ -141,9 +141,8 @@ describe('GET /stats', () => {
     expect((await stats(doctor, 'from=2024-01-01&to=2024-12-31')).statusCode).toBe(200);
   });
 
-  it('réservé au médecin : 403 pour le secrétariat, l’administrateur et le patient', async () => {
-    const admin = await staffSession(ctx, 'admin');
-    for (const s of [secretary, admin, appUser]) expect((await stats(s)).statusCode).toBe(403);
+  it('réservé au médecin : 403 pour le secrétariat et le patient', async () => {
+    for (const s of [secretary, appUser]) expect((await stats(s)).statusCode).toBe(403);
   });
 });
 

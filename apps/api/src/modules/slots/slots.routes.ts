@@ -28,9 +28,9 @@ export const slotsRoutes =
     }, async (req) => service.listAvailable(req.params.doctorId, req.query, principalOf(req)));
 
     app.post('/doctors/:doctorId/slots/generate', {
-      // Le médecin titulaire ouvre lui-même ses créneaux (c'est lui l'administrateur du cabinet) ;
+      // Le médecin titulaire ouvre lui-même ses créneaux (il administre le cabinet) ;
       // un remplaçant ou un confrère ne touche pas à l'agenda d'un autre.
-      onRequest: [app.authenticate, app.authorize('admin', 'secretary', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('secretary', 'doctor')],
       schema: {
         tags: ['slots'],
         summary: 'Générer les créneaux d’une période (idempotent)',

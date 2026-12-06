@@ -5,8 +5,8 @@
  *   pnpm --filter @cura/api seed:patients              (300 patients)
  *   SEED_PATIENTS=1000 pnpm --filter @cura/api seed:patients
  *
- * Passe par l'API HTTP avec le compte du médecin titulaire (c'est lui l'administrateur du cabinet,
- * pas de compte admin) : toutes les règles s'appliquent. Par défaut, le médecin du cabinet de
+ * Passe par l'API HTTP avec le compte du médecin titulaire (il administre le cabinet, il n'y a
+ * pas de compte administrateur) : toutes les règles s'appliquent. Par défaut, le médecin du cabinet de
  * démonstration (`pnpm seed:demo`) ; un autre avec SEED_EMAIL et SEED_PASSWORD. Noms, dates de
  * naissance, couvertures et téléphones tirés au hasard (tirage reproductible), téléphones dans une
  * plage réservée (+212 6 63 …) et emails en @example.com (domaine réservé, jamais livré).

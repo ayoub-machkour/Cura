@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AuthSessionResponse, ChangePasswordRequest, CreateStaffUserRequest, ErrorResponse, LoginRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import { AuthSessionResponse, ChangePasswordRequest, ErrorResponse, LoginRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
 import { UnauthorizedError } from '../../common/errors';
 import { assertCsrf, principalOf } from '../../http/auth-guard';
 import { clearSessionCookies, COOKIE, type CookieConfig, setSessionCookies } from '../../http/cookies';
@@ -84,8 +84,4 @@ export const authRoutes =
       schema: { tags: ['auth'], summary: 'Utilisateur connecté', response: { 200: UserDto, ...errors } },
     }, async (req) => service.me(principalOf(req).sub));
 
-    app.post('/users', {
-      onRequest: [app.authenticate, app.authorize('admin')],
-      schema: { tags: ['auth'], summary: 'Créer un compte du personnel (admin)', body: CreateStaffUserRequest, response: { 201: UserDto, ...errors } },
-    }, async (req, reply) => reply.code(201).send(await service.createStaffUser(req.body, principalOf(req).sub)));
   };

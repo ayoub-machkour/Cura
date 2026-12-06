@@ -18,11 +18,11 @@ import type { TeamService } from './team.service';
 
 const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse };
 
-/** Équipe : consultation par le titulaire et l'admin ; le service vérifie qu'un remplaçant ne la gère pas. */
+/** Équipe : consultation et gestion par le médecin titulaire ; le service vérifie qu'un remplaçant ne la gère pas. */
 export const teamRoutes =
   (service: TeamService): FastifyPluginAsyncZod =>
   async (app) => {
-    const managers = { onRequest: [app.authenticate, app.authorize('admin', 'doctor')] };
+    const managers = { onRequest: [app.authenticate, app.authorize('doctor')] };
     const tags = ['équipe'];
 
     app.get('/team', { ...managers, schema: { tags, summary: 'Titulaire et accès temporaires (remplaçants, stagiaires)', response: { 200: TeamDto, ...errors } } }, async (req) => {

@@ -3,7 +3,7 @@
  * Ne connaît ni HTTP (cookies posés par les routes) ni SQL (délégué aux repositories).
  */
 import { randomUUID } from 'node:crypto';
-import type { ChangePasswordRequest, CreateStaffUserRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import type { ChangePasswordRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
 import { BusinessRuleError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors';
 import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { PasswordHasher } from '../../common/security/password-hasher';
@@ -97,18 +97,6 @@ export class AuthService {
     });
     this.deps.logger.info({ event: 'auth.registered', userId: user.id }, 'patient registered');
     return this.startSession(user, ctx);
-  }
-
-  async createStaffUser(input: CreateStaffUserRequest, actorId: string): Promise<UserDto> {
-    const passwordHash = await this.deps.hasher.hash(input.password);
-    const user = await this.deps.auth.createUser({
-      email: input.email,
-      passwordHash,
-      role: input.role,
-      doctorId: input.doctorId ?? null,
-    });
-    this.deps.logger.info({ event: 'auth.staff_created', userId: user.id, role: user.role, actorId }, 'staff user created');
-    return toUserDto(user);
   }
 
   async login(email: string, password: string, ctx: ClientContext): Promise<Session> {

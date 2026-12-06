@@ -23,7 +23,7 @@ let drA: string;
 let drB: string;
 let doctorA: Session;
 let doctorB: Session;
-let admin: Session;
+let secretary: Session;
 
 beforeAll(async () => {
   ctx = await createTestContext();
@@ -33,8 +33,17 @@ beforeEach(async () => {
   await resetState(ctx);
   drA = await seedDoctor(ctx.c.pool);
   drB = await seedDoctor(ctx.c.pool);
-  [doctorA, doctorB, admin] = await Promise.all([staffSession(ctx, 'doctor', drA), staffSession(ctx, 'doctor', drB), staffSession(ctx, 'admin')]);
+  [doctorA, doctorB, secretary] = await Promise.all([staffSession(ctx, 'doctor', drA), staffSession(ctx, 'doctor', drB), staffSession(ctx, 'secretary')]);
 });
+
+/** Motif commun au cabinet (doctor_id NULL) : modifiable par le seul médecin titulaire. */
+async function commonType(label: string, priceCents = 25000): Promise<string> {
+  const { rows } = await ctx.c.pool.query<{ id: string }>(
+    `INSERT INTO appointment_types (code, label, duration_minutes, color_hex, default_price_cents) VALUES ('PREMIERE', $1, 20, '#2563EB', $2) RETURNING id`,
+    [label, priceCents],
+  );
+  return rows[0]!.id;
+}
 
 const createType = (s: Session, body: Record<string, unknown>) =>
   ctx.app.inject({
@@ -55,10 +64,10 @@ describe('le médecin gère ses soins et leurs prix', () => {
     expect((await createType(doctorA, { label: 'Détartrage complet' })).json().code).toBe('CODE_TAKEN');
   });
 
-  it('un médecin ne crée pas pour un confrère (403) et ne modifie ni ses soins ni les motifs communs (404)', async () => {
+  it('un médecin ne crée pas pour un confrère (403) et ne modifie ni ses soins ni, s’il n’est pas titulaire, les motifs communs (404)', async () => {
     expect((await createType(doctorA, { doctorId: drB })).statusCode).toBe(403);
     const ofB = (await createType(doctorB, {})).json().id;
-    const common = (await createType(admin, { code: 'PREMIERE', label: 'Première consultation' })).json().id;
+    const common = await commonType('Première consultation');
     for (const id of [ofB, common]) {
       expect((await ctx.app.inject({ method: 'PATCH', url: `/api/v1/appointment-types/${id}`, headers: as(doctorA), payload: { defaultPriceCents: 1 } })).statusCode).toBe(404);
     }
@@ -68,7 +77,7 @@ describe('le médecin gère ses soins et leurs prix', () => {
   });
 
   it('le patient voit, pour un médecin, ses soins + les motifs communs, avec les prix', async () => {
-    await createType(admin, { code: 'PREMIERE', label: 'Première consultation', defaultPriceCents: 20000 });
+    await commonType('Première consultation', 20000);
     await createType(doctorA, {});
     await createType(doctorB, { code: 'AUTRE', label: 'Autre soin' });
     const patient = await registerPatient(ctx.app);
@@ -80,18 +89,18 @@ describe('le médecin gère ses soins et leurs prix', () => {
   });
 
   it('liste paginée : motifs communs d’abord, puis soins par libellé, sans doublon ; curseur forgé → 400', async () => {
-    await createType(admin, { code: 'PREMIERE', label: 'Première consultation' });
+    await commonType('Première consultation');
     for (const [code, label] of [['C1', 'Blanchiment'], ['C2', 'Couronne'], ['C3', 'Abcès']]) await createType(doctorA, { code, label });
     const labels: string[] = [];
     let cursor: string | null = null;
     do {
       const qs: string = cursor ? `&cursor=${cursor}` : '';
-      const res = await ctx.app.inject({ method: 'GET', url: `/api/v1/appointment-types?doctorId=${drA}&limit=2${qs}`, headers: as(admin) });
+      const res = await ctx.app.inject({ method: 'GET', url: `/api/v1/appointment-types?doctorId=${drA}&limit=2${qs}`, headers: as(secretary) });
       labels.push(...res.json().data.map((t: { label: string }) => t.label));
       cursor = res.json().page.nextCursor;
     } while (cursor);
     expect(labels).toEqual(['Première consultation', 'Abcès', 'Blanchiment', 'Couronne']);
-    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/appointment-types?cursor=forged', headers: as(admin) })).statusCode).toBe(400);
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/appointment-types?cursor=forged', headers: as(secretary) })).statusCode).toBe(400);
   });
 
   it('réserver un soin d’un autre médecin → 422 TYPE_NOT_OFFERED (réservation et walk-in)', async () => {
@@ -103,13 +112,12 @@ describe('le médecin gère ses soins et leurs prix', () => {
     expect(res.json().code).toBe('TYPE_NOT_OFFERED');
 
     const [patientId] = await seedPatients(ctx.c.pool, 1);
-    const walkIn = await ctx.app.inject({ method: 'POST', url: '/api/v1/walk-ins', headers: as(admin), payload: { patientId, doctorId: drA, appointmentTypeId: typeOfB } });
+    const walkIn = await ctx.app.inject({ method: 'POST', url: '/api/v1/walk-ins', headers: as(secretary), payload: { patientId, doctorId: drA, appointmentTypeId: typeOfB } });
     expect(walkIn.json().code).toBe('TYPE_NOT_OFFERED');
   });
 
-  it('admin : soin pour un médecin inexistant → 422 ; secrétaire et patient → 403', async () => {
-    expect((await createType(admin, { doctorId: randomUUID() })).json().code).toBe('DOCTOR_NOT_FOUND');
-    expect((await createType(await staffSession(ctx, 'secretary'), {})).statusCode).toBe(403);
+  it('secrétaire et patient ne créent pas de soin (403)', async () => {
+    expect((await createType(secretary, {})).statusCode).toBe(403);
     expect((await createType(await registerPatient(ctx.app), {})).statusCode).toBe(403);
   });
 });
@@ -153,7 +161,7 @@ describe('rendez-vous de contrôle fixé par le médecin', () => {
     const typeId = await seedAppointmentType(ctx.c.pool);
     const slotsA = await seedSlots(ctx.c.pool, drA, new Date(Date.now() + 14 * 86_400_000), 2);
     const followUp = (patientId: string, followUpOfId: string, slotId: string) =>
-      ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(admin), payload: { slotId, appointmentTypeId: typeId, idempotencyKey: randomUUID(), patientId, followUpOfId } });
+      ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(secretary), payload: { slotId, appointmentTypeId: typeId, idempotencyKey: randomUUID(), patientId, followUpOfId } });
 
     expect((await followUp(p2!, visitOfP1, slotsA[0]!)).json().code).toBe('INVALID_FOLLOW_UP');
     const scheduled = (await followUp(p1!, visitOfP1, slotsA[0]!)).json().id; // contrôle valide

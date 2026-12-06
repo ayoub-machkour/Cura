@@ -1,6 +1,6 @@
 /**
  * Équipe du cabinet : le titulaire ouvre des accès DATÉS à un remplaçant ou à un stagiaire.
- * Seuls le titulaire et l'administrateur gèrent l'équipe (jamais un remplaçant : il ne peut ni
+ * Seul le médecin titulaire gère l'équipe (jamais un remplaçant : il ne peut ni
  * prolonger son propre accès ni en ouvrir d'autres). Ils consultent ce que chacun a fait (journal).
  * Mettre fin à un accès coupe aussitôt les sessions du compte (jetons, temps réel).
  */
@@ -134,7 +134,7 @@ export class TeamService {
     const passwordHash = await this.deps.hasher.hash(input.password);
     await this.deps.tx.run(async (db) => {
       await this.deps.auth.setPassword(userId, passwordHash, true, db);
-      await this.deps.auth.revokeAllForUser(userId, 'admin', db);
+      await this.deps.auth.revokeAllForUser(userId, 'practice', db);
     });
     await this.cutSessions(userId);
     this.deps.logger.warn({ event: 'team.secretary_password_reset', userId, actorId: actor.sub }, 'secretary password reset');
@@ -242,12 +242,12 @@ export class TeamService {
     await this.assertManager(actor);
   }
 
-  /** L'équipe est gérée par le titulaire ou l'administrateur, jamais par un remplaçant. */
+  /** L'équipe est gérée par le médecin titulaire, jamais par un remplaçant. */
   private async assertManager(actor: AuthPrincipal) {
     const titular = await this.deps.doctors.findTitular();
     if (!titular) throw new BusinessRuleError('NO_TITULAR', 'Ajoutez d’abord le médecin titulaire du cabinet.');
     const isTitular = actor.role === 'doctor' && !actor.rep && actor.did === titular.id;
-    if (actor.role !== 'admin' && !isTitular) throw new ForbiddenError('L’équipe est gérée par le médecin titulaire ou l’administrateur.');
+    if (!isTitular) throw new ForbiddenError('L’équipe est gérée par le médecin titulaire.');
     return titular;
   }
 

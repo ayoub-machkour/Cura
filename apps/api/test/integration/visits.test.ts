@@ -35,7 +35,7 @@ let slots: string[];
 let secretary: Session;
 let doctor: Session;
 let otherDoctor: Session;
-let admin: Session;
+let secondDesk: Session;
 
 beforeAll(async () => {
   ctx = await createTestContext({}, { clock });
@@ -48,11 +48,11 @@ beforeEach(async () => {
   otherDoctorId = await seedDoctor(ctx.c.pool, 'Europe/Paris');
   typeId = await seedAppointmentType(ctx.c.pool);
   slots = await seedSlots(ctx.c.pool, doctorId, DAY_START, 4);
-  [secretary, doctor, otherDoctor, admin] = await Promise.all([
+  [secretary, doctor, otherDoctor, secondDesk] = await Promise.all([
     staffSession(ctx, 'secretary'),
     staffSession(ctx, 'doctor', doctorId),
     staffSession(ctx, 'doctor', otherDoctorId),
-    staffSession(ctx, 'admin'),
+    staffSession(ctx, 'secretary'),
   ]);
 });
 
@@ -162,7 +162,7 @@ describe('règles et refus', () => {
 
   it('deux secrétaires enregistrent la même arrivée en même temps → une seule réussit', async () => {
     const id = await bookSlot(0);
-    const [a, b] = await Promise.all([act(secretary, id, 'check-in'), act(admin, id, 'check-in')]);
+    const [a, b] = await Promise.all([act(secretary, id, 'check-in'), act(secondDesk, id, 'check-in')]);
     expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
   });
 
@@ -191,7 +191,7 @@ describe('règles et refus', () => {
     expect((await act(patient, id, 'check-in')).statusCode).toBe(403);
     await act(secretary, id, 'check-in');
     expect((await act(secretary, id, 'start')).statusCode).toBe(403);
-    expect((await act(admin, id, 'start')).statusCode).toBe(200);
+    expect((await act(doctor, id, 'start')).statusCode).toBe(200);
   });
 
   it('400 sur une version invalide ou un id non-UUID ; 404 sur un RDV inconnu', async () => {
@@ -253,7 +253,7 @@ describe('GET /queue', () => {
   it('n’inclut ni les RDV d’un autre jour, ni les annulés, ni ceux d’un autre médecin', async () => {
     const today = await bookSlot(0);
     const cancelled = await bookSlot(1);
-    await ctx.c.services.booking.cancel(cancelled, { sub: admin.user.id, role: 'admin', pid: null, did: null });
+    await ctx.c.services.booking.cancel(cancelled, { sub: secretary.user.id, role: 'secretary', pid: null, did: null });
     const [tomorrowSlot] = await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-16T09:00:00Z'), 1);
     const [patientId] = await seedPatients(ctx.c.pool, 1);
     await ctx.c.services.booking.book({ patientId: patientId!, slotId: tomorrowSlot!, appointmentTypeId: typeId, idempotencyKey: randomUUID(), source: 'desk' });

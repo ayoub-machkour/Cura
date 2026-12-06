@@ -34,12 +34,12 @@ export class DoctorsService {
   }
 
   /**
-   * Le médecin titulaire remplit SON profil ; l'administrateur, celui de tout médecin.
+   * Le médecin titulaire remplit SON profil.
    * Un remplaçant ou un confrère : jamais (c'est la présentation publique d'un autre médecin).
    */
   async updateProfile(doctorId: string, input: UpdateDoctorProfileRequest, principal: AuthPrincipal): Promise<DoctorProfileDto> {
     const own = principal.role === 'doctor' && !principal.rep && principal.did === doctorId;
-    if (principal.role !== 'admin' && !own) throw new ForbiddenError('Seul le médecin concerné ou l’administrateur peut modifier ce profil.');
+    if (!own) throw new ForbiddenError('Seul le médecin titulaire peut modifier son profil.');
     const doctor = await this.repo.findById(doctorId);
     if (!doctor) throw new NotFoundError('Médecin');
     await this.profiles.tx.run((db) => this.profiles.repo.save(doctorId, input, db));

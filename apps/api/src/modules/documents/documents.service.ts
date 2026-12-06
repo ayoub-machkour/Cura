@@ -1,7 +1,7 @@
 /**
  * Documents du dossier patient. Mêmes règles d'accès que les données de santé
  * (assertHealthDataAccess) : patient pour lui et ses proches, médecin ; stagiaire en lecture ;
- * jamais le secrétariat ni l'administration.
+ * jamais le secrétariat.
  *
  * Un document déposé par le médecin ne peut être ni modifié ni supprimé par le patient
  * (c'est une pièce du médecin) ; le médecin peut tout gérer.

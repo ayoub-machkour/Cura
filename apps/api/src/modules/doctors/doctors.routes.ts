@@ -31,10 +31,10 @@ export const doctorsRoutes =
     }, async (req) => service.get(req.params.id));
 
     app.put('/doctors/:id/profile', {
-      onRequest: [app.authenticate, app.authorize('doctor', 'admin')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: {
         tags: ['doctors'],
-        summary: 'Profil public du médecin et de son cabinet (le médecin titulaire ou l’admin)',
+        summary: 'Profil public du médecin et de son cabinet (le médecin titulaire)',
         params: IdParams,
         body: UpdateDoctorProfileRequest,
         response: { 200: DoctorProfileDto, ...errors },
@@ -43,7 +43,7 @@ export const doctorsRoutes =
 
     // Lien court Google Maps (bouton Partager) : l'API suit ses redirections pour y lire la position.
     app.post('/doctors/location-from-link', {
-      onRequest: [app.authenticate, app.authorize('doctor', 'admin')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
       schema: {
         tags: ['doctors'],
@@ -52,9 +52,4 @@ export const doctorsRoutes =
         response: { 200: LocationFromLinkResponse, ...errors },
       },
     }, async (req) => ({ location: await mapsLinks.resolve(req.body.url) }));
-
-    app.post('/doctors', {
-      onRequest: [app.authenticate, app.authorize('admin')],
-      schema: { tags: ['doctors'], summary: 'Créer un médecin (admin)', body: CreateDoctorRequest, response: { 201: DoctorDto, ...errors } },
-    }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req).sub)));
   };

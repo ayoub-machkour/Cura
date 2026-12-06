@@ -5,14 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { addDays, localDate } from '@cura/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Clock } from '../../src/common/clock';
-import { as, createTestContext, login, PASSWORD, resetState, seedAppointmentType, seedPatients, seedSlots, type Session, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, FAST_HASHER, login, PASSWORD, resetState, seedAppointmentType, seedPatients, seedSlots, type Session, seedDoctor, staffSession, type TestContext, titularSession } from './helpers';
 
 const TZ = 'Africa/Casablanca';
 /** Horloge fixée (un matin) : les règles « le jour même » ne dépendent pas de l'heure du test. */
 const NOW = new Date('2030-06-20T08:00:00Z');
 const clock: Clock = { now: () => NOW };
 let ctx: TestContext;
-let admin: Session;
 let titular: Session;
 let titularDoctorId: string;
 let today: string;
@@ -23,17 +22,8 @@ beforeAll(async () => {
 afterAll(async () => ctx.close());
 beforeEach(async () => {
   await resetState(ctx);
-  admin = await staffSession(ctx, 'admin');
-  // Le premier médecin du cabinet devient le titulaire.
-  const doctor = await ctx.app.inject({
-    method: 'POST',
-    url: '/api/v1/doctors',
-    headers: as(admin),
-    payload: { firstName: 'Karim', lastName: 'Benali', specialty: 'Médecine générale', registrationNumber: 'TIT-001', timezone: TZ },
-  });
-  expect(doctor.json().isTitular).toBe(true);
-  titularDoctorId = doctor.json().id;
-  titular = await staffSession(ctx, 'doctor', titularDoctorId);
+  // Le médecin de l'installation : le titulaire, qui administre le cabinet.
+  ({ session: titular, doctorId: titularDoctorId } = await titularSession(ctx, TZ));
   today = localDate(NOW, TZ);
 });
 
@@ -60,20 +50,21 @@ const intern = (over: Record<string, unknown> = {}) => ({
   endsOn: addDays(today, 30),
   ...over,
 });
+/** Un autre médecin, non titulaire (le titulaire existe déjà). */
+const otherDoctor = () => seedDoctor(ctx.c.pool, TZ);
 const tryLogin = (email: string) => ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: PASSWORD } });
 
 describe('un seul médecin titulaire', () => {
   it('un second médecin créé n’est pas titulaire ; les patients ne voient que le titulaire', async () => {
-    const second = await post('/doctors', admin, { firstName: 'Omar', lastName: 'Tazi', specialty: 'Pédiatrie', registrationNumber: 'MED-777', timezone: TZ });
-    expect(second.json().isTitular).toBe(false);
+    const second = await otherDoctor();
+    expect((await get(`/doctors/${second}`, titular)).json().isTitular).toBe(false);
     const res = await ctx.app.inject({ method: 'GET', url: '/api/v1/public/doctors' });
     expect(res.json().data.map((d: { id: string }) => d.id)).toEqual([titularDoctorId]);
   });
 
   it('un médecin non titulaire sans accès en cours ne peut pas se connecter', async () => {
-    const other = (await post('/doctors', admin, { firstName: 'Omar', lastName: 'Tazi', specialty: 'Pédiatrie', registrationNumber: 'MED-778', timezone: TZ })).json().id;
-    const res = await post('/users', admin, { email: 'omar@cabinet.ma', password: PASSWORD, role: 'doctor', doctorId: other });
-    expect(res.statusCode).toBe(201);
+    const other = await otherDoctor();
+    await ctx.c.repositories.auth.createUser({ email: 'omar@cabinet.ma', passwordHash: await FAST_HASHER.hash(PASSWORD), role: 'doctor', doctorId: other });
     const denied = await tryLogin('omar@cabinet.ma');
     expect(denied.statusCode).toBe(403);
     expect(denied.json()).toMatchObject({ code: 'ACCESS_NOT_ACTIVE', message: 'Aucun accès au cabinet n’est ouvert pour ce compte.' });
@@ -162,11 +153,11 @@ describe('remplaçant', () => {
     await expect(ctx.c.pool.query(`UPDATE activity_log SET as_replacement = false`)).rejects.toThrow(/append-only/);
   });
 
-  it('journal : consulté par le titulaire et l’admin, ni par le remplaçant ni par le secrétariat', async () => {
+  it('journal : consulté par le titulaire, ni par le remplaçant ni par le secrétariat', async () => {
     const access = (await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }))).json();
     const rep = await login(ctx.app, 'salma@cabinet.ma');
     const secretary = await staffSession(ctx, 'secretary');
-    expect((await get(`/team/${access.id}/activity`, admin)).statusCode).toBe(200);
+    expect((await get(`/team/${access.id}/activity`, titular)).statusCode).toBe(200);
     expect((await get(`/team/${access.id}/activity`, rep)).statusCode).toBe(403);
     expect((await get(`/team/${access.id}/activity`, secretary)).statusCode).toBe(403);
     expect((await get(`/team/${randomUUID()}/activity`, titular)).statusCode).toBe(404);
@@ -210,7 +201,7 @@ describe('remplaçant', () => {
 
 describe('stagiaire', () => {
   async function internSession() {
-    await post('/team/interns', admin, intern({ email: 'yassine@cabinet.ma' }));
+    await post('/team/interns', titular, intern({ email: 'yassine@cabinet.ma' }));
     return login(ctx.app, 'yassine@cabinet.ma');
   }
 
@@ -263,17 +254,17 @@ describe('stagiaire', () => {
 });
 
 describe('gestion de l’équipe', () => {
-  it('titulaire et admin gèrent ; le secrétariat non', async () => {
+  it('le titulaire gère ; le secrétariat non', async () => {
     const secretary = await staffSession(ctx, 'secretary');
     expect((await get('/team', secretary)).statusCode).toBe(403);
     expect((await post('/team/interns', secretary, intern())).statusCode).toBe(403);
-    expect((await post('/team/interns', admin, intern())).statusCode).toBe(201);
+    expect((await post('/team/interns', titular, intern())).statusCode).toBe(201);
     const team = (await get('/team', titular)).json();
     expect(team.titular).toMatchObject({ id: titularDoctorId, lastName: 'Benali' });
     expect(team.accesses).toHaveLength(1);
   });
 
-  it('secrétariat permanent : listé dans l’équipe, son journal (ex. codes d’application générés) lisible par le titulaire et l’admin seulement', async () => {
+  it('secrétariat permanent : listé dans l’équipe, son journal (ex. codes d’application générés) lisible par le titulaire seulement', async () => {
     const secretary = await staffSession(ctx, 'secretary');
     const patient = await post('/patients', secretary, { firstName: 'Fatima', lastName: 'Zahra', birthDate: '1958-04-12', phone: '+212600000777' });
     expect((await post(`/patients/${patient.json().id}/invitations`, secretary)).statusCode).toBe(201);
@@ -286,10 +277,9 @@ describe('gestion de l’équipe', () => {
       ['invitation.created', 'Zahra'],
       ['patient.created', 'Zahra'],
     ]);
-    expect((await get(`/team/secretaries/${secretary.user.id}/activity`, admin)).statusCode).toBe(200);
     expect((await get(`/team/secretaries/${secretary.user.id}/activity`, secretary)).statusCode).toBe(403);
     // Uniquement des comptes du secrétariat : pas un patient, pas le médecin.
-    expect((await get(`/team/secretaries/${titular.user.id}/activity`, admin)).statusCode).toBe(404);
+    expect((await get(`/team/secretaries/${titular.user.id}/activity`, titular)).statusCode).toBe(404);
   });
 
   it('règles : fin avant début, plus d’un an, email déjà pris', async () => {
@@ -380,15 +370,16 @@ describe('le médecin gère son secrétariat', () => {
     expect((await post(`/team/secretaries/${ids[0]}/reactivate`, titular)).json().code).toBe('SECRETARY_LIMIT');
   });
 
-  it('réservé au titulaire et à l’administrateur : ni secrétaire, ni remplaçant ; un autre compte que le secrétariat → 404', async () => {
+  it('réservé au titulaire : ni secrétaire, ni remplaçant ; un autre compte que le secrétariat → 404', async () => {
     const desk = await staffSession(ctx, 'secretary');
     expect((await post('/team/secretaries', desk, secretary())).statusCode).toBe(403);
     const rep = replacement();
     await post('/team/replacements', titular, rep);
     const replacing = await login(ctx.app, rep.email);
     expect((await post('/team/secretaries', replacing, secretary())).statusCode).toBe(403);
-    expect((await post('/team/secretaries', admin, secretary())).statusCode).toBe(201);
+    expect((await post('/team/secretaries', titular, secretary())).statusCode).toBe(201);
     expect((await post(`/team/secretaries/${titular.user.id}/password`, titular, { password: 'Temporaire-2030!' })).statusCode).toBe(404);
-    expect((await post(`/team/secretaries/${admin.user.id}/deactivate`, titular)).statusCode).toBe(404);
+    expect((await post(`/team/secretaries/${desk.user.id}/deactivate`, titular)).statusCode).toBe(200);
+    expect((await post(`/team/secretaries/${titular.user.id}/deactivate`, titular)).statusCode).toBe(404);
   });
 });

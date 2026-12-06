@@ -27,20 +27,20 @@ export const appointmentTypesRoutes =
     }, async (req) => service.listFor(principalOf(req), req.query));
 
     app.post('/appointment-types', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: {
         tags: ['appointment-types'],
-        summary: 'Créer un soin avec son prix (médecin : ses soins ; admin : tout)',
+        summary: 'Créer un soin avec son prix (le médecin crée ses propres soins)',
         body: CreateAppointmentTypeRequest,
         response: { 201: AppointmentTypeDto, ...errors },
       },
     }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req))));
 
     app.patch('/appointment-types/:id', {
-      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('doctor')],
       schema: {
         tags: ['appointment-types'],
-        summary: 'Modifier un soin (médecin : ses soins ; admin : tout)',
+        summary: 'Modifier un soin (médecin : ses soins ; titulaire : aussi les motifs communs)',
         params: IdParams,
         body: UpdateAppointmentTypeRequest,
         response: { 200: AppointmentTypeDto, ...errors },

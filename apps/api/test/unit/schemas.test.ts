@@ -7,7 +7,6 @@ import {
   BookAppointmentRequest,
   CreateAppointmentTypeRequest,
   CreatePatientRequest,
-  CreateStaffUserRequest,
   GenerateSlotsRequest,
   ListPatientsQuery,
   PersonName,
@@ -57,18 +56,6 @@ describe('CreatePatientRequest', () => {
   it('rejette une date de naissance future ou trop ancienne', () => {
     expect(CreatePatientRequest.safeParse({ ...base, birthDate: '2999-01-01' }).success).toBe(false);
     expect(CreatePatientRequest.safeParse({ ...base, birthDate: '1899-12-31' }).success).toBe(false);
-  });
-});
-
-describe('CreateStaffUserRequest', () => {
-  const base = { email: 'doc@cura.test', password: 'a-very-long-password' };
-  it('exige doctorId pour un médecin, l’interdit pour les autres rôles', () => {
-    expect(CreateStaffUserRequest.safeParse({ ...base, role: 'doctor' }).success).toBe(false);
-    expect(CreateStaffUserRequest.safeParse({ ...base, role: 'doctor', doctorId: uuid }).success).toBe(true);
-    expect(CreateStaffUserRequest.safeParse({ ...base, role: 'secretary', doctorId: uuid }).success).toBe(false);
-  });
-  it('impose 12 caractères minimum', () => {
-    expect(CreateStaffUserRequest.safeParse({ ...base, password: 'short', role: 'admin' }).success).toBe(false);
   });
 });
 

@@ -79,10 +79,10 @@ describe('accès', () => {
     expect(rows[0].actor_role).toBe('doctor');
   });
 
-  it('la secrétaire et l’admin n’y ont PAS accès (403, refus journalisé), ni en lecture ni en écriture', async () => {
+  it('la secrétaire n’y a PAS accès (403, refus journalisé), ni en lecture ni en écriture', async () => {
     const pid = patient.user.patientId!;
     await put(patient, pid, profile);
-    for (const role of ['secretary', 'admin'] as const) {
+    for (const role of ['secretary'] as const) {
       const staff = await staffSession(ctx, role);
       const read = await get(staff, pid);
       expect(read.statusCode).toBe(403);

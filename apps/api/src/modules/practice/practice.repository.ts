@@ -16,7 +16,7 @@ export class PracticeRepository {
   async get(db: Db = this.pool, opts: { lock?: boolean } = {}): Promise<PracticeRow> {
     const { rows } = await db.query<PracticeRow>(
       `SELECT name, installed_at AS "installedAt", setup_code_hash AS "setupCodeHash",
-              EXISTS (SELECT 1 FROM users WHERE role IN ('admin', 'doctor')) AS "hasStaff"
+              EXISTS (SELECT 1 FROM users WHERE role = 'doctor') AS "hasStaff"
          FROM practice ${opts.lock ? 'FOR UPDATE' : ''}`,
     );
     return rows[0]!;

@@ -120,7 +120,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const pushRepo = new PushRepository(pool);
   const push = overrides.push ?? (env.PUSH_ENABLED ? new ExpoPushSender(env.EXPO_PUSH_URL, env.EXPO_ACCESS_TOKEN) : new DisabledPushSender());
 
-  // Règle d'accès unique (patient : soi + proches ; médecin : son agenda ; secrétariat/admin : tout).
+  // Règle d'accès unique (patient : soi + proches ; médecin : son agenda ; secrétariat : tout).
   const access = new PatientAccess(familyRepo);
 
   // Sécurité
@@ -288,7 +288,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'documents' }),
       limits: { maxFileBytes: env.DOCUMENT_MAX_BYTES, quotaBytes: env.DOCUMENT_QUOTA_BYTES },
     }),
-    users: new UsersService({ tx, users: usersRepo, revocations, clock, logger: logger.child({ module: 'users' }) }),
+    users: new UsersService({ users: usersRepo }),
     team: new TeamService({
       tx,
       team: teamRepo,

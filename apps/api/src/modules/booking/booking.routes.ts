@@ -36,7 +36,7 @@ export const bookingRoutes =
     }, async (req) => service.hold(req.params.slotId, req.body.appointmentTypeId, principalOf(req).sub));
 
     app.post('/appointments', {
-      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'doctor')],
       schema: {
         tags: ['appointments'],
         summary: 'Réserver un créneau (201 créé · 200 rejeu idempotent · 409 + alternatives)',

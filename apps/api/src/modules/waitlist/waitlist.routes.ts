@@ -10,7 +10,7 @@ export const waitlistRoutes =
   (service: WaitlistService): FastifyPluginAsyncZod =>
   async (app) => {
     app.post('/waitlist', {
-      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'doctor')],
       schema: {
         tags: ['waitlist'],
         summary: 'Inscrire un dossier sur la liste d’attente d’un médecin (patient : lui-même ou un proche)',
@@ -20,7 +20,7 @@ export const waitlistRoutes =
     }, async (req, reply) => reply.code(201).send(await service.create(req.body, principalOf(req))));
 
     app.get('/waitlist', {
-      onRequest: [app.authenticate, app.authorize('secretary', 'admin', 'doctor', 'intern')],
+      onRequest: [app.authenticate, app.authorize('secretary', 'doctor', 'intern')],
       schema: {
         tags: ['waitlist'],
         summary: 'Liste d’attente d’un médecin, dans l’ordre où les inscrits seront prévenus',
@@ -39,7 +39,7 @@ export const waitlistRoutes =
     }, async (req) => ({ data: await service.listMine(principalOf(req)) }));
 
     app.delete('/waitlist/:id', {
-      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'admin', 'doctor')],
+      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'doctor')],
       schema: {
         tags: ['waitlist'],
         summary: 'Retirer une inscription (une place proposée passe au suivant)',

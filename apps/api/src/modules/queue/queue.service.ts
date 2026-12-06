@@ -64,7 +64,7 @@ export class QueueService {
   ) {}
 
   async forDoctor(doctorId: string, principal: AuthPrincipal): Promise<QueueDto> {
-    // Un médecin ne consulte que SA file ; secrétariat et admin toutes.
+    // Un médecin ne consulte que SA file ; le secrétariat toutes.
     if (principal.role === 'doctor' && principal.did !== doctorId) throw new ForbiddenError('Vous ne pouvez consulter que votre propre file');
 
     const now = this.clock.now();

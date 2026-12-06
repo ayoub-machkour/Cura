@@ -3,7 +3,7 @@
  *
  *  - patient    : son propre dossier + les proches rattachés à son compte famille ;
  *  - médecin    : les dossiers du cabinet ; pour agir sur un RDV, uniquement ceux de SON agenda ;
- *  - secrétariat / admin : tout le cabinet ;
+ *  - secrétariat : tout le cabinet ;
  *  - stagiaire  : consultation (agenda, file, dossiers) ; ses actions sont bornées par les routes.
  *
  * Hors périmètre, les appelants répondent 404 : on ne révèle pas l'existence d'une donnée.
@@ -28,7 +28,7 @@ export class PatientAccess {
 
   /**
    * Données de santé (profil médical) : le MÉDECIN et le patient (ou le proche qui gère son dossier).
-   * Ni le secrétariat (personnel qui change) ni l'admin (rôle technique) : moindre privilège.
+   * Pas le secrétariat (personnel qui change) : moindre privilège.
    * Le STAGIAIRE lit (formation), sans jamais modifier.
    * Retourne 'forbidden' pour un rôle non habilité (403 assumé), 'hidden' hors périmètre (404).
    */
@@ -41,7 +41,6 @@ export class PatientAccess {
       case 'patient':
         return (await this.canAccessPatient(principal, patientId)) ? 'allowed' : 'hidden';
       case 'secretary':
-      case 'admin':
         return 'forbidden';
     }
   }
@@ -53,7 +52,6 @@ export class PatientAccess {
       case 'doctor':
         return principal.did !== null && appt.doctorId === principal.did;
       case 'secretary':
-      case 'admin':
       case 'intern':
         return true;
     }

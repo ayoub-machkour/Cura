@@ -153,7 +153,7 @@ export async function login(app: App, email: string, password = PASSWORD): Promi
 /** Crée un compte du personnel directement en base, puis ouvre une session. */
 export async function staffSession(
   ctx: TestContext,
-  role: 'admin' | 'secretary' | 'doctor',
+  role: 'secretary' | 'doctor',
   doctorId?: string,
 ): Promise<Session> {
   const email = `${role}-${randomUUID().slice(0, 8)}@cura.test`;
@@ -195,6 +195,20 @@ export async function seedDoctor(pool: Pool, timezone = 'Africa/Casablanca'): Pr
     [`REG-${randomUUID().slice(0, 8)}`, timezone],
   );
   return rows[0]!.id;
+}
+
+/**
+ * Médecin titulaire du cabinet (celui créé par l'installation : il administre le cabinet) et sa
+ * session. Le premier médecin titulaire de la base ; un autre médecin créé ensuite ne l'est pas.
+ */
+export async function titularSession(ctx: TestContext, timezone = 'Africa/Casablanca'): Promise<{ session: Session; doctorId: string }> {
+  const { rows } = await ctx.c.pool.query<{ id: string }>(
+    `INSERT INTO doctors (first_name, last_name, specialty, registration_number, timezone, is_titular)
+     VALUES ('Karim', 'Benali', 'Médecine générale', $1, $2, NOT EXISTS (SELECT 1 FROM doctors WHERE is_titular)) RETURNING id`,
+    [`TIT-${randomUUID().slice(0, 8)}`, timezone],
+  );
+  const doctorId = rows[0]!.id;
+  return { session: await staffSession(ctx, 'doctor', doctorId), doctorId };
 }
 
 export async function seedAppointmentType(pool: Pool, durationMinutes = 20): Promise<string> {

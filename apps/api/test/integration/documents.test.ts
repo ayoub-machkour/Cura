@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { addDays, localDate } from '@cura/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as, createTestContext, login, PASSWORD, registerPatient, resetState, type Session, staffSession, type TestContext } from './helpers';
+import { as, createTestContext, login, PASSWORD, registerPatient, resetState, type Session, staffSession, type TestContext, titularSession } from './helpers';
 
 let ctx: TestContext;
 let patient: Session;
@@ -222,16 +222,14 @@ describe('notifications de documents', () => {
     expect(await notes(doctor)).toEqual([]);
   });
 
-  it('document du patient → les soignants sont prévenus, jamais le secrétariat ni l’administration (donnée de santé)', async () => {
+  it('document du patient → les soignants sont prévenus, jamais le secrétariat (donnée de santé)', async () => {
     const doctor = await doctorSession();
     const doc = (await upload(ctx, patient, pid, PDF, 'application/pdf', { ...META, category: 'lab_result' })).json();
     expect(await notes(doctor)).toEqual([expect.objectContaining({ kind: 'document_added_by_patient', document: { id: doc.id, category: 'lab_result' } })]);
     expect(await notes(patient)).toEqual([]);
-    for (const role of ['secretary', 'admin'] as const) {
-      const staff = await staffSession(ctx, role);
-      expect(await notes(staff)).toEqual([]);
-      expect((await call(staff, 'GET', '/notifications/unread-count')).json()).toEqual({ count: 0 });
-    }
+    const staff = await staffSession(ctx, 'secretary');
+    expect(await notes(staff)).toEqual([]);
+    expect((await call(staff, 'GET', '/notifications/unread-count')).json()).toEqual({ count: 0 });
   });
 
   it('document supprimé : sa notification disparaît aussi', async () => {
@@ -268,31 +266,22 @@ describe('accès', () => {
     expect((await call(stranger, 'GET', `/patients/${stranger.user.patientId}/documents/${doc.id}/file`)).statusCode).toBe(404);
   });
 
-  it('secrétariat et admin : jamais (403) ; stagiaire : lecture seule ; sans session : 401', async () => {
+  it('secrétariat : jamais (403) ; stagiaire : lecture seule ; sans session : 401', async () => {
     const doc = (await upload(ctx, patient, pid, PDF)).json();
-    for (const role of ['secretary', 'admin'] as const) {
-      const staff = await staffSession(ctx, role);
-      expect((await call(staff, 'GET', `/patients/${pid}/documents`)).statusCode).toBe(403);
-      const file = await call(staff, 'GET', `/patients/${pid}/documents/${doc.id}/file`);
-      expect(file.statusCode).toBe(403);
-      expect(file.body).not.toContain('%PDF');
-      expect((await upload(ctx, staff, pid, PDF)).statusCode).toBe(403);
-    }
+    const staff = await staffSession(ctx, 'secretary');
+    expect((await call(staff, 'GET', `/patients/${pid}/documents`)).statusCode).toBe(403);
+    const file = await call(staff, 'GET', `/patients/${pid}/documents/${doc.id}/file`);
+    expect(file.statusCode).toBe(403);
+    expect(file.body).not.toContain('%PDF');
+    expect((await upload(ctx, staff, pid, PDF)).statusCode).toBe(403);
 
-    const admin = await staffSession(ctx, 'admin');
     const tz = 'Africa/Casablanca';
-    await call(admin, 'GET', '/doctors'); // la session admin est valide
-    await ctx.app.inject({
-      method: 'POST',
-      url: '/api/v1/doctors',
-      headers: as(admin),
-      payload: { firstName: 'Karim', lastName: 'Benali', specialty: 'Médecine générale', registrationNumber: 'TIT-001', timezone: tz },
-    });
+    const { session: titular } = await titularSession(ctx, tz);
     const today = localDate(new Date(), tz);
     await ctx.app.inject({
       method: 'POST',
       url: '/api/v1/team/interns',
-      headers: as(admin),
+      headers: as(titular),
       payload: { firstName: 'Yassine', lastName: 'Idrissi', email: 'yassine@cabinet.ma', password: PASSWORD, startsOn: today, endsOn: addDays(today, 30) },
     });
     const intern = await login(ctx.app, 'yassine@cabinet.ma');

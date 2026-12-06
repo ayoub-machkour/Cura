@@ -30,12 +30,12 @@ export const practiceRoutes =
     });
 
     app.get('/practice', {
-      onRequest: [app.authenticate, app.authorize('doctor', 'admin', 'secretary', 'intern')],
+      onRequest: [app.authenticate, app.authorize('doctor', 'secretary', 'intern')],
       schema: { tags: ['practice'], summary: 'Nom du cabinet', response: { 200: PracticeDto, ...errors } },
     }, async () => service.get());
 
     app.put('/practice', {
-      onRequest: [app.authenticate, app.authorize('doctor', 'admin')],
-      schema: { tags: ['practice'], summary: 'Renommer le cabinet (titulaire ou admin)', body: UpdatePracticeRequest, response: { 200: PracticeDto, ...errors } },
+      onRequest: [app.authenticate, app.authorize('doctor')],
+      schema: { tags: ['practice'], summary: 'Renommer le cabinet (médecin titulaire)', body: UpdatePracticeRequest, response: { 200: PracticeDto, ...errors } },
     }, async (req) => service.rename(req.body.name, principalOf(req)));
   };

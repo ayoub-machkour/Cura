@@ -1,6 +1,6 @@
 /**
  * Profil médical : groupe sanguin, contact d'urgence, notes (le reste est dans le profil santé).
- * Accès : le MÉDECIN et le patient (ou le proche qui gère son dossier). Pas le secrétariat ni l'admin.
+ * Accès : le MÉDECIN et le patient (ou le proche qui gère son dossier). Pas le secrétariat.
  * Chaque modification est tracée (champs modifiés, auteur, date) ; les valeurs ne sont jamais loggées.
  */
 import { isDeepStrictEqual } from 'node:util';

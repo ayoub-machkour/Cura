@@ -85,8 +85,8 @@ describe('validation des entrées (Zod) et format d’erreur', () => {
   });
 
   it('rejette un paramètre de route non-UUID', async () => {
-    const admin = await staffSession(ctx, 'admin');
-    const res = await ctx.app.inject({ method: 'GET', url: "/api/v1/patients/1' OR '1'='1", headers: as(admin) });
+    const secretary = await staffSession(ctx, 'secretary');
+    const res = await ctx.app.inject({ method: 'GET', url: "/api/v1/patients/1' OR '1'='1", headers: as(secretary) });
     expect(res.statusCode).toBe(400);
   });
 
@@ -141,7 +141,7 @@ describe('RBAC', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('un secrétaire ne peut pas créer de médecin (admin seulement)', async () => {
+  it('aucune route ne crée de médecin (installation et équipe seulement)', async () => {
     const secretary = await staffSession(ctx, 'secretary');
     const res = await ctx.app.inject({
       method: 'POST',
@@ -149,7 +149,7 @@ describe('RBAC', () => {
       headers: as(secretary),
       payload: { firstName: 'A', lastName: 'B', specialty: 'Cardiologie', registrationNumber: 'REG-1' },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(404);
   });
 });
 

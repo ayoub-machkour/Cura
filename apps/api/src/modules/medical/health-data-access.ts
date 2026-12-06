@@ -2,7 +2,7 @@
  * Accès aux DONNÉES DE SANTÉ d'un dossier (profil médical et profil santé), règle unique :
  *  - médecin : lecture et écriture ; stagiaire : lecture seule ;
  *  - patient : son dossier et ceux des proches qu'il gère ;
- *  - secrétariat, administration : jamais.
+ *  - secrétariat : jamais.
  * Rôle non habilité → 403 ; dossier hors périmètre ou inexistant → 404 (son existence n'est pas révélée).
  */
 import { ForbiddenError, NotFoundError } from '../../common/errors';
