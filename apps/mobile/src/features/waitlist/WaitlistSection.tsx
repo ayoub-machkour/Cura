@@ -96,10 +96,8 @@ function EntryCard({ entry }: { entry: WaitlistEntryDto }) {
     ]);
   return (
     <Card>
-      <AppText>
-        {[who, t.waitlist.entry(doctor.label, t.waitlist.range(day(entry.fromDate), day(entry.toDate)))].filter(Boolean).join(' · ')}
-      </AppText>
-      <AppText variant="muted">{`${t.waitlist.periods[entry.dayPeriod]} · ${t.waitlist.position(entry.position)}`}</AppText>
+      <AppText variant="label">{[doctor.label, who].filter(Boolean).join(' · ')}</AppText>
+      <AppText>{t.waitlist.standing(entry.position, entry.dayPeriod, day(entry.fromDate), day(entry.toDate))}</AppText>
       <Button title={t.waitlist.leave} variant="ghost" loading={leave.isPending} onPress={confirmLeave} />
     </Card>
   );

@@ -178,9 +178,13 @@ export const ar: Messages = {
     joinedDetail: 'غادي نعلموك ملي تخوى شي بلاصة. خلي الإشعارات مفعلة.',
     back: 'رجع للصفحة الرئيسية',
     mine: 'لائحة الانتظار',
-    entry: (doctor: string, range: string) => `${doctor} · ${range}`,
-    range: (from: string, to: string) => (from === to ? `نهار ${from}` : `من ${from} حتى ${to}`),
-    position: (n: number) => (n === 1 ? 'نتا اللول اللي غادي يتعلم' : `الرقم ${n} فاللائحة`),
+    standing: (n: number, period: 'any' | 'morning' | 'afternoon', from: string, to: string) => {
+      const days = from === to ? `نهار ${from}` : `فالمدة من ${from} حتى ${to}`;
+      const part = { morning: 'الصباح', afternoon: 'العشية' } as const;
+      const when = period === 'any' ? days : from === to ? `${part[period]} ديال نهار ${from}` : `${part[period]}، ${days}`;
+      if (n > 1) return `نتا الرقم ${n} فاللائحة، ${when}.`;
+      return period === 'any' ? `نتا اللول اللي غيجيه الخبار إلا ماجاش شي حد ${when}.` : `نتا اللول اللي غيجيه الخبار ${when}.`;
+    },
     leave: 'خرج من اللائحة',
     leaveConfirm: 'تخرج من لائحة الانتظار؟',
     offerTitle: 'تخوات بلاصة',

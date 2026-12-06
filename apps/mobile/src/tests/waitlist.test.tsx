@@ -1,3 +1,4 @@
+import { ar } from '@/i18n/ar';
 import { addDays, localDate, type WaitlistEntryDto } from '@cura/shared';
 import { screen, userEvent } from '@testing-library/react-native';
 import { fakeApi, nativeSession, PATIENT_USER } from '@/test/fake-api';
@@ -106,9 +107,18 @@ describe('liste d’attente', () => {
     expect(booked).toMatchObject({ slotId: offered.offer!.slotId, appointmentTypeId: SERVICE.id });
   });
 
-  it('inscription en cours : rang affiché, on peut quitter la liste', async () => {
+  it('inscription en cours : une phrase claire (rang, moment, jours), on peut quitter la liste', async () => {
     await renderApp({ api: api([{ ...ENTRY, position: 2 }]), refreshToken: 'saved-refresh-token-0001' });
-    expect(await screen.findByText('Toute la journée · 2e sur la liste')).toBeOnTheScreen();
+    expect(await screen.findByText(/^Vous êtes 2e sur la liste, du \d{2}\/\d{2} au \d{2}\/\d{2}\.$/)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Quitter la liste' })).toBeOnTheScreen();
+  });
+});
+
+describe('phrase de la carte, en darija', () => {
+  it('premier sur la liste : le moment de la journée et le jour, ou la période', () => {
+    expect(ar.waitlist.standing(1, 'afternoon', '21/06', '21/06')).toBe('نتا اللول اللي غيجيه الخبار العشية ديال نهار 21/06.');
+    expect(ar.waitlist.standing(1, 'morning', '21/06', '21/06')).toBe('نتا اللول اللي غيجيه الخبار الصباح ديال نهار 21/06.');
+    expect(ar.waitlist.standing(1, 'any', '21/06', '25/06')).toBe('نتا اللول اللي غيجيه الخبار إلا ماجاش شي حد فالمدة من 21/06 حتى 25/06.');
+    expect(ar.waitlist.standing(3, 'morning', '21/06', '25/06')).toBe('نتا الرقم 3 فاللائحة، الصباح، فالمدة من 21/06 حتى 25/06.');
   });
 });

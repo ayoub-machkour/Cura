@@ -186,9 +186,13 @@ export const fr = {
     joinedDetail: 'Nous vous préviendrons dès qu’une place se libère. Gardez les notifications activées.',
     back: 'Revenir à l’accueil',
     mine: 'Liste d’attente',
-    entry: (doctor: string, range: string) => `${doctor} · ${range}`,
-    range: (from: string, to: string) => (from === to ? `le ${from}` : `du ${from} au ${to}`),
-    position: (n: number) => (n === 1 ? 'Vous êtes le prochain prévenu' : `${n}e sur la liste`),
+    /** Une seule phrase claire : le rang, le moment de la journée et les jours. */
+    standing: (n: number, period: 'any' | 'morning' | 'afternoon', from: string, to: string) => {
+      const days = from === to ? `le ${from}` : `du ${from} au ${to}`;
+      const part = { morning: 'le matin', afternoon: 'l’après-midi' } as const;
+      const when = period === 'any' ? days : from === to ? `${part[period]} du ${from}` : `${part[period]}, ${days}`;
+      return n === 1 ? `Vous serez le premier prévenu si une place se libère ${when}.` : `Vous êtes ${n}e sur la liste, ${when}.`;
+    },
     leave: 'Quitter la liste',
     leaveConfirm: 'Quitter la liste d’attente ?',
     offerTitle: 'Une place s’est libérée',
