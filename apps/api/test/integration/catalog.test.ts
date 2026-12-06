@@ -90,6 +90,16 @@ describe('appointment-types', () => {
     expect(res.json()).toMatchObject({ code: 'CONSULT', bookableOnline: true, isActive: true, defaultPriceCents: 25000 });
   });
 
+  it('POST sans code : généré à partir du nom (accents retirés), suffixé s’il est pris, SOIN pour un nom en arabe', async () => {
+    const create = async (label: string, code?: string) =>
+      (await post('/api/v1/appointment-types', admin, { ...typeBody, code, label })).json();
+    expect((await create('Détartrage complet')).code).toBe('DETARTRAGE_COMPLET');
+    await create('Pose', 'POSE_DENTAIRE');
+    expect((await create('Pose dentaire')).code).toBe('POSE_DENTAIRE_2');
+    expect((await create('تنظيف الأسنان')).code).toBe('SOIN');
+    expect((await create('فحص عام')).code).toBe('SOIN_2');
+  });
+
   it('POST 409 sur un code existant, 400 sur une charge invalide, 403 hors admin', async () => {
     await post('/api/v1/appointment-types', admin, typeBody);
     const dup = await post('/api/v1/appointment-types', admin, { ...typeBody, label: 'Autre' });

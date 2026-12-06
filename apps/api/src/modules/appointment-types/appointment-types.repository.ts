@@ -33,7 +33,19 @@ const UPDATABLE: Record<keyof UpdateAppointmentTypeRequest, string> = {
 export class AppointmentTypesRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(input: Omit<CreateAppointmentTypeRequest, 'doctorId'> & { doctorId: string | null }, db: Db = this.pool): Promise<AppointmentTypeRecord> {
+  /** Codes déjà pris chez ce médecin (ou parmi les motifs communs) qui commencent par `prefix`. */
+  async codesStartingWith(prefix: string, doctorId: string | null, db: Db = this.pool): Promise<Set<string>> {
+    const { rows } = await db.query<{ code: string }>(
+      `SELECT code FROM appointment_types WHERE doctor_id IS NOT DISTINCT FROM $1 AND starts_with(code, $2)`,
+      [doctorId, prefix],
+    );
+    return new Set(rows.map((r) => r.code));
+  }
+
+  async create(
+    input: Omit<CreateAppointmentTypeRequest, 'doctorId' | 'code'> & { code: string; doctorId: string | null },
+    db: Db = this.pool,
+  ): Promise<AppointmentTypeRecord> {
     try {
       const { rows } = await db.query<AppointmentTypeRecord>(
         `INSERT INTO appointment_types (code, label, duration_minutes, color_hex, bookable_online, default_price_cents, doctor_id)

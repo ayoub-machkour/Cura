@@ -155,7 +155,7 @@ describe('médecins et motifs', () => {
   ])('motif · %s', async (_label, t, expected) => {
     expect(zodAccepts(CreateAppointmentTypeRequest, t)).toBe(expected);
     const normalized = expected ? CreateAppointmentTypeRequest.parse(t) : t;
-    expect(await insertType({ ...t, code: normalized.code })).toBe(expected);
+    expect(await insertType({ ...t, code: normalized.code ?? t.code })).toBe(expected);
   });
 });
 

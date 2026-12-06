@@ -7,7 +7,7 @@ import type { AppointmentTypeDto, CreateAppointmentTypeRequest, ListAppointmentT
 import { ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { decodeCursor, GroupLabelIdCursor, toPage } from '../../common/pagination';
 import type { AuthPrincipal } from '../../common/security/tokens';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from './appointment-types.repository';
@@ -27,7 +27,8 @@ export class AppointmentTypesService {
     }
     await this.assertLabelFree(input.label, doctorId);
     const type = await this.deps.tx.run(async (db) => {
-      const created = await this.deps.repo.create({ ...input, doctorId }, db);
+      const code = input.code ?? (await this.freeCode(input.label, doctorId, db));
+      const created = await this.deps.repo.create({ ...input, code, doctorId }, db);
       await this.deps.activity.record(principal, 'care.created', { subjectId: created.id }, db);
       return created;
     });
@@ -54,6 +55,17 @@ export class AppointmentTypesService {
     return type;
   }
 
+  /** Code interne tiré du nom (« Détartrage complet » → DETARTRAGE_COMPLET), suffixé s'il est déjà pris. */
+  private async freeCode(label: string, doctorId: string | null, db: Db): Promise<string> {
+    const base = codeFromLabel(label);
+    const taken = await this.deps.repo.codesStartingWith(base, doctorId, db);
+    if (!taken.has(base)) return base;
+    for (let n = 2; ; n++) {
+      const candidate = `${base.slice(0, 32 - String(n).length - 1)}_${n}`;
+      if (!taken.has(candidate)) return candidate;
+    }
+  }
+
   /** Deux soins actifs du même nom chez un médecin : le patient ne saurait pas lequel choisir. */
   private async assertLabelFree(label: string, doctorId: string | null, excludeId?: string): Promise<void> {
     if (await this.deps.repo.findActiveLabelConflict(label, doctorId, excludeId)) {
@@ -76,4 +88,17 @@ export class AppointmentTypesService {
     });
     return toPage(rows, query.limit, ({ sortGroup: _g, ...type }) => type, (r) => [r.sortGroup, r.label, r.id]);
   }
+}
+
+/** Lettres latines sans accents, chiffres et `_` (2 à 32 caractères). Nom sans lettre latine → SOIN. */
+export function codeFromLabel(label: string): string {
+  const slug = label
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 28)
+    .replace(/_+$/, '');
+  return slug.length >= 2 ? slug : 'SOIN';
 }

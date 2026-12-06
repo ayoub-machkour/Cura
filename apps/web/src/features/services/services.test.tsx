@@ -45,7 +45,7 @@ describe('soins et tarifs', () => {
     expect(screen.queryByRole('button', { name: 'Modifier Consultation' })).not.toBeInTheDocument();
   });
 
-  it('création : tarif saisi en dirhams envoyé en centimes, code normalisé, médecin sans choix de portée', async () => {
+  it('création : tarif saisi en dirhams envoyé en centimes, pas de code à saisir (généré par l’API), médecin sans choix de portée', async () => {
     let body: unknown;
     const { user } = renderApp('/soins', {
       user: USERS.doctor,
@@ -60,8 +60,8 @@ describe('soins et tarifs', () => {
     await user.click(await screen.findByRole('button', { name: 'Nouveau soin' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('combobox', { name: 'Portée' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/^Code/)).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/^Libellé/), 'Suivi grossesse');
-    await user.type(within(dialog).getByLabelText(/^Code/), 'suivi_g');
     await user.clear(within(dialog).getByLabelText(/^Durée/));
     await user.type(within(dialog).getByLabelText(/^Durée/), '30');
     await user.type(within(dialog).getByLabelText(/^Tarif/), '350,50');
@@ -69,7 +69,6 @@ describe('soins et tarifs', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(body).toEqual({
-      code: 'SUIVI_G',
       label: 'Suivi grossesse',
       durationMinutes: 30,
       colorHex: '#0f766e',
@@ -84,7 +83,6 @@ describe('soins et tarifs', () => {
     await user.click(await screen.findByRole('button', { name: 'Nouveau soin' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(/^Libellé/), 'Test');
-    await user.type(within(dialog).getByLabelText(/^Code/), 'TEST');
     await user.clear(within(dialog).getByLabelText(/^Durée/));
     await user.type(within(dialog).getByLabelText(/^Durée/), '22');
     await user.type(within(dialog).getByLabelText(/^Tarif/), '12,345');
@@ -114,13 +112,12 @@ describe('soins et tarifs', () => {
     await user.type(label, '0'.repeat(110));
     expect(label).toHaveValue('0'.repeat(60));
     expect(within(dialog).getByText('60 / 60')).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(/^Code/), 'ZERO');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le soin' }));
     expect(await within(dialog).findByText('Le nom doit contenir des lettres')).toBeInTheDocument();
     expect(posted).toBe(false);
   });
 
-  it('admin : peut créer un motif commun au cabinet ; code déjà pris → message de l’API', async () => {
+  it('admin : peut créer un motif commun au cabinet ; nom déjà pris → message de l’API', async () => {
     let body: Record<string, unknown> | undefined;
     const { user } = renderApp('/soins', {
       user: USERS.admin,
@@ -128,17 +125,16 @@ describe('soins et tarifs', () => {
         list(),
         http.post(api('/appointment-types'), async ({ request }) => {
           body = (await request.json()) as Record<string, unknown>;
-          return HttpResponse.json({ code: 'CODE_TAKEN', message: 'Ce code de soin existe déjà pour ce médecin' }, { status: 409 });
+          return HttpResponse.json({ code: 'LABEL_TAKEN', message: 'Un soin « Certificat médical » est déjà proposé.' }, { status: 409 });
         }),
       ],
     });
     await user.click(await screen.findByRole('button', { name: 'Nouveau soin' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(/^Libellé/), 'Certificat médical');
-    await user.type(within(dialog).getByLabelText(/^Code/), 'CERTIF');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Portée' }), '');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le soin' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Ce code de soin existe déjà');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('est déjà proposé');
     expect(body).not.toHaveProperty('doctorId');
   });
 

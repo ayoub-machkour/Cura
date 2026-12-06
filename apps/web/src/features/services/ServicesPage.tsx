@@ -67,7 +67,6 @@ function Services({ doctor }: { doctor: DoctorDto }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-medium">{t.label}</p>
-                    <span className="font-mono text-xs text-ink-subtle">{t.code}</span>
                     {t.doctorId === null && <Badge>Commun au cabinet</Badge>}
                     {!t.bookableOnline && <Badge tone="warning">Au cabinet uniquement</Badge>}
                     {!t.isActive && <Badge tone="danger">Désactivé</Badge>}
@@ -110,7 +109,6 @@ function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () =
   });
   const form = useZodForm(CreateAppointmentTypeRequest, {
     defaultValues: {
-      code: '',
       label: '',
       durationMinutes: 20,
       colorHex: '#0f766e',
@@ -132,18 +130,7 @@ function CreateServiceForm({ doctor, onDone }: { doctor: DoctorDto; onDone: () =
         onDone();
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-        <TextField name="label" label="Libellé" placeholder="ex. Consultation de suivi" hint={LABEL_HINT} required />
-        <TextField
-          name="code"
-          label="Code"
-          placeholder="ex. SUIVI"
-          hint="Majuscules, chiffres, _"
-          className="uppercase"
-          maxLength={32}
-          required
-        />
-      </div>
+      <TextField name="label" label="Libellé" placeholder="ex. Consultation de suivi" hint={LABEL_HINT} required />
       <ServiceSharedFields />
       {user.role === 'admin' && <SelectField name="doctorId" label="Portée" options={scopeOptions} />}
       <FormActions onCancel={onDone} submitting={form.formState.isSubmitting} label="Créer le soin" />

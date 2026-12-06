@@ -27,11 +27,13 @@ const CareLabel = safeText(LIMITS.appointmentTypeLabel.max).pipe(
 );
 
 export const CreateAppointmentTypeRequest = z.object({
+  /** Identifiant technique interne. Facultatif : généré à partir du nom s'il est absent. */
   code: z
     .string()
     .trim()
     .toUpperCase()
-    .regex(PATTERNS.appointmentTypeCode.js, "Code en MAJUSCULES, chiffres, _"),
+    .regex(PATTERNS.appointmentTypeCode.js, "Code en MAJUSCULES, chiffres, _")
+    .optional(),
   label: CareLabel,
   durationMinutes: Duration,
   colorHex: HexColor,
