@@ -162,7 +162,8 @@ export class BookingService {
       const created = await tx.run(
         async (db) => {
           const slot = await slots.lockForBooking(cmd.slotId, db); // ⟵ point de sérialisation
-          if (!slot) throw new NotFoundError('Créneau');
+          // Retiré à l'instant par le cabinet : même réponse qu'une place prise (alternatives proposées).
+          if (!slot) throw new SlotUnavailableError(cmd.slotId, 'REMOVED');
           if (slot.status !== 'open') throw new SlotUnavailableError(slot.id, 'BLOCKED');
           if (cmd.source === 'mobile') {
             if (!slot.onlineBookable) throw new SlotUnavailableError(slot.id, 'NOT_ONLINE_BOOKABLE');

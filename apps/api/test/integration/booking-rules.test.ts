@@ -61,8 +61,10 @@ async function slotAt(minutesFromNow: number, online = true): Promise<string> {
 }
 
 describe('POST /appointments · règles métier', () => {
-  it('404 : créneau inconnu, motif inconnu, motif désactivé', async () => {
-    expect((await book(patient, { slotId: UNKNOWN })).statusCode).toBe(404);
+  it('créneau qui n’existe plus (retiré par le cabinet) : 409 comme une place prise ; 404 : motif inconnu ou désactivé', async () => {
+    const gone = await book(patient, { slotId: UNKNOWN });
+    expect(gone.statusCode).toBe(409);
+    expect(gone.json()).toMatchObject({ code: 'SLOT_UNAVAILABLE', reason: 'REMOVED', message: 'Ce créneau n’est plus disponible.' });
     expect((await book(patient, { slotId: slots[0], appointmentTypeId: UNKNOWN })).statusCode).toBe(404);
     await sql(`UPDATE appointment_types SET is_active = false WHERE id = $1`, [typeId]);
     expect((await book(patient, { slotId: slots[0] })).statusCode).toBe(404);

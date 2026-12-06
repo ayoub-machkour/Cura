@@ -121,6 +121,8 @@ export const SlotUnavailableReason = z.enum([
   "BLOCKED",
   "NOT_ONLINE_BOOKABLE",
   "TOO_LATE",
+  /** Retiré par le cabinet (nouveaux horaires, congé, jour férié) pendant que le patient le choisissait. */
+  "REMOVED",
 ]);
 export type SlotUnavailableReason = z.infer<typeof SlotUnavailableReason>;
 

@@ -135,8 +135,8 @@ describe('scénarios simultanés', () => {
     ]);
     const [closure, ...bookings] = results;
     expect(closure!.statusCode, closure!.body).toBe(201);
-    // 404 : le créneau venait d'être retiré par la fermeture.
-    expectOnly(bookings, [201, 404, 409, 422]);
+    // 409 : le créneau venait d'être retiré par la fermeture (SLOT_UNAVAILABLE, REMOVED).
+    expectOnly(bookings, [201, 409, 422]);
     // Celles refusées le sont parce que le cabinet est fermé (ou le créneau retiré).
     for (const b of bookings.filter((r) => r.statusCode === 422)) expect(b.json().code).toBe('PRACTICE_CLOSED');
 
