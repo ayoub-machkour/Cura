@@ -9,7 +9,15 @@
  */
 import { type DocumentMimeType, mimeFromFileName } from '@cura/shared';
 import * as DocumentPicker from 'expo-document-picker';
-import { cacheDirectory, deleteAsync, downloadAsync, FileSystemUploadType, getContentUriAsync, uploadAsync } from 'expo-file-system/legacy';
+import {
+  cacheDirectory,
+  deleteAsync,
+  downloadAsync,
+  FileSystemUploadType,
+  getContentUriAsync,
+  uploadAsync,
+  writeAsStringAsync,
+} from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
@@ -144,4 +152,18 @@ export async function openWithViewer(uri: string, mimeType: string, title: strin
 /** Partage explicite d'une image affichée (bouton « Partager » de la visionneuse). */
 export async function shareFile(uri: string, mimeType: string, title: string): Promise<void> {
   await Sharing.shareAsync(uri, { mimeType, dialogTitle: title, UTI: 'public.image' });
+}
+
+/**
+ * Partage d'un fichier texte produit par l'application (export de mes données) : écrit dans le cache,
+ * proposé au partage du téléphone (enregistrer, envoyer par email…), puis retiré du cache au retour.
+ */
+export async function shareTextFile(fileName: string, content: string, mimeType: string, title: string): Promise<void> {
+  const local = `${cacheDirectory}${fileName.replace(/[^\w.\-]+/g, '_')}`;
+  await writeAsStringAsync(local, content);
+  try {
+    await Sharing.shareAsync(local, { mimeType, dialogTitle: title, UTI: 'public.json' });
+  } finally {
+    await discardFile(local);
+  }
 }

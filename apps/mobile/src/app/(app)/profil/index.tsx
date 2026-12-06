@@ -1,10 +1,20 @@
-import { ageFrom, formatBirthDate, formatPhone, labelsFor, PATIENT_COVERAGES, type PatientDto, UpdateMyProfileRequest } from '@cura/shared';
+import {
+  ageFrom,
+  formatBirthDate,
+  formatDayLong,
+  formatPhone,
+  labelsFor,
+  PATIENT_COVERAGES,
+  type PatientDto,
+  UpdateMyProfileRequest,
+} from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppearanceSettings } from '@/features/appearance/AppearanceSettings';
 import { useMyRecord, useUpdateMyRecord } from '@/features/appointments/api';
 import { useFamily } from '@/features/booking/api';
+import { useDeletionStatus } from '@/features/privacy/api';
 import { LanguageSettings } from '@/features/language/LanguageSettings';
 import { PushSettings } from '@/features/push/PushSettings';
 import { useLocale, useT } from '@/i18n';
@@ -89,6 +99,7 @@ export default function Profile() {
       <PushSettings />
       <LanguageSettings />
       <AppearanceSettings />
+      <MyDataSummary />
 
       <Button
         title={t.profile.signOut}
@@ -114,6 +125,27 @@ function FamilySummary() {
         {members.length === 0 ? t.family.summaryNone : t.family.summary(members.map((m) => m.patient.firstName).join(', '))}
       </AppText>
       <Button title={t.family.manage} variant="secondary" onPress={() => router.push('/profil/famille')} />
+    </Card>
+  );
+}
+
+/** Mes données : accès à l'export et à la suppression ; une suppression prévue est rappelée ici. */
+function MyDataSummary() {
+  const t = useT();
+  const pending = useDeletionStatus().data?.pending;
+  return (
+    <Card>
+      <AppText variant="label">{t.privacy.title}</AppText>
+      {pending ? (
+        <Banner
+          tone="warning"
+          title={t.privacy.pendingTitle}
+          message={t.privacy.pending(formatDayLong(pending.dueAt, 'Africa/Casablanca'))}
+        />
+      ) : (
+        <AppText variant="muted">{t.privacy.summary}</AppText>
+      )}
+      <Button title={t.privacy.open} variant="secondary" onPress={() => router.push('/profil/mes-donnees')} />
     </Card>
   );
 }

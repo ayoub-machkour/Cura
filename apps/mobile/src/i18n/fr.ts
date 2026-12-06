@@ -351,6 +351,27 @@ export const fr = {
     removeYes: 'Oui, retirer',
     removed: (firstName: string) => `${firstName} est retiré(e) de votre compte.`,
   },
+  privacy: {
+    title: 'Mes données',
+    summary: 'Télécharger vos données ou supprimer votre compte.',
+    open: 'Mes données',
+    exportTitle: 'Télécharger mes données',
+    exportHint:
+      'Vos informations et celles des proches que vous gérez : identité, rendez-vous, santé, liste des documents. Un fichier à enregistrer ou à envoyer.',
+    exportButton: 'Télécharger',
+    exported: 'Vos données sont prêtes.',
+    deleteTitle: 'Supprimer mon compte',
+    deleteHint: (days: number) =>
+      `La suppression n’est pas immédiate : votre compte reste utilisable ${days} jours, et vous pouvez annuler à tout moment. Un email vous le confirme.`,
+    recordStays: 'Votre dossier médical reste au cabinet, qui a l’obligation de le conserver.',
+    deleteStart: 'Demander la suppression',
+    passwordLabel: 'Votre mot de passe, pour confirmer',
+    deleteConfirm: 'Confirmer la demande',
+    pendingTitle: 'Suppression du compte prévue',
+    pending: (date: string) => `Votre compte sera supprimé le ${date}. D’ici là, tout fonctionne normalement.`,
+    cancel: 'Annuler la suppression',
+    cancelled: 'La suppression est annulée. Votre compte est conservé.',
+  },
   push: {
     title: 'Rappels sur ce téléphone',
     on: 'Activés',

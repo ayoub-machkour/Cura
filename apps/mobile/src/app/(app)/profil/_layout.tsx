@@ -18,6 +18,7 @@ export default function ProfileLayout() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="famille" options={{ title: t.family.title }} />
+      <Stack.Screen name="mes-donnees" options={{ title: t.privacy.title }} />
     </Stack>
   );
 }
