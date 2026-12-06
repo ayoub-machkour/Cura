@@ -71,6 +71,7 @@ import { UsersRepository } from './modules/users/users.repository';
 import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
 import { VisitNotifier } from './modules/reminders/visit-push';
+import { DelayNotices } from './modules/visits/delay-notices';
 import { NotificationsRepository } from './modules/notifications/notifications.repository';
 import { NotificationsService } from './modules/notifications/notifications.service';
 
@@ -157,6 +158,9 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     config: { minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES, sweepIntervalMs: 60_000 },
   });
 
+  // Notifications du parcours de visite (appel, fin, excuses pour le retard).
+  const visitNotifier = new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) });
+
   // Services (logique métier)
   const coreServices = {
     auth: new AuthService({
@@ -218,8 +222,9 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       activity,
       clock,
       logger: logger.child({ module: 'visits' }),
-      notifier: new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) }),
+      notifier: visitNotifier,
     }),
+    delayNotices: new DelayNotices({ pool, clock, notifier: visitNotifier, logger: logger.child({ module: 'visits' }), config: { sweepIntervalMs: 60_000 } }),
     queue: new QueueService(queueRepo, clock, access),
     stats: new StatsService(new StatsRepository(pool)),
     waitlist,

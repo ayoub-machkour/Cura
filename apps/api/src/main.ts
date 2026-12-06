@@ -30,6 +30,7 @@ async function main(): Promise<void> {
       await reminders.stop();
       await container.services.waitlist.stop();
       await container.services.privacy.stop();
+      await container.services.delayNotices.stop();
       await app.close();
       await container.close();
       clearTimeout(force);
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
   relay.start();
   container.services.waitlist.start();
   container.services.privacy.start();
+  container.services.delayNotices.start();
   if (env.REMINDERS_ENABLED) reminders.start();
   else logger.warn('reminders disabled (REMINDERS_ENABLED=false)');
 }

@@ -104,7 +104,7 @@ export type PushResponseOutcome = { kind: 'open' } | { kind: 'confirmed' } | { k
  */
 export async function handlePushResponse(api: ApiClient, response: Notifications.NotificationResponse): Promise<PushResponseOutcome> {
   const content = response.notification.request.content.data;
-  // « Le médecin vous appelle », remerciement de fin de visite : simples informations, l'appui ouvre l'accueil.
+  // « Le médecin vous appelle », remerciement, excuses pour le retard : simples informations, l'appui ouvre l'accueil.
   if (VisitPushData.safeParse(content).success) return { kind: 'open' };
   // Place libérée (liste d'attente) : l'accueil la montre en premier, avec « Réserver cette place ».
   if (WaitlistPushData.safeParse(content).success) return { kind: 'open' };

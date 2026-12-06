@@ -1,0 +1,263 @@
+{
+  "exportedAt": "2026-12-06T16:22:23.828Z",
+  "account": {
+    "email": "ayoubmachkour1945@gmail.com",
+    "createdAt": "2026-12-04T20:11:30.041Z",
+    "locale": "ar"
+  },
+  "people": [
+    {
+      "identity": {
+        "sex": "M",
+        "email": null,
+        "phone": "+212612000106",
+        "coverage": null,
+        "lastName": "Berrada",
+        "birthDate": "2001-05-05",
+        "createdAt": "2026-12-01T23:07:57.318931+00:00",
+        "firstName": "Mehdi",
+        "nationalId": "JH64321"
+      },
+      "relationship": null,
+      "appointments": [
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-02T16:30:00+00:00",
+          "status": "confirmed",
+          "walkIn": false,
+          "startsAt": "2026-12-02T16:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": null,
+          "cancelReason": null
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-03T15:00:00+00:00",
+          "status": "completed",
+          "walkIn": false,
+          "startsAt": "2026-12-03T14:30:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": null,
+          "cancelReason": null
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-04T12:30:00+00:00",
+          "status": "completed",
+          "walkIn": false,
+          "startsAt": "2026-12-04T12:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": null,
+          "cancelReason": null
+        },
+        {
+          "care": "O5san",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-05T10:00:00+00:00",
+          "status": "cancelled",
+          "walkIn": false,
+          "startsAt": "2026-12-05T09:30:00+00:00",
+          "bookedFrom": "mobile",
+          "cancelledAt": "2026-12-04T20:46:19.532085+00:00",
+          "cancelReason": null
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-06T14:30:00+00:00",
+          "status": "completed",
+          "walkIn": false,
+          "startsAt": "2026-12-06T14:00:00+00:00",
+          "bookedFrom": "mobile",
+          "cancelledAt": null,
+          "cancelReason": null
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-07T10:30:00+00:00",
+          "status": "cancelled",
+          "walkIn": false,
+          "startsAt": "2026-12-07T10:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": "2026-12-04T20:48:13.428987+00:00",
+          "cancelReason": null
+        },
+        {
+          "care": "O5san",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-09T11:30:00+00:00",
+          "status": "cancelled",
+          "walkIn": false,
+          "startsAt": "2026-12-09T11:00:00+00:00",
+          "bookedFrom": "mobile",
+          "cancelledAt": "2026-12-04T20:48:10.701133+00:00",
+          "cancelReason": null
+        }
+      ],
+      "healthEntries": [
+        {
+          "kind": "medication",
+          "year": 2023,
+          "label": "doliprane",
+          "month": 2,
+          "updatedAt": "2026-12-04T20:19:23.385267+00:00"
+        },
+        {
+          "kind": "vaccine",
+          "year": 2020,
+          "label": "Covid",
+          "updatedAt": "2026-12-04T20:18:43.47659+00:00"
+        }
+      ],
+      "measurements": [
+        {
+          "heightCm": 175,
+          "weightKg": 68,
+          "measuredOn": "2026-12-04"
+        }
+      ],
+      "lifestyle": {
+        "alcohol": "never",
+        "tobacco": "never",
+        "activity": "never",
+        "updatedAt": "2026-12-04T20:20:04.237039+00:00"
+      },
+      "medicalProfile": {
+        "bloodType": "A-",
+        "updatedAt": "2026-12-04T20:28:25.36193+00:00",
+        "emergencyContactName": "Mon pere",
+        "emergencyContactPhone": "+212696031352"
+      },
+      "documents": [
+        {
+          "type": "image/jpeg",
+          "title": "Ordonnance ayoub",
+          "addedAt": "2026-12-04T20:20:51.302+00:00",
+          "addedBy": "patient",
+          "category": "prescription",
+          "fileName": "e890574b-45d1-42cb-8559-12633fa5a03a.jpeg",
+          "sizeBytes": 487063,
+          "documentDate": "2026-12-04"
+        },
+        {
+          "type": "application/pdf",
+          "title": "Convocation",
+          "addedAt": "2026-12-04T20:21:40.115+00:00",
+          "addedBy": "doctor",
+          "category": "imaging",
+          "fileName": "Convocation.pdf",
+          "sizeBytes": 209000,
+          "documentDate": "2026-12-04"
+        }
+      ],
+      "waitlist": [
+        {
+          "to": "2026-12-20",
+          "from": "2026-12-06",
+          "doctor": "Dr Karim Benali",
+          "moment": "morning",
+          "status": "cancelled",
+          "createdAt": "2026-12-06T15:47:59.353925+00:00"
+        },
+        {
+          "to": "2026-12-06",
+          "from": "2026-12-06",
+          "doctor": "Dr Karim Benali",
+          "moment": "afternoon",
+          "status": "waiting",
+          "createdAt": "2026-12-06T16:04:12.649101+00:00"
+        }
+      ]
+    },
+    {
+      "identity": {
+        "sex": "F",
+        "email": null,
+        "phone": "+212612000109",
+        "coverage": null,
+        "lastName": "Fassi",
+        "birthDate": "1970-08-09",
+        "createdAt": "2026-12-01T23:07:58.240553+00:00",
+        "firstName": "Leila",
+        "nationalId": null
+      },
+      "relationship": "child",
+      "appointments": [
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-03T10:30:00+00:00",
+          "status": "completed",
+          "walkIn": false,
+          "startsAt": "2026-12-03T10:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": null,
+          "cancelReason": null
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-04T12:00:00+00:00",
+          "status": "cancelled",
+          "walkIn": false,
+          "startsAt": "2026-12-04T11:30:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": "2026-12-04T16:01:37.879322+00:00",
+          "cancelReason": "Patient reparti sans consulter"
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-04T17:30:00+00:00",
+          "status": "cancelled",
+          "walkIn": false,
+          "startsAt": "2026-12-04T17:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": "2026-12-04T16:01:49.608244+00:00",
+          "cancelReason": "Patient reparti sans consulter"
+        },
+        {
+          "care": "Consultation",
+          "note": null,
+          "doctor": "Dr Karim Benali",
+          "endsAt": "2026-12-07T15:30:00+00:00",
+          "status": "confirmed",
+          "walkIn": false,
+          "startsAt": "2026-12-07T15:00:00+00:00",
+          "bookedFrom": "desk",
+          "cancelledAt": null,
+          "cancelReason": null
+        }
+      ],
+      "healthEntries": [],
+      "measurements": [],
+      "lifestyle": null,
+      "medicalProfile": null,
+      "documents": [],
+      "waitlist": [
+        {
+          "to": "2026-12-07",
+          "from": "2026-12-06",
+          "doctor": "Dr Karim Benali",
+          "moment": "any",
+          "status": "cancelled",
+          "createdAt": "2026-12-06T15:50:00.180709+00:00"
+        }
+      ]
+    }
+  ]
+}
