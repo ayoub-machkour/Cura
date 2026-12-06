@@ -99,11 +99,10 @@ function errorOf(errors: Record<string, unknown>, name: string): string | undefi
 /** Compteur « 54 / 60 » à partir de 80 % de la limite : on voit qu'on approche du maximum. */
 function Counter({ length, max }: { length: number; max?: number }) {
   const { colors, text } = useTheme();
-  const rtl = useRtl();
   if (max === undefined || length < max * 0.8) return null;
   return (
     <Text
-      style={[text.small, { textAlign: rtl ? 'left' : 'right', color: length >= max ? colors.warning : colors.inkMuted }]}
+      style={[text.small, { textAlign: 'right', color: length >= max ? colors.warning : colors.inkMuted }]}
       accessibilityLiveRegion="polite"
     >
       {length} / {max}

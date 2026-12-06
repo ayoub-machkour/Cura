@@ -87,10 +87,12 @@ export const radius = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
 
 /**
  * Tailles de texte : lisibles pour tous les âges (base 16, jamais en dessous de 13).
- * Alignement selon le sens de lecture : à droite en darija.
+ * Alignement au DÉBUT de la ligne : React Native inverse lui-même « left » et « right » d'un texte
+ * dans une mise en page de droite à gauche (direction: 'rtl'). « left » = à gauche en français,
+ * à DROITE en darija. (Écrire « right » en darija renvoyait le texte à gauche, contre les icônes.)
  */
-function textStyles(c: Palette, rtl: boolean) {
-  const textAlign = rtl ? ('right' as const) : ('left' as const);
+function textStyles(c: Palette, _rtl: boolean) {
+  const textAlign = 'left' as const;
   return {
     title: { fontSize: 26, fontWeight: '700' as const, color: c.ink, textAlign },
     heading: { fontSize: 19, fontWeight: '600' as const, color: c.ink, textAlign },

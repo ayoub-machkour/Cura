@@ -155,7 +155,7 @@ const useS = makeStyles((colors) => ({
   bellBadge: {
     position: 'absolute',
     top: -2,
-    right: -2,
+    end: -2,
     minWidth: 20,
     height: 20,
     borderRadius: 10,
