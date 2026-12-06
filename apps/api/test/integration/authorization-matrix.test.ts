@@ -31,6 +31,9 @@ const PUBLIC = new Set([
   'POST /api/v1/auth/native/claim',
   'GET /api/v1/appointment-actions',
   'POST /api/v1/appointment-actions',
+  // Installation du cabinet : code à usage unique affiché dans les journaux du serveur, fermée une fois installé.
+  'GET /api/v1/setup/status',
+  'POST /api/v1/setup',
 ]);
 const isPublicPath = (path: string) => path.startsWith('/api/v1/public/') || path.startsWith('/health');
 

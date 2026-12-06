@@ -108,6 +108,8 @@ export async function resetState(ctx: TestContext): Promise<void> {
     `TRUNCATE refresh_tokens, users, outbox_events, payments, invoice_items, invoices, invoice_counters,
               appointments, slots, appointment_types, patients, doctors RESTART IDENTITY CASCADE`,
   );
+  // Cabinet pas encore installé (chaque test installe ou crée ses comptes).
+  await ctx.c.pool.query(`UPDATE practice SET name = NULL, installed_at = NULL, setup_code_hash = NULL`);
   await ctx.c.redis.flushdb(); // conteneur redis-test dédié
   // Fichiers déposés : le dossier temporaire repart vide, comme la base.
   rmSync(ctx.documentsDir, { recursive: true, force: true });

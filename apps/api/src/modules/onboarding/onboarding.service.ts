@@ -74,7 +74,8 @@ interface Deps {
   activity: ActivityRepository;
   revocations: SessionRevocationStore;
   email: EmailSender;
-  clinicName: string;
+  /** Nom du cabinet (saisi à l'installation). */
+  clinicName: () => Promise<string>;
   clock: Clock;
   logger: AppLogger;
 }
@@ -290,8 +291,9 @@ export class OnboardingService {
     const { onboarding, email, clinicName, logger } = this.deps;
     try {
       const recipients = (await onboarding.alertRecipients(patientId)).filter((r) => r.email !== accountEmail.toLowerCase());
+      const practiceName = recipients.length > 0 ? await clinicName() : '';
       for (const r of recipients) {
-        await email.send({ to: r.email, ...buildAccessAlertEmail({ clinicName, patientFirstName: r.firstName, accountEmail, purpose }) });
+        await email.send({ to: r.email, ...buildAccessAlertEmail({ clinicName: practiceName, patientFirstName: r.firstName, accountEmail, purpose }) });
       }
       logger.info({ event: 'onboarding.access_alert_sent', patientId, purpose, recipients: recipients.length }, 'access alert sent');
     } catch (err) {

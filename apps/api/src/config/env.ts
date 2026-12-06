@@ -63,7 +63,6 @@ export const EnvObject = z
     EMAIL_ACTION_SECRET: z.string().min(32),
     /** URL publique de l'application (liens des emails). */
     APP_PUBLIC_URL: z.url().default('http://localhost:5173'),
-    CLINIC_NAME: z.string().trim().min(2).max(100).default('Cabinet médical'),
     EMAIL_FROM: z.string().trim().min(3).max(200).default('Cabinet médical <no-reply@cura.local>'),
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),

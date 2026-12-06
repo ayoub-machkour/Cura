@@ -26,7 +26,8 @@ export interface ReminderDispatcherConfig {
   leaseMs: number;
   maxAttempts: number;
   appPublicUrl: string;
-  clinicName: string;
+  /** Nom du cabinet (saisi à l'installation). */
+  clinicName: () => Promise<string>;
   pushEnabled: boolean;
 }
 
@@ -130,7 +131,7 @@ export class ReminderDispatcher {
       }
 
       const emailInput = {
-        clinicName: this.deps.config.clinicName,
+        clinicName: await this.deps.config.clinicName(),
         patientFirstName: ctx.patientFirstName,
         patientLastName: ctx.patientLastName,
         doctorLastName: ctx.doctorLastName,

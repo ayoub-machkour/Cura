@@ -17,7 +17,7 @@ export function createReminderDispatcher(c: Container): ReminderDispatcher {
       leaseMs: 5 * 60_000,
       maxAttempts: 5,
       appPublicUrl: c.env.APP_PUBLIC_URL.replace(/\/$/, ''),
-      clinicName: c.env.CLINIC_NAME,
+      clinicName: () => c.services.practice.name(),
       pushEnabled: c.env.PUSH_ENABLED,
     },
   });

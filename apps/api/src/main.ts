@@ -46,6 +46,14 @@ async function main(): Promise<void> {
   });
 
   await app.listen({ host: env.HOST, port: env.PORT });
+  // Premier lancement : code d'installation à recopier dans l'assistant web (un nouveau à chaque démarrage).
+  const setupCode = await container.services.practice.issueSetupCode();
+  if (setupCode) {
+    logger.warn(
+      { event: 'practice.setup_pending' },
+      `Installation du cabinet : ouvrez ${env.APP_PUBLIC_URL.replace(/\/$/, '')}/installation et saisissez le code ${setupCode}`,
+    );
+  }
   relay.start();
   if (env.REMINDERS_ENABLED) reminders.start();
   else logger.warn('reminders disabled (REMINDERS_ENABLED=false)');

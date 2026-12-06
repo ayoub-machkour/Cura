@@ -31,3 +31,4 @@ export * from "./i18n/locale";
 export * from "./i18n/labels";
 export * from "./i18n/errors";
 export * from "./i18n/zod";
+export * from "./schemas/setup";

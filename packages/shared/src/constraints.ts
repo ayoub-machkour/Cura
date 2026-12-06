@@ -56,6 +56,8 @@ export const LIMITS = {
   cabinetAddress: { min: 5, max: 200 },
   cabinetCity: { min: 2, max: 80 },
   cabinetAccessInfo: { max: 200 },
+  practiceName: { min: 2, max: 100 },
+  setupCode: { min: 16, max: 128 },
 } as const;
 
 /** Langues parlées au cabinet (profil du médecin). Miroir de ck_doctor_profiles_languages. */

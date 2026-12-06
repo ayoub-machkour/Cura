@@ -26,6 +26,8 @@ import type { SlotHoldStore } from './modules/booking/booking.ports';
 import { RedisSlotHoldStore } from './modules/booking/slot-hold.store';
 import { PracticeAccessResolver } from './modules/team/practice-access';
 import { TeamRepository } from './modules/team/team.repository';
+import { PracticeRepository } from './modules/practice/practice.repository';
+import { PracticeService } from './modules/practice/practice.service';
 import { TeamService } from './modules/team/team.service';
 import { DoctorProfileRepository } from './modules/doctors/doctor-profile.repository';
 import { DoctorsRepository } from './modules/doctors/doctors.repository';
@@ -127,6 +129,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
 
   // Équipe : titulaire et accès temporaires (remplaçant, stagiaire).
   const teamRepo = new TeamRepository(pool);
+  const practiceRepo = new PracticeRepository(pool);
   const practiceAccess = new PracticeAccessResolver({ doctors: doctorsRepo, team: teamRepo, clock });
 
   // Services (logique métier)
@@ -243,6 +246,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clock,
       logger: logger.child({ module: 'team' }),
     }),
+    practice: new PracticeService({ tx, repo: practiceRepo, doctors: doctorsRepo, auth: authRepo, hasher, logger: logger.child({ module: 'practice' }) }),
   };
   // Services qui dépendent d'autres services.
   const services = {
@@ -262,7 +266,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       activity,
       revocations,
       email,
-      clinicName: env.CLINIC_NAME,
+      clinicName: () => coreServices.practice.name(),
       clock,
       logger: logger.child({ module: 'onboarding' }),
     }),
