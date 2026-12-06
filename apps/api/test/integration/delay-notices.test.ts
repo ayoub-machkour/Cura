@@ -102,4 +102,86 @@ describe('excuses pour le retard', () => {
     expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
     expect(ctx.push.sent).toHaveLength(4);
   });
+
+  it('médecin pas encore là : 15 minutes après l’heure du premier rendez-vous, ceux qui attendent sont prévenus', async () => {
+    const [s0900, s0920] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T09:00:00Z'), 2)) as string[];
+    const omar = await patientOn(s0900!, 'Omar');
+    await patientOn(s0920!, 'Amina');
+    at('2030-06-20T08:50:00Z');
+    expect((await post(`/appointments/${omar}/check-in`, secretary)).statusCode).toBe(200);
+
+    at('2030-06-20T09:14:00Z');
+    expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+    at('2030-06-20T09:16:00Z');
+    expect(await ctx.c.services.delayNotices.sweep()).toBe(2);
+    expect(ctx.push.sent.find((m) => m.to.includes('Omar'))).toMatchObject({
+      title: 'Le médecin a pris du retard',
+      body: 'Omar, Dr Alaoui a pris du retard aujourd’hui. Toutes nos excuses pour l’attente ; nous vous recevrons dès que possible.',
+      data: { type: 'doctor_late' },
+    });
+    at('2030-06-20T09:30:00Z');
+    expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+  });
+
+  it('le médecin est déjà en consultation : pas de message « en retard »', async () => {
+    const [s0900, s0920] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T09:00:00Z'), 2)) as string[];
+    const omar = await patientOn(s0900!, 'Omar');
+    const amina = await patientOn(s0920!, 'Amina');
+    at('2030-06-20T08:50:00Z');
+    await post(`/appointments/${omar}/check-in`, secretary);
+    await post(`/appointments/${amina}/check-in`, secretary);
+    at('2030-06-20T09:01:00Z');
+    expect((await post(`/appointments/${omar}/start`, doctor)).statusCode).toBe(200);
+    at('2030-06-20T09:36:00Z');
+    expect((await post(`/appointments/${omar}/complete`, doctor)).statusCode).toBe(200);
+    // Amina attend depuis 09:20 + 16 minutes, mais le médecin est bien là.
+    expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+  });
+});
+
+describe('retard annoncé par le cabinet', () => {
+  const announce = (s: Session, minutes: number) => post(`/doctors/${doctorId}/delay-announcements`, s, { minutes });
+
+  it('« environ 30 minutes » : patients du jour prévenus ; ceux sans l’application à appeler ; pas deux fois par erreur', async () => {
+    const [s0900] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T09:00:00Z'), 1)) as string[];
+    const [late] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T16:00:00Z'), 1)) as string[];
+    const [tomorrow] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-21T09:00:00Z'), 1)) as string[];
+    await patientOn(s0900!, 'Omar');
+    await patientOn(tomorrow!, 'Sara');
+    // Leila n'a pas l'application : un compte, mais aucun téléphone enregistré.
+    const leila = await registerPatient(ctx.app, { firstName: 'Leila' });
+    expect((await post('/appointments', leila, { slotId: late, appointmentTypeId: typeId, idempotencyKey: randomUUID() })).statusCode).toBe(201);
+
+    at('2030-06-20T08:40:00Z');
+    expect((await announce(leila, 30)).statusCode).toBe(403); // un patient ne peut pas annoncer
+    expect((await announce(secretary, 7)).statusCode).toBe(400);
+    const res = await announce(secretary, 30);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      minutes: 30,
+      sentAt: '2030-06-20T08:40:00.000Z',
+      notified: 1,
+      toCall: [{ firstName: 'Leila', lastName: expect.any(String), phone: expect.anything(), startsAt: '2030-06-20T16:00:00.000Z' }],
+    });
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(1));
+    expect(ctx.push.sent[0]).toMatchObject({
+      to: 'ExponentPushToken[Omar-abcdefgh]',
+      title: 'Le médecin aura du retard',
+      body: 'Omar, Dr Alaoui aura environ 30 minutes de retard aujourd’hui. Toutes nos excuses ; nous vous recevrons dès que possible.',
+    });
+
+    // Double clic : refusé, rien de renvoyé.
+    const again = await announce(secretary, 30);
+    expect(again.statusCode).toBe(422);
+    expect(again.json().code).toBe('DELAY_RECENTLY_ANNOUNCED');
+    expect(ctx.push.sent).toHaveLength(1);
+
+    // Affiché sur la file d'attente.
+    const today = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctorId}/delay-announcements/today`, headers: as(secretary) });
+    expect(today.json()).toEqual({ last: { minutes: 30, sentAt: '2030-06-20T08:40:00.000Z', notified: 1 } });
+
+    // Déjà prévenu par le cabinet : pas de second message automatique.
+    at('2030-06-20T09:20:00Z');
+    expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+  });
 });

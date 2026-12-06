@@ -61,6 +61,7 @@ export const VisitPushData = z.object({
     "doctor_delayed",
     "appointment_cancelled",
     "visit_missed",
+    "doctor_late",
   ]),
   appointmentId: Uuid,
 });
@@ -75,3 +76,41 @@ export const WaitlistPushData = z.object({
   patientId: Uuid,
 });
 export type WaitlistPushData = z.infer<typeof WaitlistPushData>;
+
+/** Durées proposées pour annoncer un retard du médecin (minutes). */
+export const DELAY_CHOICES = [15, 30, 45, 60, 90] as const;
+
+export const AnnounceDelayRequest = z.object({
+  minutes: z
+    .number()
+    .int()
+    .refine((m) => (DELAY_CHOICES as readonly number[]).includes(m), {
+      error: "Durée non proposée",
+    }),
+});
+export type AnnounceDelayRequest = z.infer<typeof AnnounceDelayRequest>;
+
+/** Patient du jour sans l'application (ou sans notifications) : à appeler par téléphone. */
+export const PatientToCall = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  phone: z.string().nullable(),
+  startsAt: IsoDateTime,
+});
+export type PatientToCall = z.infer<typeof PatientToCall>;
+
+export const DelayAnnouncementDto = z.object({
+  minutes: z.number().int(),
+  sentAt: IsoDateTime,
+  /** Patients prévenus sur leur téléphone. */
+  notified: z.number().int(),
+  /** Patients du jour encore attendus sans l'application : la secrétaire les appelle. */
+  toCall: z.array(PatientToCall),
+});
+export type DelayAnnouncementDto = z.infer<typeof DelayAnnouncementDto>;
+
+export const TodayDelayDto = z.object({
+  /** Dernière annonce du jour pour ce médecin, ou null. */
+  last: DelayAnnouncementDto.omit({ toCall: true }).nullable(),
+});
+export type TodayDelayDto = z.infer<typeof TodayDelayDto>;

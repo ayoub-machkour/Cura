@@ -11,7 +11,15 @@ import type { AppLogger } from '../../infra/logger';
 import type { PushRepository } from '../push/push.repository';
 import type { RemindersRepository } from './reminders.repository';
 
-export type VisitPushEvent = 'called' | 'completed' | 'delayed' | 'cancelled_by_patient' | 'cancelled_by_cabinet' | 'missed';
+export type VisitPushEvent =
+  | 'called'
+  | 'completed'
+  | 'delayed'
+  | 'late'
+  | 'announced_delay'
+  | 'cancelled_by_patient'
+  | 'cancelled_by_cabinet'
+  | 'missed';
 
 interface VisitPushInput {
   appointmentId: string;
@@ -19,6 +27,8 @@ interface VisitPushInput {
   doctorLastName: string;
   startsAt: Date;
   timezone: string;
+  /** Retard annoncé par le cabinet, en minutes. */
+  minutes?: number;
 }
 
 /** Date et heure du rendez-vous, dans la langue du destinataire. */
@@ -34,6 +44,14 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
     delayed: (i) => ({
       title: 'Le médecin a pris du retard',
       body: `${i.patientFirstName}, une consultation dure plus longtemps que prévu chez Dr ${i.doctorLastName}. Toutes nos excuses pour l’attente.`,
+    }),
+    late: (i) => ({
+      title: 'Le médecin a pris du retard',
+      body: `${i.patientFirstName}, Dr ${i.doctorLastName} a pris du retard aujourd’hui. Toutes nos excuses pour l’attente ; nous vous recevrons dès que possible.`,
+    }),
+    announced_delay: (i) => ({
+      title: 'Le médecin aura du retard',
+      body: `${i.patientFirstName}, Dr ${i.doctorLastName} aura environ ${i.minutes ?? 0} minutes de retard aujourd’hui. Toutes nos excuses ; nous vous recevrons dès que possible.`,
     }),
     cancelled_by_patient: (i) => ({
       title: 'Rendez-vous annulé',
@@ -58,6 +76,14 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       title: 'الطبيب تعطل شوية',
       body: `${i.patientFirstName}، واحد الفحص عند الدكتور ${i.doctorLastName} طوّل كثر من المعتاد. سمحو لينا على التعطال.`,
     }),
+    late: (i) => ({
+      title: 'الطبيب تعطل شوية',
+      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} تعطل اليوم. سمحو لينا على الانتظار، غادي نستقبلوك فأقرب وقت.`,
+    }),
+    announced_delay: (i) => ({
+      title: 'الطبيب غادي يتعطل',
+      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} غادي يتعطل تقريبا ${i.minutes ?? 0} دقيقة اليوم. سمحو لينا، غادي نستقبلوك فأقرب وقت.`,
+    }),
     cancelled_by_patient: (i) => ({
       title: 'الموعد تلغى',
       body: `${i.patientFirstName}، الموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName} تلغى. الله يعطيك الصحة، وحنا ديما هنا إلا احتاجيتي.`,
@@ -77,6 +103,8 @@ const DATA_TYPE = {
   called: 'appointment_called',
   completed: 'visit_completed',
   delayed: 'doctor_delayed',
+  late: 'doctor_late',
+  announced_delay: 'doctor_late',
   cancelled_by_patient: 'appointment_cancelled',
   cancelled_by_cabinet: 'appointment_cancelled',
   missed: 'visit_missed',
@@ -99,14 +127,14 @@ export class VisitNotifier {
   constructor(private readonly deps: Deps) {}
 
   /** Ne lève jamais : la visite est déjà enregistrée, la notification n'est qu'une information. */
-  async notify(appointmentId: string, event: VisitPushEvent): Promise<void> {
+  async notify(appointmentId: string, event: VisitPushEvent, extra: { minutes?: number } = {}): Promise<void> {
     const { reminders, push, pushDevices, enabled, logger } = this.deps;
     if (!enabled) return;
     try {
       const ctx = await reminders.loadContext(appointmentId);
       if (!ctx || ctx.pushTokens.length === 0) return;
       const devices = ctx.pushTokens;
-      const tickets = await push.send(devices.map((d) => ({ to: d.token, ...buildVisitPush(event, { ...ctx, appointmentId }, d.locale) })));
+      const tickets = await push.send(devices.map((d) => ({ to: d.token, ...buildVisitPush(event, { ...ctx, ...extra, appointmentId }, d.locale) })));
       await pushDevices.disable(tickets.flatMap((t, i) => (!t.ok && t.deviceNotRegistered ? [devices[i]!.id] : [])));
       logger.info({ event: 'visit.push_sent', kind: event, appointmentId, sent: tickets.filter((t) => t.ok).length }, 'visit notification sent');
     } catch (err) {
