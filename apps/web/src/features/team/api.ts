@@ -1,6 +1,7 @@
 import type {
   ActivityDto,
   CreateInternRequest,
+  CreateSecretaryRequest,
   CreateReplacementRequest,
   Page,
   PracticeAccessDto,
@@ -55,4 +56,31 @@ export function useUpdatePeriod() {
 export function useEndAccess() {
   const api = useApi();
   return useTeamMutation((id: string) => api.post<PracticeAccessDto>(`/team/${id}/end`));
+}
+
+type Secretary = TeamDto['secretaries'][number];
+function useSecretaryMutation<T>(fn: (body: T) => Promise<Secretary>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries({ queryKey: TEAM }) });
+}
+
+/** Nouvelle secrétaire : mot de passe temporaire, qu'elle remplace à sa première connexion. */
+export function useAddSecretary() {
+  const api = useApi();
+  return useSecretaryMutation((body: CreateSecretaryRequest) => api.post<Secretary>('/team/secretaries', body));
+}
+
+/** Mot de passe oublié : nouveau mot de passe temporaire (ses sessions sont coupées). */
+export function useResetSecretaryPassword() {
+  const api = useApi();
+  return useSecretaryMutation(({ userId, password }: { userId: string; password: string }) =>
+    api.post<Secretary>(`/team/secretaries/${userId}/password`, { password }),
+  );
+}
+
+export function useSetSecretaryActive() {
+  const api = useApi();
+  return useSecretaryMutation(({ userId, active }: { userId: string; active: boolean }) =>
+    api.post<Secretary>(`/team/secretaries/${userId}/${active ? 'reactivate' : 'deactivate'}`),
+  );
 }

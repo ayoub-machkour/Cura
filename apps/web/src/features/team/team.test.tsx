@@ -25,6 +25,17 @@ const team = (accesses: PracticeAccessDto[], secretaries: TeamDto['secretaries']
   secretaries,
 });
 
+const secretary = (over: Partial<TeamDto['secretaries'][number]> = {}): TeamDto['secretaries'][number] => ({
+  userId: 'dddddddd-0000-4000-8000-000000000002',
+  email: 'nadia@cabinet.ma',
+  firstName: 'Nadia',
+  lastName: 'Alami',
+  isActive: true,
+  lastLoginAt: null,
+  mustChangePassword: false,
+  ...over,
+});
+
 describe('équipe', () => {
   it('titulaire, accès en cours / à venir / terminés avec leurs dates', async () => {
     renderApp('/equipe', {
@@ -160,7 +171,9 @@ describe('équipe', () => {
     const { user } = renderApp('/equipe', {
       user: USERS.doctor,
       handlers: [
-        http.get(api('/team'), () => HttpResponse.json(team([], [{ userId: SECRETARY, email: 'salma@cabinet.ma', isActive: true }]))),
+        http.get(api('/team'), () =>
+          HttpResponse.json(team([], [secretary({ userId: SECRETARY, email: 'salma@cabinet.ma', firstName: null, lastName: null })])),
+        ),
         http.get(api(`/team/secretaries/${SECRETARY}/activity`), () =>
           HttpResponse.json({
             data: [
@@ -185,6 +198,65 @@ describe('équipe', () => {
       'href',
       '/patients/bbbbbbbb-0000-4000-8000-000000000001',
     );
+  });
+
+  it('secrétariat : le médecin ajoute une secrétaire (nom, email, mot de passe provisoire)', async () => {
+    let body: unknown;
+    let secretaries: TeamDto['secretaries'] = [];
+    const { user } = renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([], secretaries))),
+        http.post(api('/team/secretaries'), async ({ request }) => {
+          body = await request.json();
+          secretaries = [secretary({ mustChangePassword: true })];
+          return HttpResponse.json(secretaries[0], { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter une secrétaire' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter une secrétaire' });
+    await user.type(within(dialog).getByLabelText(/^Prénom/), 'Nadia');
+    await user.type(within(dialog).getByLabelText(/^Nom/), 'Alami');
+    await user.type(within(dialog).getByLabelText(/^Email de connexion/), 'nadia@cabinet.ma');
+    await user.type(within(dialog).getByLabelText(/^Mot de passe provisoire/), 'Provisoire-2030!');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(body).toEqual({ firstName: 'Nadia', lastName: 'Alami', email: 'nadia@cabinet.ma', password: 'Provisoire-2030!' });
+    const row = await screen.findByRole('listitem', { name: 'Nadia Alami' });
+    expect(row).toHaveTextContent('Mot de passe à choisir');
+    expect(row).toHaveTextContent('nadia@cabinet.ma · Jamais connectée');
+  });
+
+  it('secrétariat : mot de passe oublié (nouveau provisoire) ; désactiver après confirmation ; limite de 5 comptes actifs', async () => {
+    const calls: string[] = [];
+    const five = [
+      secretary(),
+      ...[2, 3, 4, 5].map((i) => secretary({ userId: `dddddddd-0000-4000-8000-00000000000${i}`, firstName: `S${i}` })),
+    ];
+    const { user } = renderApp('/equipe', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api('/team'), () => HttpResponse.json(team([], five))),
+        http.post(api('/team/secretaries/:id/:action'), async ({ params, request }) => {
+          calls.push(`${params.action as string} ${JSON.stringify(await request.json().catch(() => null))}`);
+          return HttpResponse.json(secretary());
+        }),
+      ],
+    });
+    expect(await screen.findByRole('button', { name: 'Ajouter une secrétaire' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Réinitialiser le mot de passe de Nadia Alami' }));
+    const reset = await screen.findByRole('dialog', { name: 'Réinitialiser le mot de passe' });
+    await user.type(within(reset).getByLabelText(/^Mot de passe provisoire/), 'Nouveau-Provisoire-1');
+    await user.click(within(reset).getByRole('button', { name: 'Réinitialiser' }));
+    await waitFor(() => expect(calls).toEqual(['password {"password":"Nouveau-Provisoire-1"}']));
+
+    await user.click(screen.getByRole('button', { name: 'Désactiver le compte de Nadia Alami' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Désactiver le compte' });
+    expect(calls).toHaveLength(1);
+    await user.click(within(confirm).getByRole('button', { name: 'Désactiver maintenant' }));
+    await waitFor(() => expect(calls.at(-1)).toBe('deactivate null'));
   });
 
   it('remplaçant : la page Équipe lui est fermée', async () => {

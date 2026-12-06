@@ -2,7 +2,8 @@ import { ShieldX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
-import { CurrentUserContext, isStaff, useSession } from '@/features/auth/session';
+import { ChoosePasswordPage } from '@/features/auth/ChangePassword';
+import { CurrentUserContext, isStaff, staffName, useSession } from '@/features/auth/session';
 import { canSee, type NavItem } from './navigation';
 import { useLocalePreference, useText } from '@/i18n';
 import { authText } from '@/features/auth/text';
@@ -18,6 +19,8 @@ export function RequireSession({ children }: { children: ReactNode }) {
   if (!isStaff(session.data)) {
     return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
   }
+  // Mot de passe temporaire (donné par le médecin) : la personne choisit le sien d'abord (l'API refuse tout le reste).
+  if (session.data.mustChangePassword) return <ChoosePasswordPage name={staffName(session.data)} />;
   return <CurrentUserContext.Provider value={session.data}>{children}</CurrentUserContext.Provider>;
 }
 

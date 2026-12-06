@@ -3,14 +3,18 @@ import {
   addDays,
   CreateInternRequest,
   CreateReplacementRequest,
+  CreateSecretaryRequest,
   formatBirthDate,
   formatDateShort,
   formatTime,
   localDate,
+  LIMITS,
   type PracticeAccessDto,
+  ResetStaffPasswordRequest,
+  type TeamDto,
   UpdatePracticeAccessRequest,
 } from '@cura/shared';
-import { CalendarRange, GraduationCap, History, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
+import { CalendarRange, GraduationCap, History, KeyRound, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { useState } from 'react';
 import { Form, TextField, useZodForm } from '@/components/form/form';
@@ -22,7 +26,20 @@ import { Dialog } from '@/components/ui/dialog';
 import { LoadMore } from '@/components/ui/load-more';
 import { EmptyState, ErrorState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
-import { useActivity, useAddIntern, useAddReplacement, useEndAccess, useTeam, useUpdatePeriod } from './api';
+import {
+  useActivity,
+  useAddIntern,
+  useAddReplacement,
+  useAddSecretary,
+  useEndAccess,
+  useResetSecretaryPassword,
+  useSetSecretaryActive,
+  useTeam,
+  useUpdatePeriod,
+} from './api';
+
+type Secretary = TeamDto['secretaries'][number];
+const secretaryName = (s: Secretary) => (s.firstName ? `${s.firstName} ${s.lastName ?? ''}`.trim() : s.email);
 
 const STATUS: Record<PracticeAccessDto['status'], { label: string; tone: BadgeTone }> = {
   active: { label: 'En cours', tone: 'success' },
@@ -35,6 +52,8 @@ type DialogState =
   | { kind: 'replacement' | 'intern' }
   | { kind: 'period' | 'end'; access: PracticeAccessDto }
   | { kind: 'activity'; title: string; path: string }
+  | { kind: 'secretary' }
+  | { kind: 'reset' | 'toggle'; secretary: Secretary }
   | null;
 
 /**
@@ -94,37 +113,7 @@ export function TeamPage() {
             </p>
           </Card>
 
-          <Card>
-            <CardHeader
-              title="Secrétariat"
-              description="Ce que chaque compte a fait : dossiers créés ou modifiés, rendez-vous, codes d’application générés…"
-            />
-            {team.data.secretaries.length === 0 ? (
-              <p className="px-5 py-4 text-ink-muted">Aucun compte de secrétariat (l’administrateur les crée dans « Personnel »).</p>
-            ) : (
-              <ul aria-label="Secrétariat" className="divide-y divide-border">
-                {team.data.secretaries.map((s) => (
-                  <li key={s.userId} className="flex flex-wrap items-center gap-4 px-5 py-3">
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                      <p className="truncate font-medium">{s.email}</p>
-                      {!s.isActive && <Badge>Désactivé</Badge>}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setDialog({ kind: 'activity', title: `Activité de ${s.email}`, path: `/team/secretaries/${s.userId}` })
-                      }
-                      aria-label={`Activité de ${s.email}`}
-                    >
-                      <History className="size-3.5" aria-hidden />
-                      Activité
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <SecretariatCard secretaries={team.data.secretaries} onDialog={setDialog} />
 
           <Card>
             <CardHeader title="Accès temporaires" />
@@ -199,6 +188,32 @@ export function TeamPage() {
         {dialog?.kind === 'end' && <EndAccess access={dialog.access} onDone={close} />}
       </Dialog>
       <Dialog
+        open={dialog?.kind === 'secretary'}
+        onOpenChange={(o) => !o && close()}
+        title="Ajouter une secrétaire"
+        description="Remettez-lui le mot de passe en personne : elle choisira le sien à sa première connexion."
+        size="lg"
+      >
+        <SecretaryForm onDone={close} />
+      </Dialog>
+      <Dialog
+        open={dialog?.kind === 'reset'}
+        onOpenChange={(o) => !o && close()}
+        title="Réinitialiser le mot de passe"
+        description="Ses sessions ouvertes sont coupées. Elle choisira un nouveau mot de passe à sa prochaine connexion."
+        size="sm"
+      >
+        {dialog?.kind === 'reset' && <ResetPasswordForm secretary={dialog.secretary} onDone={close} />}
+      </Dialog>
+      <Dialog
+        open={dialog?.kind === 'toggle'}
+        onOpenChange={(o) => !o && close()}
+        title={dialog?.kind === 'toggle' && !dialog.secretary.isActive ? 'Réactiver le compte' : 'Désactiver le compte'}
+        size="sm"
+      >
+        {dialog?.kind === 'toggle' && <ToggleSecretary secretary={dialog.secretary} onDone={close} />}
+      </Dialog>
+      <Dialog
         open={dialog?.kind === 'activity'}
         onOpenChange={(o) => !o && close()}
         title={dialog?.kind === 'activity' ? dialog.title : ''}
@@ -245,6 +260,178 @@ function ActivityLog({ path }: { path: string }) {
         ))}
       </ul>
       <LoadMore hasMore={log.hasNextPage} loading={log.isFetchingNextPage} onLoad={() => void log.fetchNextPage()} />
+    </div>
+  );
+}
+
+/**
+ * Secrétariat permanent, géré par le médecin : comptes nominatifs (chacun son mot de passe),
+ * réinitialisation d'un mot de passe oublié, désactivation au départ, journal d'activité.
+ */
+function SecretariatCard({ secretaries, onDialog }: { secretaries: Secretary[]; onDialog: (d: DialogState) => void }) {
+  const tz = useDoctorContext().doctor?.timezone ?? 'UTC';
+  const active = secretaries.filter((s) => s.isActive).length;
+  const full = active >= LIMITS.maxSecretaries;
+  return (
+    <Card>
+      <CardHeader
+        title="Secrétariat"
+        description="Chaque secrétaire a son propre compte et son mot de passe ; ce que chacune fait est tracé à son nom."
+        actions={
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={full}
+            title={full ? `${LIMITS.maxSecretaries} comptes actifs au plus : désactivez un compte d’abord.` : undefined}
+            onClick={() => onDialog({ kind: 'secretary' })}
+          >
+            <UserPlus className="size-4" aria-hidden />
+            Ajouter une secrétaire
+          </Button>
+        }
+      />
+      {secretaries.length === 0 ? (
+        <EmptyState icon={<UsersRound />} title="Aucune secrétaire">
+          Ajoutez le compte de votre secrétaire : elle accède à l’agenda, à la file d’attente et aux dossiers administratifs.
+        </EmptyState>
+      ) : (
+        <ul aria-label="Secrétariat" className="divide-y divide-border">
+          {secretaries.map((s) => {
+            const name = secretaryName(s);
+            return (
+              <li key={s.userId} aria-label={name} className="flex flex-wrap items-center gap-4 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-medium">{name}</p>
+                    {!s.isActive && <Badge>Désactivé</Badge>}
+                    {s.isActive && s.mustChangePassword && <Badge tone="warning">Mot de passe à choisir</Badge>}
+                  </div>
+                  <p className="truncate text-xs text-ink-muted">
+                    {s.firstName ? `${s.email} · ` : ''}
+                    {s.lastLoginAt
+                      ? `Dernière connexion le ${formatDateShort(s.lastLoginAt, tz)} à ${formatTime(s.lastLoginAt, tz)}`
+                      : 'Jamais connectée'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onDialog({ kind: 'activity', title: `Activité de ${name}`, path: `/team/secretaries/${s.userId}` })}
+                    aria-label={`Activité de ${name}`}
+                  >
+                    <History className="size-3.5" aria-hidden />
+                    Activité
+                  </Button>
+                  {s.isActive && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onDialog({ kind: 'reset', secretary: s })}
+                      aria-label={`Réinitialiser le mot de passe de ${name}`}
+                    >
+                      <KeyRound className="size-3.5" aria-hidden />
+                      Mot de passe
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => onDialog({ kind: 'toggle', secretary: s })}
+                    aria-label={`${s.isActive ? 'Désactiver' : 'Réactiver'} le compte de ${name}`}
+                  >
+                    {s.isActive ? 'Désactiver' : 'Réactiver'}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function SecretaryForm({ onDone }: { onDone: () => void }) {
+  const add = useAddSecretary();
+  const form = useZodForm(CreateSecretaryRequest, { defaultValues: { firstName: '', lastName: '', email: '', password: '' } });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        await add.mutateAsync(v);
+        onDone();
+      }}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField name="firstName" label="Prénom" autoComplete="off" required />
+        <TextField name="lastName" label="Nom" autoComplete="off" required />
+      </div>
+      <AccountFields />
+      <div className="flex justify-end">
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Créer le compte
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function ResetPasswordForm({ secretary, onDone }: { secretary: Secretary; onDone: () => void }) {
+  const reset = useResetSecretaryPassword();
+  const form = useZodForm(ResetStaffPasswordRequest, { defaultValues: { password: '' } });
+  return (
+    <Form
+      form={form}
+      onSubmit={async ({ password }) => {
+        await reset.mutateAsync({ userId: secretary.userId, password });
+        onDone();
+      }}
+    >
+      <p>
+        Nouveau mot de passe temporaire pour <strong>{secretaryName(secretary)}</strong>.
+      </p>
+      <TextField
+        name="password"
+        label="Mot de passe provisoire"
+        type="password"
+        autoComplete="new-password"
+        hint="12 caractères minimum, à remettre en personne"
+        required
+      />
+      <div className="flex justify-end">
+        <Button type="submit" loading={form.formState.isSubmitting}>
+          Réinitialiser
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
+function ToggleSecretary({ secretary, onDone }: { secretary: Secretary; onDone: () => void }) {
+  const toggle = useSetSecretaryActive();
+  const activate = !secretary.isActive;
+  return (
+    <div className="space-y-4">
+      <p>
+        <strong>{secretaryName(secretary)}</strong>{' '}
+        {activate
+          ? 'pourra de nouveau se connecter avec son mot de passe.'
+          : 'ne pourra plus se connecter, et ses sessions ouvertes sont coupées immédiatement. Son journal d’activité est conservé.'}
+      </p>
+      {toggle.isError && <Alert tone="danger">{errorMessage(toggle.error)}</Alert>}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onDone}>
+          Retour
+        </Button>
+        <Button
+          variant={activate ? 'primary' : 'danger'}
+          loading={toggle.isPending}
+          onClick={() => toggle.mutate({ userId: secretary.userId, active: activate }, { onSuccess: onDone })}
+        >
+          {activate ? 'Réactiver' : 'Désactiver maintenant'}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -90,6 +90,59 @@ describe('connexion du personnel', () => {
   });
 });
 
+describe('mot de passe', () => {
+  const NADIA = { ...USERS.secretary, firstName: 'Nadia', lastName: 'Alami' };
+
+  it('mot de passe temporaire : la secrétaire choisit le sien avant d’accéder au cabinet', async () => {
+    let body: unknown;
+    const { user } = renderApp('/file', {
+      user: { ...NADIA, mustChangePassword: true },
+      handlers: [
+        http.post(api('/me/password'), async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({ user: NADIA, csrfToken: 'csrf-2' });
+        }),
+      ],
+    });
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre mot de passe' })).toBeInTheDocument();
+    expect(screen.getByText('Nadia Alami')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Navigation principale' })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Mot de passe reçu/), 'Provisoire-2030!');
+    await user.type(screen.getByLabelText(/^Nouveau mot de passe/), 'Ma-phrase-secrete-42');
+    await user.type(screen.getByLabelText(/^Confirmez/), 'Ma-phrase-secrete-41');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer mon mot de passe' }));
+    expect(await screen.findByText('Les deux mots de passe ne sont pas identiques')).toBeInTheDocument();
+    expect(body).toBeUndefined();
+
+    await user.clear(screen.getByLabelText(/^Confirmez/));
+    await user.type(screen.getByLabelText(/^Confirmez/), 'Ma-phrase-secrete-42');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer mon mot de passe' }));
+    expect(await screen.findByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument();
+    expect(body).toEqual({ currentPassword: 'Provisoire-2030!', newPassword: 'Ma-phrase-secrete-42' });
+  });
+
+  it('espace de travail : son nom affiché ; « Changer mon mot de passe » à tout moment', async () => {
+    const { user } = renderApp('/file', {
+      user: NADIA,
+      handlers: [
+        http.post(api('/me/password'), () =>
+          HttpResponse.json({ code: 'WRONG_PASSWORD', message: 'Mot de passe actuel incorrect.' }, { status: 422 }),
+        ),
+      ],
+    });
+    expect(await screen.findByText('Nadia Alami')).toBeInTheDocument();
+    expect(screen.getByText('Secrétariat · accueil@cabinet.ma')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Changer mon mot de passe' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Changer mon mot de passe' });
+    await user.type(within(dialog).getByLabelText(/^Mot de passe actuel/), 'faux-mot-de-passe');
+    await user.type(within(dialog).getByLabelText(/^Nouveau mot de passe/), 'Ma-phrase-secrete-42');
+    await user.type(within(dialog).getByLabelText(/^Confirmez/), 'Ma-phrase-secrete-42');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer mon mot de passe' }));
+    expect(await within(dialog).findByText('Mot de passe actuel incorrect.')).toBeInTheDocument();
+  });
+});
+
 describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   it('secrétariat : pas de gestion des soins ni du personnel', async () => {
     renderApp('/file', { user: USERS.secretary });

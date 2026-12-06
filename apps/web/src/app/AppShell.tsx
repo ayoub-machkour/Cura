@@ -1,8 +1,12 @@
 import { formatBirthDate } from '@cura/shared';
-import { LogOut } from 'lucide-react';
+import { KeyRound, LogOut } from 'lucide-react';
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { Select } from '@/components/ui/input';
-import { useCurrentUser, useLogout } from '@/features/auth/session';
+import { Dialog } from '@/components/ui/dialog';
+import { ChangePasswordForm } from '@/features/auth/ChangePassword';
+import { staffName, useCurrentUser, useLogout } from '@/features/auth/session';
+import { authText } from '@/features/auth/text';
 import { DoctorProvider, doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { cn } from '@/lib/cn';
 import { LogoMark } from '@/components/ui/logo';
@@ -56,6 +60,8 @@ function Shell() {
   const user = useCurrentUser();
   const logout = useLogout();
   const t = useText(commonText);
+  const auth = useText(authText);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   return (
     <DoctorProvider>
       <RealtimeProvider>
@@ -83,13 +89,25 @@ function Shell() {
                 ))}
               </nav>
               <div className="border-t border-border p-3">
+                {/* Chacun voit qui est connecté sur ce poste : son nom, sinon son email. */}
                 <p className="truncate px-2 font-medium" title={user.email}>
-                  {user.email}
+                  {staffName(user) ?? user.email}
                 </p>
-                <p className="px-2 text-xs text-ink-muted">{t.roles[user.role]}</p>
+                <p className="truncate px-2 text-xs text-ink-muted" title={user.email}>
+                  {t.roles[user.role]}
+                  {staffName(user) && ` · ${user.email}`}
+                </p>
                 <div className="mt-3 space-y-2 px-2">
                   <ThemeSwitcher />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setPasswordOpen(true)}
+                  className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink"
+                >
+                  <KeyRound className="size-4" aria-hidden />
+                  {auth.changePassword}
+                </button>
                 <button
                   type="button"
                   onClick={() => logout.mutate()}
@@ -121,6 +139,9 @@ function Shell() {
               </main>
             </div>
           </div>
+          <Dialog open={passwordOpen} onOpenChange={setPasswordOpen} title={auth.changePassword} description={auth.changePasswordIntro}>
+            <ChangePasswordForm onDone={() => setPasswordOpen(false)} />
+          </Dialog>
         </NotificationsProvider>
       </RealtimeProvider>
     </DoctorProvider>

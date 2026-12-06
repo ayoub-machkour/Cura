@@ -15,6 +15,10 @@ export class PatientAccountError extends UserFacingError {
   }
 }
 
+/** Nom affiché d'un membre du personnel (« Nadia Alami »), ou null s'il n'en a pas (ancien compte). */
+export const staffName = (user: Pick<UserDto, 'firstName' | 'lastName'>): string | null =>
+  user.firstName ? [user.firstName, user.lastName].filter(Boolean).join(' ') : null;
+
 export const isStaff = (user: UserDto | null | undefined): user is StaffUser => !!user && user.role !== 'patient';
 
 /** Utilisateur connecté ; `null` si aucune session (pas une erreur). */
