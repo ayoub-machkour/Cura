@@ -23,9 +23,11 @@ export const queueText = localized(
     calledByDoctor: 'Appel par le médecin',
     left: 'Parti sans consultation',
     leftHint: 'Le patient a quitté la salle d’attente sans être vu : il sort de la file et sa visite est clôturée.',
-    expected: (n: number) => `Attendus aujourd’hui (${n})`,
+    program: (expected: number, free: number) =>
+      `Programme du jour · ${expected} attendu${expected > 1 ? 's' : ''} · ${free} libre${free > 1 ? 's' : ''}`,
     expectedLabel: 'Programme du jour',
     noneExpected: 'Plus aucun patient attendu ni créneau libre aujourd’hui',
+    noneExpectedHint: 'Jour sans horaires (fermeture) ou journée terminée. Les horaires se règlent dans « Créneaux ».',
     freeToday: (n: number) =>
       n === 0
         ? 'Aucun créneau libre restant.'
@@ -69,9 +71,10 @@ export const queueText = localized(
     calledByDoctor: 'الطبيب هو اللي كيعيّط',
     left: 'مشا بلا فحص',
     leftHint: 'المريض خرج من قاعة الانتظار بلا ما يدوز للفحص: كيخرج من اللائحة والزيارة ديالو كتسالا.',
-    expected: (n) => `اللي كنتسناوهم اليوم (${n})`,
+    program: (expected, free) => `برنامج اليوم · ${expected} كنتسناوهم · ${free} خاوي`,
     expectedLabel: 'برنامج اليوم',
     noneExpected: 'مابقا حتى مريض كنتسناوه ولا وقت خاوي اليوم',
+    noneExpectedHint: 'نهار بلا أوقات (مسدود) ولا النهار سالا. الأوقات كتتصاوب ف«Créneaux».',
     freeToday: (n) =>
       n === 0 ? 'مابقا حتى وقت خاوي.' : `${n} ${n === 1 ? 'وقت خاوي' : 'أوقات خاوية'}: تقدر تدخّل فيها مريض بلا موعد ولا اللي تعطّل.`,
     free: 'خاوي',

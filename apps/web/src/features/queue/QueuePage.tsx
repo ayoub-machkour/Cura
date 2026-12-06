@@ -227,9 +227,11 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </Card>
 
         <Card>
-          <CardHeader title={t.expected(expected.length)} description={freeSlots.data && t.freeToday(free.length)} />
+          <CardHeader title={t.program(expected.length, free.length)} description={freeSlots.data && t.freeToday(free.length)} />
           {program.length === 0 ? (
-            <EmptyState icon={<Clock />} title={t.noneExpected} />
+            <EmptyState icon={<Clock />} title={t.noneExpected}>
+              {t.noneExpectedHint}
+            </EmptyState>
           ) : (
             <ul aria-label={t.expectedLabel} className="divide-y divide-border">
               {program.map((item) => {

@@ -53,7 +53,9 @@ export default function Home() {
   return (
     <Screen>
       <View style={s.header}>
-        <View style={{ flex: 1, gap: 2 }}>
+        {/* Chaque ligne à la largeur de son texte, posée au DÉBUT de la ligne : à droite en arabe,
+            loin de la cloche (l'alignement du texte seul n'y suffit pas sous Android). */}
+        <View style={{ flex: 1, gap: 2, alignItems: 'flex-start' }}>
           <AppText variant="small" style={{ textTransform: 'capitalize' }}>
             {formatDayLong(new Date(), TZ)}
           </AppText>
