@@ -119,7 +119,7 @@ export function apiErrorText(
 const VALIDATION_AR: Record<string, string> = {
   "Adresse email invalide": "الإيميل ماشي صحيح",
   "Année invalide": "العام ماشي صحيح",
-  "Caractères non autorisés dans le nom": "كاينين حروف مامسموحينش فالسمية",
+  "Caractères non autorisés dans le nom": "كاينين حروف مامسموحينش فالكنية",
   "Caractères non autorisés": "كاينين حروف مامسموحينش",
   "Code d’activation invalide": "الكود ديال التفعيل ماشي صحيح",
   "Code en MAJUSCULES, chiffres, _": "الكود: حروف كبار، أرقام ولا _",
