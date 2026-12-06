@@ -1,7 +1,7 @@
 /**
  * Tests de bout en bout sur une pile ISOLÉE (docker-compose.e2e.yml), jamais sur la base de dev.
  *
- *   pnpm e2e                 → images reconstruites, pile vide, admin + démo, Playwright, arrêt
+ *   pnpm e2e                 → images reconstruites, pile vide, installation + démo, Playwright, arrêt
  *   pnpm e2e --keep          → laisse la pile démarrée après les tests (pour inspecter : :8081)
  *   pnpm e2e --no-build      → réutilise les images cura-api:dev et cura-web:dev existantes
  *   pnpm e2e -- <args>       → arguments transmis à Playwright (ex. un seul fichier)
@@ -13,9 +13,6 @@ import { spawnSync } from "node:child_process";
 
 const COMPOSE = ["compose", "-f", "docker-compose.e2e.yml"];
 const BASE_URL = "http://localhost:8081";
-// Comptes de la pile de test uniquement (valeurs factices, base effacée à chaque lancement).
-const ADMIN_EMAIL = "admin@e2e.cura.local";
-const ADMIN_PASSWORD = "e2e-admin-password-not-real";
 
 const args = process.argv.slice(2);
 const keep = args.includes("--keep");
@@ -67,22 +64,23 @@ if (build) {
 // Toujours une base vide : on repart de zéro même si une pile précédente est restée démarrée.
 run("docker", [...COMPOSE, "down", "--volumes", "--remove-orphans"]);
 must("docker", [...COMPOSE, "up", "-d", "--wait", "nginx"]);
-must("docker", [
-  ...COMPOSE,
-  "exec",
-  "-T",
-  "-e",
-  `ADMIN_EMAIL=${ADMIN_EMAIL}`,
-  "-e",
-  `ADMIN_PASSWORD=${ADMIN_PASSWORD}`,
-  "api",
-  "node",
-  "dist/create-admin.js",
-]);
+// Pas de compte administrateur : comme en production, le cabinet est installé avec le code
+// affiché dans les journaux de l'API, par le médecin titulaire (fait par seed:demo).
+const logs = spawnSync("docker", [...COMPOSE, "logs", "api"], {
+  encoding: "utf8",
+  shell: process.platform === "win32",
+});
+const setupCode = /saisissez le code ([A-Z0-9-]+)/.exec(
+  `${logs.stdout}${logs.stderr}`,
+)?.[1];
+if (!setupCode) {
+  console.error("Code d'installation introuvable dans les journaux de l'API.");
+  stop();
+  process.exit(1);
+}
 must("pnpm", ["--filter", "@cura/api", "seed:demo"], {
   SEED_API_URL: `${BASE_URL}/api/v1`,
-  ADMIN_EMAIL,
-  ADMIN_PASSWORD,
+  SEED_SETUP_CODE: setupCode,
 });
 const status = run(
   "pnpm",

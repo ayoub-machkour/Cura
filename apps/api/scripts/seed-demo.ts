@@ -6,9 +6,10 @@
  * Passe par l'API HTTP comme un vrai utilisateur : toutes les règles métier s'appliquent
  * (validation, créneaux, délai de prévenance…). Ré-exécutable : ce qui existe déjà est réutilisé.
  *
- * Pas de compte administrateur : le médecin titulaire administre son cabinet. Installez d'abord le
- * cabinet (page « /installation » de l'application) avec le médecin de démonstration
- * dr.benali@demo.cura.ma, puis ce script se connecte avec SON compte (ou SEED_EMAIL / SEED_PASSWORD).
+ * Pas de compte administrateur : le médecin titulaire administre son cabinet. Cabinet pas encore
+ * installé : donnez le code d'installation affiché dans les journaux de l'API
+ * (SEED_SETUP_CODE=XXXX-XXXX-…), le script installe le cabinet de démonstration avec le médecin
+ * dr.benali@demo.cura.ma. Sinon il se connecte avec le compte de ce médecin (ou SEED_EMAIL / SEED_PASSWORD).
  *
  * Crée : un compte secrétariat (mot de passe temporaire à changer), trois soins,
  * les créneaux des trois prochaines semaines, une douzaine de patients, des rendez-vous et
@@ -21,6 +22,7 @@ const BASE = (process.env.SEED_API_URL ?? 'http://localhost:8080/api/v1').replac
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'demo-cura-cabinet';
 const DOCTOR_EMAIL = process.env.SEED_EMAIL ?? 'dr.benali@demo.cura.ma';
 const DOCTOR_PASSWORD = process.env.SEED_PASSWORD ?? DEMO_PASSWORD;
+const SETUP_CODE = process.env.SEED_SETUP_CODE;
 
 // --- Garde-fous : jamais contre une API distante ni en production ---------------
 const host = new URL(BASE).hostname;
@@ -111,6 +113,24 @@ const PATIENTS = [
 
 async function main() {
   console.log(`Données de démonstration → ${BASE}`);
+  const { installed } = await get<{ installed: boolean }>('/setup/status');
+  if (!installed) {
+    if (!SETUP_CODE) throw new Error('Cabinet pas encore installé : relancez avec SEED_SETUP_CODE (code affiché dans les journaux de l’API).');
+    await post('/setup', {
+      setupCode: SETUP_CODE,
+      practice: { name: 'Cabinet de démonstration', address: '12 rue de la Liberté', city: 'Casablanca', phone: '+212522000000' },
+      doctor: {
+        firstName: 'Karim',
+        lastName: 'Benali',
+        specialty: 'Médecine générale',
+        registrationNumber: 'DEMO-CURA-1',
+        timezone: 'Africa/Casablanca',
+        email: DOCTOR_EMAIL,
+        password: DOCTOR_PASSWORD,
+      },
+    });
+    console.log(`Cabinet installé : Dr Benali (${DOCTOR_EMAIL})`);
+  }
   const session = await post<{ user: { role: string; doctorId: string | null } }>('/auth/login', {
     email: DOCTOR_EMAIL,
     password: DOCTOR_PASSWORD,
@@ -128,9 +148,20 @@ async function main() {
   const doctor = (await get<Page<Doctor>>('/doctors?limit=100')).data.find((d) => d.id === session.user.doctorId);
   if (!doctor) throw new Error('Médecin du compte introuvable.');
   console.log(`  = Dr ${doctor.lastName}`);
-  await createOrSkip('compte secrétariat accueil@demo.cura.ma (mot de passe temporaire)', () =>
-    post('/team/secretaries', { firstName: 'Salma', lastName: 'Accueil', email: 'accueil@demo.cura.ma', password: DEMO_PASSWORD }),
+  // Le médecin donne un mot de passe temporaire ; la secrétaire choisit ensuite le sien (ici, le
+  // mot de passe de démonstration) : on rejoue ce parcours dans une session à part.
+  const temporary = `${DEMO_PASSWORD}-provisoire`;
+  const secretary = await createOrSkip('compte secrétariat accueil@demo.cura.ma', () =>
+    post('/team/secretaries', { firstName: 'Salma', lastName: 'Accueil', email: 'accueil@demo.cura.ma', password: temporary }),
   );
+  if (secretary) {
+    const doctorCookies = new Map(cookies);
+    cookies.clear();
+    await post('/auth/login', { email: 'accueil@demo.cura.ma', password: temporary });
+    await post('/me/password', { currentPassword: temporary, newPassword: DEMO_PASSWORD });
+    cookies.clear();
+    for (const [k, v] of doctorCookies) cookies.set(k, v);
+  }
 
   console.log('Soins');
   const SERVICES = [
@@ -211,7 +242,7 @@ async function main() {
 
   console.log('\nTerminé. Application cabinet : http://localhost:8080');
   console.log(`  Médecin     : ${DOCTOR_EMAIL}`);
-  console.log(`  Secrétariat : accueil@demo.cura.ma / ${DEMO_PASSWORD} (à changer à la première connexion)`);
+  console.log(`  Secrétariat : accueil@demo.cura.ma / ${DEMO_PASSWORD}`);
 }
 
 main().catch((err: unknown) => {
