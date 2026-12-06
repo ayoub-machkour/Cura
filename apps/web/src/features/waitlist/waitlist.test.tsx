@@ -24,6 +24,12 @@ const entry = (over: Partial<WaitlistEntryDto>): WaitlistEntryDto => ({
   ...over,
 });
 
+/** Agenda du jour vide : seule la liste d'attente compte ici. */
+const emptyAgenda = [
+  http.get(api('/appointments'), () => HttpResponse.json(page([]))),
+  http.get(api(`/doctors/${DOCTOR.id}/slots`), () => HttpResponse.json(page([]))),
+];
+
 const amina: PatientDto = {
   id: 'bbbbbbbb-0000-4000-8000-000000000002',
   firstName: 'Amina',
@@ -37,7 +43,7 @@ const amina: PatientDto = {
   createdAt: '2030-01-01T00:00:00Z',
 };
 
-describe('liste d’attente (file d’attente)', () => {
+describe('liste d’attente (agenda, jamais sur la file d’attente du jour)', () => {
   it('inscrits dans l’ordre, place proposée en cours ; inscrire un patient ; retirer', async () => {
     let entries = [
       entry({
@@ -59,10 +65,10 @@ describe('liste d’attente (file d’attente)', () => {
     ];
     const created: unknown[] = [];
     const deleted: string[] = [];
-    const { user } = renderApp('/file', {
+    const { user } = renderApp('/agenda', {
       user: USERS.secretary,
       handlers: [
-        http.get(api('/queue'), () => HttpResponse.json(QUEUE)),
+        ...emptyAgenda,
         http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
         http.get(api('/waitlist'), () => HttpResponse.json({ data: entries })),
         http.get(api('/patients'), () => HttpResponse.json(page([amina]))),
@@ -103,10 +109,10 @@ describe('liste d’attente (file d’attente)', () => {
   });
 
   it('stagiaire : consulte sans inscrire ni retirer', async () => {
-    renderApp('/file', {
+    renderApp('/agenda', {
       user: USERS.intern,
       handlers: [
-        http.get(api('/queue'), () => HttpResponse.json(QUEUE)),
+        ...emptyAgenda,
         http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
         http.get(api('/waitlist'), () => HttpResponse.json({ data: [entry({})] })),
       ],
@@ -114,5 +120,18 @@ describe('liste d’attente (file d’attente)', () => {
     await screen.findByRole('list', { name: 'Liste d’attente (1)' });
     expect(screen.queryByRole('button', { name: 'Inscrire un patient' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument();
+  });
+
+  it('la file d’attente du jour ne la montre plus', async () => {
+    renderApp('/file', {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api('/queue'), () => HttpResponse.json(QUEUE)),
+        http.get(api('/appointment-types'), () => HttpResponse.json(page([]))),
+        http.get(api('/waitlist'), () => HttpResponse.json({ data: [entry({})] })),
+      ],
+    });
+    await screen.findByRole('heading', { name: 'File d’attente' });
+    expect(screen.queryByText(/Liste d’attente/)).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { ACTIVE_STATUSES, isStatusFilter, type StatusFilter } from '@/features/appointments/status';
 import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
+import { WaitlistCard } from '@/features/waitlist/WaitlistCard';
 import { useDoctorLive } from '@/lib/realtime';
 import { cn } from '@/lib/cn';
 import { useText } from '@/i18n';
@@ -169,6 +170,11 @@ function Agenda({ doctor }: { doctor: DoctorDto }) {
       {view === 'liste' && (
         <WeekList doctor={doctor} start={start} today={today} filter={filter} onOpenDay={(d) => go({ date: d, view: 'jour' })} />
       )}
+
+      {/* Les jours à venir : hors de la file d'attente, qui ne montre que la journée en cours. */}
+      <div className="mx-auto max-w-4xl">
+        <WaitlistCard doctor={doctor} canEdit={user.role !== 'intern'} />
+      </div>
     </div>
   );
 }

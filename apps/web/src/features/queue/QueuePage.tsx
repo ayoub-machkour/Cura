@@ -31,7 +31,6 @@ import { useFreeSlots } from '@/features/agenda/api';
 import { keys } from '@/lib/query-keys';
 import { saveOfflineProgram, useOnline } from '@/lib/offline-program';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
-import { WaitlistCard } from '@/features/waitlist/WaitlistCard';
 import { WalkInDialog } from './WalkInDialog';
 
 /** Rafraîchit l'affichage des durées (« attend depuis 12 min ») chaque minute. */
@@ -332,8 +331,6 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
             )}
           </Card>
         </div>
-
-        <WaitlistCard doctor={doctor} canEdit={user.role !== 'intern'} />
       </fieldset>
 
       <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
