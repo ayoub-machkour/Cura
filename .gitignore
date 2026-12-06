@@ -49,3 +49,6 @@ apps/api/data/
 # Sauvegardes chiffrées (service backup) et clés age
 /backups/
 *-key.txt
+
+# Exports « Mes données » (données personnelles) : jamais dans le dépôt
+cura-mes-donnees-*.json
