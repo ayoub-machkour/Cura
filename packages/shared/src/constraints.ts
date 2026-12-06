@@ -425,6 +425,8 @@ export const ACTIVITY_ACTIONS = [
   "care.updated",
   "invitation.created",
   "app_access.revoked",
+  "app_access.blocked",
+  "app_access.unblocked",
 ] as const;
 export const ACTIVITY_ACTION_LABELS: Record<
   (typeof ACTIVITY_ACTIONS)[number],
@@ -449,4 +451,6 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "care.updated": "Soin ou tarif modifié",
   "invitation.created": "Code d’application généré",
   "app_access.revoked": "Accès à l’application retiré",
+  "app_access.blocked": "Compte de l’application bloqué",
+  "app_access.unblocked": "Compte de l’application débloqué",
 };

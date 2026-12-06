@@ -21,6 +21,8 @@ export interface UserRecord {
   firstName: string | null;
   lastName: string | null;
   mustChangePassword: boolean;
+  /** Bloqué par le cabinet (abus) : connexion refusée avec un message clair. */
+  blockedAt: Date | null;
 }
 
 export interface NewUser {
@@ -50,7 +52,8 @@ const USER_COLUMNS = `
   id, email::text AS email, password_hash AS "passwordHash", role,
   patient_id AS "patientId", doctor_id AS "doctorId", is_active AS "isActive",
   failed_login_attempts AS "failedLoginAttempts", locked_until AS "lockedUntil",
-  first_name AS "firstName", last_name AS "lastName", must_change_password AS "mustChangePassword"`;
+  first_name AS "firstName", last_name AS "lastName", must_change_password AS "mustChangePassword",
+  blocked_at AS "blockedAt"`;
 
 export class AuthRepository {
   constructor(private readonly pool: Pool) {}

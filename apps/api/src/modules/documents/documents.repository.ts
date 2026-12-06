@@ -118,6 +118,16 @@ export class DocumentsRepository {
     return rows[0] ?? null;
   }
 
+  /** Retire tous les documents envoyés par un compte (blocage pour abus). Renvoie les fichiers à effacer. */
+  async deleteUploadedBy(userId: string, db: Db): Promise<{ storageKey: string; patientId: string }[]> {
+    const { rows } = await db.query<{ storageKey: string; patientId: string }>(
+      `DELETE FROM patient_documents WHERE uploaded_by = $1 AND uploaded_by_role = 'patient'
+       RETURNING storage_key AS "storageKey", patient_id AS "patientId"`,
+      [userId],
+    );
+    return rows;
+  }
+
   async delete(patientId: string, documentId: string, db: Db): Promise<void> {
     await db.query(`DELETE FROM patient_documents WHERE patient_id = $1 AND id = $2`, [patientId, documentId]);
   }

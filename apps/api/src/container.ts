@@ -253,6 +253,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       onboarding: onboardingRepo,
       family: familyRepo,
       notifications: notificationsRepo,
+      documents: documentsRepo,
+      storage: documentStorage,
       patients: patientsRepo,
       users: authRepo,
       auth: coreServices.auth,

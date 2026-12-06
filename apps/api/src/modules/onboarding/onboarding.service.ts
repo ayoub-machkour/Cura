@@ -15,6 +15,7 @@
 import { randomInt } from 'node:crypto';
 import {
   type AppAccessDto,
+  type BlockAppAccountRequest,
   type ClaimAccountRequest,
   type CodeIssuer,
   type FamilyMemberDto,
@@ -38,6 +39,8 @@ import type { AuthService, ClientContext, Session } from '../auth/auth.service';
 import type { FamilyRepository } from '../family/family.repository';
 import { cannotLinkSelf, notifyMemberAdded, ownPatientId, tooManyDependents } from '../family/family.service';
 import type { NotificationsRepository } from '../notifications/notifications.repository';
+import type { DocumentsRepository } from '../documents/documents.repository';
+import type { DiskDocumentStorage } from '../../infra/document-storage';
 import type { PatientsRepository } from '../patients/patients.repository';
 import { toPatientDto } from '../patients/patients.service';
 import type { ActivityRepository } from '../activity/activity.repository';
@@ -62,6 +65,8 @@ interface Deps {
   onboarding: OnboardingRepository;
   family: FamilyRepository;
   notifications: NotificationsRepository;
+  documents: DocumentsRepository;
+  storage: Pick<DiskDocumentStorage, 'remove'>;
   patients: PatientsRepository;
   users: AuthRepository;
   auth: AuthService;
@@ -202,6 +207,7 @@ export class OnboardingService {
         relationship: r.relationship,
         since: r.since.toISOString(),
         lastLoginAt: r.lastLoginAt?.toISOString() ?? null,
+        blocked: r.blockedAt && r.blockedReason ? { at: r.blockedAt.toISOString(), reason: r.blockedReason } : null,
         code: r.codeIssuedAt ? { issuedBy: issuer(r.issuerLabel, r.issuerRole), issuedAt: r.codeIssuedAt.toISOString() } : null,
       })),
       pendingCode: pending
@@ -231,6 +237,49 @@ export class OnboardingService {
       }
     }
     logger.warn({ event: 'onboarding.access_revoked', patientId, userId, kind, actorId: actor.sub }, 'app access revoked');
+  }
+
+  /**
+   * Bloque un compte de l'application qui accède à ce dossier (abus : images illicites, fichiers
+   * sans rapport…) : il ne peut plus se connecter, ses sessions sont coupées aussitôt. Option :
+   * retirer les documents qu'il a envoyés (tous dossiers confondus). Son dossier médical reste.
+   */
+  async blockAccount(patientId: string, userId: string, input: BlockAppAccountRequest, actor: AuthPrincipal): Promise<{ deletedDocuments: number }> {
+    const { tx, onboarding, activity, revocations, clock, logger } = this.deps;
+    const removed = await tx.run(async (db) => {
+      if (!(await onboarding.hasAccess(patientId, userId, db))) throw new NotFoundError('Compte');
+      if (!(await onboarding.block(userId, input.reason, actor.sub, db))) {
+        throw new BusinessRuleError('ALREADY_BLOCKED', 'Ce compte est déjà bloqué.');
+      }
+      await activity.record(actor, 'app_access.blocked', { patientId, subjectId: userId }, db);
+      return input.deleteDocuments ? this.deps.documents.deleteUploadedBy(userId, db) : [];
+    });
+    try {
+      await revocations.revokeIssuedBefore(userId, clock.now());
+    } catch (err) {
+      logger.error({ err, userId }, 'immediate session revocation failed (redis) · access ends at token expiry');
+    }
+    // Après validation en base : un fichier non effacé est signalé, jamais l'inverse.
+    for (const doc of removed) {
+      await this.deps.storage.remove(doc.storageKey).catch((err: unknown) =>
+        logger.error({ err, event: 'document.file_not_removed', patientId: doc.patientId }, 'document file not removed'),
+      );
+    }
+    logger.warn(
+      { event: 'onboarding.account_blocked', patientId, userId, deletedDocuments: removed.length, actorId: actor.sub },
+      'app account blocked',
+    );
+    return { deletedDocuments: removed.length };
+  }
+
+  async unblockAccount(patientId: string, userId: string, actor: AuthPrincipal): Promise<void> {
+    const { tx, onboarding, activity, logger } = this.deps;
+    await tx.run(async (db) => {
+      if (!(await onboarding.hasAccess(patientId, userId, db))) throw new NotFoundError('Compte');
+      if (!(await onboarding.unblock(userId, db))) throw new BusinessRuleError('NOT_BLOCKED', 'Ce compte n’est pas bloqué.');
+      await activity.record(actor, 'app_access.unblocked', { patientId, subjectId: userId }, db);
+    });
+    logger.info({ event: 'onboarding.account_unblocked', patientId, userId, actorId: actor.sub }, 'app account unblocked');
   }
 
   /**

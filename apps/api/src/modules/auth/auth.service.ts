@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ChangePasswordRequest, CreateStaffUserRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
-import { BusinessRuleError, NotFoundError, UnauthorizedError } from '../../common/errors';
+import { BusinessRuleError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors';
 import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { PasswordHasher } from '../../common/security/password-hasher';
 import { type AccessTokenService, randomToken, sha256Hex } from '../../common/security/tokens';
@@ -128,6 +128,14 @@ export class AuthService {
     }
 
     const valid = await hasher.verify(password, user.passwordHash);
+    // Compte bloqué par le cabinet : la personne (mot de passe correct) sait pourquoi elle ne peut plus entrer.
+    if (valid && user.blockedAt) {
+      logger.info({ event: 'auth.login_failed', reason: 'blocked', userId: user.id, ip: ctx.ip }, 'login failed');
+      throw new ForbiddenError(
+        'Votre compte a été suspendu par le cabinet. Contactez le cabinet pour en savoir plus.',
+        'ACCOUNT_BLOCKED',
+      );
+    }
     if (!valid || !user.isActive) {
       await auth.recordLoginFailure(user.id, MAX_FAILED_LOGINS, LOCK_MINUTES);
       logger.info({ event: 'auth.login_failed', reason: valid ? 'inactive' : 'bad_password', userId: user.id, ip: ctx.ip }, 'login failed');

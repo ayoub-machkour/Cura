@@ -73,14 +73,14 @@ export class OnboardingRepository {
     const { rows } = await this.pool.query<AppAccessRow>(
       `WITH access AS (
          SELECT u.id AS user_id, 'own_account' AS kind, NULL::family_relationship AS relationship, u.created_at AS since
-           FROM users u WHERE u.patient_id = $1 AND u.is_active
+           FROM users u WHERE u.patient_id = $1 AND (u.is_active OR u.blocked_at IS NOT NULL)
          UNION ALL
          SELECT g.user_id, 'family', g.relationship, g.created_at
-           FROM patient_guardians g JOIN users u ON u.id = g.user_id AND u.is_active
+           FROM patient_guardians g JOIN users u ON u.id = g.user_id AND (u.is_active OR u.blocked_at IS NOT NULL)
           WHERE g.patient_id = $1
        )
        SELECT a.user_id AS "userId", a.kind, a.relationship, a.since, u.email::text AS email,
-              u.last_login_at AS "lastLoginAt",
+              u.last_login_at AS "lastLoginAt", u.blocked_at AS "blockedAt", u.blocked_reason AS "blockedReason",
               i.created_at AS "codeIssuedAt", ${ISSUER} AS "issuerLabel", s.role AS "issuerRole"
          FROM access a
          JOIN users u ON u.id = a.user_id
@@ -126,6 +126,39 @@ export class OnboardingRepository {
   }
 
   /** Retire l'accès d'un compte au dossier. Compte du patient : désactivé. Proche : lien supprimé. */
+  /** Le compte accède-t-il à ce dossier (le sien, ou un proche qu'il gère), même bloqué ? */
+  async hasAccess(patientId: string, userId: string, db: Db): Promise<boolean> {
+    const { rows } = await db.query(
+      `SELECT 1 FROM users u
+        WHERE u.id = $2 AND u.role = 'patient' AND (u.is_active OR u.blocked_at IS NOT NULL)
+          AND (u.patient_id = $1 OR EXISTS (SELECT 1 FROM patient_guardians g WHERE g.user_id = u.id AND g.patient_id = $1))
+        FOR UPDATE OF u`,
+      [patientId, userId],
+    );
+    return rows.length > 0;
+  }
+
+  /** Bloque le compte (inactif, motif noté) et ferme ses sessions. false s'il l'était déjà. */
+  async block(userId: string, reason: string, actorId: string, db: Db): Promise<boolean> {
+    const { rowCount } = await db.query(
+      `UPDATE users SET is_active = false, blocked_at = now(), blocked_reason = $2, blocked_by = $3, updated_at = now()
+        WHERE id = $1 AND blocked_at IS NULL`,
+      [userId, reason, actorId],
+    );
+    await db.query(`UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'admin' WHERE user_id = $1 AND revoked_at IS NULL`, [userId]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  /** Lève le blocage : le compte se reconnecte avec son mot de passe. false s'il n'était pas bloqué. */
+  async unblock(userId: string, db: Db): Promise<boolean> {
+    const { rowCount } = await db.query(
+      `UPDATE users SET is_active = true, blocked_at = NULL, blocked_reason = NULL, blocked_by = NULL, updated_at = now()
+        WHERE id = $1 AND blocked_at IS NOT NULL`,
+      [userId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
   async revokeAccess(patientId: string, userId: string, db: Db): Promise<'own_account' | 'family' | null> {
     const own = await db.query(`UPDATE users SET is_active = false WHERE id = $1 AND patient_id = $2 AND is_active`, [userId, patientId]);
     if (own.rowCount) {
@@ -153,6 +186,8 @@ export interface AppAccessRow {
   since: Date;
   email: string;
   lastLoginAt: Date | null;
+  blockedAt: Date | null;
+  blockedReason: string | null;
   codeIssuedAt: Date | null;
   issuerLabel: string | null;
   issuerRole: StaffRole | null;

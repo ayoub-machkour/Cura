@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AppAccessDto, AppAccessParams, AuthSessionResponse, ClaimAccountRequest, ErrorResponse, IdParams, InvitationResponse, STAFF_ROLES } from '@cura/shared';
+import { AppAccessDto, AppAccessParams,
+  BlockAppAccountRequest, AuthSessionResponse, ClaimAccountRequest, ErrorResponse, IdParams, InvitationResponse, STAFF_ROLES } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import { type CookieConfig, setSessionCookies } from '../../http/cookies';
 import type { OnboardingService } from './onboarding.service';
@@ -41,6 +42,25 @@ export const onboardingRoutes =
       },
     }, async (req, reply) => {
       await service.revokeAccess(req.params.id, req.params.userId, principalOf(req));
+      return reply.code(204).send(null);
+    });
+
+    app.post('/patients/:id/app-access/:userId/block', {
+      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      schema: {
+        tags: ['patients'],
+        summary: 'Bloquer un compte de l’application (abus) : connexion refusée, sessions coupées ; documents envoyés retirés en option',
+        params: AppAccessParams,
+        body: BlockAppAccountRequest,
+        response: { 200: z.object({ deletedDocuments: z.number().int() }), ...errors },
+      },
+    }, async (req) => service.blockAccount(req.params.id, req.params.userId, req.body, principalOf(req)));
+
+    app.post('/patients/:id/app-access/:userId/unblock', {
+      onRequest: [app.authenticate, app.authorize('admin', 'doctor')],
+      schema: { tags: ['patients'], summary: 'Débloquer un compte de l’application', params: AppAccessParams, response: { 204: z.null(), ...errors } },
+    }, async (req, reply) => {
+      await service.unblockAccount(req.params.id, req.params.userId, principalOf(req));
       return reply.code(204).send(null);
     });
 

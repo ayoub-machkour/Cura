@@ -83,6 +83,8 @@ export const AppAccessEntry = z.object({
   relationship: z.enum(FAMILY_RELATIONSHIPS).nullable(),
   since: IsoDateTime,
   lastLoginAt: IsoDateTime.nullable(),
+  /** Bloqué par le cabinet (abus) : ne peut plus se connecter ; motif visible du cabinet. */
+  blocked: z.object({ at: IsoDateTime, reason: z.string() }).nullable(),
   /** null : accès sans code (ex. dossier créé par le proche lui-même dans l'application). */
   code: z
     .object({ issuedBy: CodeIssuer.nullable(), issuedAt: IsoDateTime })
@@ -104,3 +106,17 @@ export const AppAccessDto = z.object({
 export type AppAccessDto = z.infer<typeof AppAccessDto>;
 
 export const AppAccessParams = z.object({ id: Uuid, userId: Uuid });
+
+/**
+ * Bloquer un compte de l'application (abus : images illicites, fichiers sans rapport…). Le motif
+ * est noté pour le cabinet. Option : retirer aussi les documents envoyés par ce compte.
+ */
+export const BlockAppAccountRequest = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Précisez le motif (3 caractères au moins)")
+    .max(300),
+  deleteDocuments: z.boolean().default(false),
+});
+export type BlockAppAccountRequest = z.infer<typeof BlockAppAccountRequest>;

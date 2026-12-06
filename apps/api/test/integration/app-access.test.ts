@@ -139,3 +139,68 @@ describe('accès à l’application : traçabilité, alerte et retrait', () => {
     expect((await access(patient.user.patientId!, patient)).statusCode).toBe(403);
   });
 });
+
+describe('bloquer un compte de l’application (abus)', () => {
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(256, 0x41), Buffer.from('\n%%EOF\n')]);
+  const upload = (s: Session, patientId: string) =>
+    ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/patients/${patientId}/documents?${new URLSearchParams({ category: 'other', title: 'Fichier', fileName: 'f.pdf' })}`,
+      headers: { ...as(s), 'content-type': 'application/pdf' },
+      payload: PDF,
+    });
+  const block = (patientId: string, userId: string, payload: object, s: Session = doctor) =>
+    ctx.app.inject({ method: 'POST', url: `/api/v1/patients/${patientId}/app-access/${userId}/block`, headers: as(s), payload });
+  const unblock = (patientId: string, userId: string, s: Session = doctor) =>
+    ctx.app.inject({ method: 'POST', url: `/api/v1/patients/${patientId}/app-access/${userId}/unblock`, headers: as(s) });
+  const login = (email: string) => ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: PASSWORD } });
+
+  it('le médecin bloque : sessions coupées, connexion refusée avec un message clair, documents envoyés retirés ; il débloque', async () => {
+    const patient = await registerPatient(ctx.app, { email: 'abus@exemple.ma' });
+    const pid = patient.user.patientId!;
+    expect((await upload(patient, pid)).statusCode).toBe(201);
+    expect((await upload(patient, pid)).statusCode).toBe(201);
+    const byDoctor = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/v1/patients/${pid}/documents?${new URLSearchParams({ category: 'report', title: 'Compte rendu', fileName: 'cr.pdf' })}`,
+      headers: { ...as(doctor), 'content-type': 'application/pdf' },
+      payload: PDF,
+    });
+    expect(byDoctor.statusCode).toBe(201);
+
+    // Le secrétariat ne bloque pas ; un motif est obligatoire.
+    expect((await block(pid, patient.user.id, { reason: 'Images sans rapport' }, secretary)).statusCode).toBe(403);
+    expect((await block(pid, patient.user.id, { reason: '' })).statusCode).toBe(400);
+
+    const res = await block(pid, patient.user.id, { reason: 'Images sans rapport avec le suivi', deleteDocuments: true });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ deletedDocuments: 2 });
+    expect((await block(pid, patient.user.id, { reason: 'encore' })).json().code).toBe('ALREADY_BLOCKED');
+
+    // Session ouverte coupée ; connexion refusée avec le motif général (jamais le détail du cabinet).
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: as(patient) })).statusCode).toBe(401);
+    const refused = await login('abus@exemple.ma');
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ code: 'ACCOUNT_BLOCKED' });
+    expect(refused.body).not.toContain('Images');
+
+    // Le dossier montre le blocage (motif pour le cabinet) ; le document du médecin reste.
+    const view = (await access(pid)).json();
+    expect(view.entries).toEqual([expect.objectContaining({ userId: patient.user.id, blocked: { at: expect.any(String), reason: 'Images sans rapport avec le suivi' } })]);
+    const docs = (await ctx.app.inject({ method: 'GET', url: `/api/v1/patients/${pid}/documents`, headers: as(doctor) })).json().data;
+    expect(docs.map((d: { title: string }) => d.title)).toEqual(['Compte rendu']);
+    expect((await journal(pid)).map((r) => r.action)).toContain('app_access.blocked');
+
+    expect((await unblock(pid, patient.user.id)).statusCode).toBe(204);
+    expect((await login('abus@exemple.ma')).statusCode).toBe(200);
+    expect((await access(pid)).json().entries[0].blocked).toBeNull();
+    expect((await unblock(pid, patient.user.id)).json().code).toBe('NOT_BLOCKED');
+  });
+
+  it('un compte qui n’accède pas à ce dossier → 404 (on ne bloque pas n’importe qui depuis n’importe quel dossier)', async () => {
+    const a = await registerPatient(ctx.app);
+    const b = await registerPatient(ctx.app);
+    expect((await block(a.user.patientId!, b.user.id, { reason: 'Abus constaté' })).statusCode).toBe(404);
+    expect((await block(a.user.patientId!, secretary.user.id, { reason: 'Abus constaté' })).statusCode).toBe(404);
+  });
+});
