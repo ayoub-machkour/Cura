@@ -14,6 +14,7 @@ import type { AuthPrincipal } from '../../common/security/tokens';
 import { type Db, isConstraintViolation, isPgError, PgErrorCode, type TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { PushSender } from '../../infra/push';
+import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
 import type { PatientAccess } from '../family/patient-access';
 import type { PushRepository } from '../push/push.repository';
@@ -29,6 +30,7 @@ export const toWaitlistDto = (r: WaitlistRow): WaitlistEntryDto => ({
   patientFirstName: r.patientFirstName,
   patientLastName: r.patientLastName,
   doctorId: r.doctorId,
+  appointmentTypeId: r.appointmentTypeId,
   fromDate: r.fromDate,
   toDate: r.toDate,
   dayPeriod: r.dayPeriod,
@@ -67,6 +69,7 @@ interface Deps {
   repo: WaitlistRepository;
   slots: SlotsRepository;
   doctors: DoctorsRepository;
+  types: AppointmentTypesRepository;
   access: PatientAccess;
   push: PushSender;
   pushDevices: PushRepository;
@@ -98,6 +101,12 @@ export class WaitlistService {
     }
     const doctor = await this.deps.doctors.findById(body.doctorId);
     if (!doctor || !doctor.isActive) throw new NotFoundError('Médecin');
+    if (body.appointmentTypeId) {
+      const type = await this.deps.types.findById(body.appointmentTypeId);
+      if (!type || !type.isActive || (type.doctorId !== null && type.doctorId !== doctor.id)) {
+        throw new BusinessRuleError('TYPE_NOT_OFFERED', 'Ce soin n’est pas proposé par ce médecin. Choisissez un soin de sa liste.');
+      }
+    }
     if (body.fromDate < localDate(clock.now(), doctor.timezone)) {
       throw new BusinessRuleError('PAST_DATE', 'La période doit commencer aujourd’hui ou plus tard.');
     }

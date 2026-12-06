@@ -13,6 +13,7 @@ const entry = (over: Partial<WaitlistEntryDto>): WaitlistEntryDto => ({
   patientFirstName: 'Brahim',
   patientLastName: 'Idrissi',
   doctorId: DOCTOR.id,
+  appointmentTypeId: null,
   fromDate: '2030-06-21',
   toDate: '2030-06-25',
   dayPeriod: 'morning',

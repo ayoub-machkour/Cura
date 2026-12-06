@@ -141,7 +141,15 @@ describe('liste d’attente', () => {
     expect((await join(chama, { fromDate: '2030-06-19' })).json().code).toBe('PAST_DATE');
     expect((await join(chama, { toDate: '2030-12-31' })).statusCode).toBe(400);
     expect((await join(chama, { patientId: brahimId })).statusCode).toBe(403);
-    await join(chama);
+    const otherDoctor = await seedDoctor(ctx.c.pool, 'UTC');
+    const foreign = (
+      await ctx.c.pool.query<{ id: string }>(
+        `INSERT INTO appointment_types (code, label, duration_minutes, color_hex, doctor_id) VALUES ('AUTRE', 'Autre', 20, '#2563EB', $1) RETURNING id`,
+        [otherDoctor],
+      )
+    ).rows[0]!.id;
+    expect((await join(chama, { appointmentTypeId: foreign })).json().code).toBe('TYPE_NOT_OFFERED');
+    expect((await join(chama, { appointmentTypeId: typeId })).json()).toMatchObject({ appointmentTypeId: typeId });
 
     const list = await ctx.app.inject({ method: 'GET', url: `/api/v1/waitlist?doctorId=${doctorId}`, headers: as(secretary) });
     expect(list.json().data.map((e: { patientFirstName: string; position: number }) => [e.patientFirstName, e.position])).toEqual([

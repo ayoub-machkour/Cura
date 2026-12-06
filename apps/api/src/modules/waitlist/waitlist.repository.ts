@@ -14,6 +14,7 @@ export interface WaitlistRow {
   patientFirstName: string;
   patientLastName: string;
   doctorId: string;
+  appointmentTypeId: string | null;
   fromDate: string;
   toDate: string;
   dayPeriod: WaitlistPeriod;
@@ -44,7 +45,7 @@ const ACTIVE_OFFER = (now: string) => `o.accepted_at IS NULL AND o.expires_at > 
 
 const SELECT_ENTRIES = (now: string) => `
   SELECT e.id, e.patient_id AS "patientId", p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
-         e.doctor_id AS "doctorId", to_char(e.from_date, 'YYYY-MM-DD') AS "fromDate", to_char(e.to_date, 'YYYY-MM-DD') AS "toDate",
+         e.doctor_id AS "doctorId", e.appointment_type_id AS "appointmentTypeId", to_char(e.from_date, 'YYYY-MM-DD') AS "fromDate", to_char(e.to_date, 'YYYY-MM-DD') AS "toDate",
          e.day_period AS "dayPeriod", e.created_at AS "createdAt",
          (SELECT count(*)::int FROM waitlist_entries x
            WHERE x.doctor_id = e.doctor_id AND x.status = 'waiting' AND (x.created_at, x.id) <= (e.created_at, e.id)) AS position,
@@ -60,13 +61,21 @@ export class WaitlistRepository {
   constructor(private readonly pool: Pool) {}
 
   async insert(
-    e: { patientId: string; doctorId: string; fromDate: string; toDate: string; dayPeriod: WaitlistPeriod; createdBy: string },
+    e: {
+      patientId: string;
+      doctorId: string;
+      appointmentTypeId?: string;
+      fromDate: string;
+      toDate: string;
+      dayPeriod: WaitlistPeriod;
+      createdBy: string;
+    },
     db: Db,
   ): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO waitlist_entries (patient_id, doctor_id, from_date, to_date, day_period, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [e.patientId, e.doctorId, e.fromDate, e.toDate, e.dayPeriod, e.createdBy],
+      `INSERT INTO waitlist_entries (patient_id, doctor_id, appointment_type_id, from_date, to_date, day_period, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [e.patientId, e.doctorId, e.appointmentTypeId ?? null, e.fromDate, e.toDate, e.dayPeriod, e.createdBy],
     );
     return rows[0]!.id;
   }

@@ -19,6 +19,8 @@ export const CreateWaitlistEntryRequest = z
     doctorId: Uuid,
     /** Patient : son dossier par défaut, ou celui d'un proche. Cabinet : obligatoire. */
     patientId: Uuid.optional(),
+    /** Soin souhaité : la place proposée se réserve alors en un geste. */
+    appointmentTypeId: Uuid.optional(),
     fromDate: IsoDate,
     toDate: IsoDate,
     dayPeriod: WaitlistPeriod.default("any"),
@@ -56,6 +58,7 @@ export const WaitlistEntryDto = z.object({
   patientFirstName: z.string(),
   patientLastName: z.string(),
   doctorId: Uuid,
+  appointmentTypeId: Uuid.nullable(),
   fromDate: IsoDate,
   toDate: IsoDate,
   dayPeriod: WaitlistPeriod,

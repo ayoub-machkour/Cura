@@ -143,6 +143,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     repo: waitlistRepo,
     slots: slotsRepo,
     doctors: doctorsRepo,
+    types: typesRepo,
     access,
     push,
     pushDevices: pushRepo,
