@@ -10,7 +10,16 @@ jest.setTimeout(30_000);
 // Fichiers du téléphone (sélecteurs, envoi, ouverture) : simulés.
 jest.mock('@/lib/files', () => {
   const actual = jest.requireActual('@/lib/files');
-  return { ...actual, pickDocument: jest.fn(), pickPhoto: jest.fn(), uploadFile: jest.fn(), downloadAndOpen: jest.fn() };
+  return {
+    ...actual,
+    pickDocument: jest.fn(),
+    pickPhoto: jest.fn(),
+    uploadFile: jest.fn(),
+    downloadFile: jest.fn(),
+    openWithViewer: jest.fn(),
+    discardFile: jest.fn(),
+    shareFile: jest.fn(),
+  };
 });
 const mocked = files as jest.Mocked<typeof files>;
 
@@ -144,19 +153,42 @@ describe('documents', () => {
     expect(await screen.findByText(/Autorisez l’accès à l’appareil photo/)).toBeOnTheScreen();
   });
 
-  it('ouvrir un document (visionneuse du téléphone) ; supprimer le sien après confirmation', async () => {
-    mocked.downloadAndOpen.mockResolvedValue({ status: 200 });
+  it('PDF : ouvert en lecture avec un lecteur du téléphone (pas le partage), puis retiré du cache ; supprimer le sien après confirmation', async () => {
+    mocked.downloadFile.mockResolvedValue({ status: 200, uri: 'file:///cache/1-bilan.pdf' });
+    mocked.openWithViewer.mockResolvedValue();
     const { user, fake } = await openDocuments([doc({})]);
     await user.press(await screen.findByRole('button', { name: 'Ouvrir Bilan sanguin' }));
-    await waitFor(() => expect(mocked.downloadAndOpen).toHaveBeenCalled());
-    const [url, name, mime, headers] = mocked.downloadAndOpen.mock.calls[0]!;
+    await waitFor(() =>
+      expect(mocked.openWithViewer).toHaveBeenCalledWith('file:///cache/1-bilan.pdf', 'application/pdf', 'Bilan sanguin'),
+    );
+    const [url, name, headers] = mocked.downloadFile.mock.calls[0]!;
     expect(url).toMatch(/\/documents\/d0000000-0000-4000-8000-000000000001\/file$/);
-    expect([name, mime, headers]).toEqual(['bilan.pdf', 'application/pdf', { authorization: 'Bearer access-2' }]);
+    expect([name, headers]).toEqual(['bilan.pdf', { authorization: 'Bearer access-2' }]);
+    await waitFor(() => expect(mocked.discardFile).toHaveBeenCalledWith('file:///cache/1-bilan.pdf'));
+    expect(mocked.shareFile).not.toHaveBeenCalled();
 
     const alert = jest.spyOn(Alert, 'alert');
     await user.press(screen.getByRole('button', { name: 'Supprimer Bilan sanguin' }));
     expect(fake.calls.some((c) => c.route.startsWith('DELETE'))).toBe(false);
     await act(async () => alert.mock.calls.at(-1)![2]!.find((b) => b.style === 'destructive')!.onPress!());
     expect(await screen.findByText('Aucun document')).toBeOnTheScreen();
+  });
+
+  it('image : affichée dans l’application ; partager seulement sur demande ; retirée du cache à la fermeture', async () => {
+    mocked.downloadFile.mockResolvedValue({ status: 200, uri: 'file:///cache/2-ordo.jpg' });
+    mocked.shareFile.mockResolvedValue();
+    const { user } = await openDocuments([
+      doc({ title: 'Ordonnance de mars', fileName: 'ordo.jpg', mimeType: 'image/jpeg', category: 'prescription' }),
+    ]);
+    await user.press(await screen.findByRole('button', { name: 'Ouvrir Ordonnance de mars' }));
+    expect(await screen.findByLabelText('Ordonnance de mars')).toBeOnTheScreen();
+    expect(mocked.openWithViewer).not.toHaveBeenCalled();
+    expect(mocked.discardFile).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Partager' }));
+    expect(mocked.shareFile).toHaveBeenCalledWith('file:///cache/2-ordo.jpg', 'image/jpeg', 'Ordonnance de mars');
+    await user.press(screen.getByRole('button', { name: 'Fermer' }));
+    expect(mocked.discardFile).toHaveBeenCalledWith('file:///cache/2-ordo.jpg');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Partager' })).toBeNull());
   });
 });

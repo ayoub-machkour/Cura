@@ -2,7 +2,7 @@ import type { DocumentCategory, DocumentDto, DocumentUsageDto, Page, UploadDocum
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { ApiClient } from '@/lib/api';
-import { downloadAndOpen, type PickedFile, uploadFile } from '@/lib/files';
+import { discardFile, downloadFile, openWithViewer, type PickedFile, uploadFile } from '@/lib/files';
 import { useMyDocumentEvents } from '@/lib/realtime';
 import { useApi } from '@/lib/session';
 
@@ -65,11 +65,27 @@ export function useDeleteDocument(patientId: string) {
   });
 }
 
-/** Ouvre le document avec la visionneuse du téléphone. */
-export function openDocument(api: ApiClient, doc: DocumentDto): Promise<void> {
-  return api.transfer<void>(`/patients/${doc.patientId}/documents/${doc.id}/file`, undefined, async (url, headers) => {
-    const { status } = await downloadAndOpen(url, doc.fileName, doc.mimeType, headers);
+/** Résultat d'une ouverture : une image à afficher dans l'application, ou un PDF déjà ouvert puis refermé. */
+export type OpenedDocument = { kind: 'image'; uri: string } | { kind: 'viewed' };
+
+/**
+ * Ouvre un document en LECTURE. Image : affichée dans l'application (fichier du cache, à retirer
+ * à la fermeture avec `discardFile`). PDF : lecteur du téléphone, puis retiré du cache au retour.
+ */
+export async function openDocument(api: ApiClient, doc: DocumentDto): Promise<OpenedDocument> {
+  let uri: string | undefined;
+  await api.transfer<void>(`/patients/${doc.patientId}/documents/${doc.id}/file`, undefined, async (url, headers) => {
+    const res = await downloadFile(url, doc.fileName, headers);
+    uri = res.uri;
     // En cas d'erreur, le corps (JSON) n'est pas lu : message générique selon le statut.
-    return { status: status === 200 ? 204 : status };
+    return { status: res.status === 200 ? 204 : res.status };
   });
+  if (!uri) throw new Error('document not downloaded');
+  if (doc.mimeType !== 'application/pdf') return { kind: 'image', uri };
+  try {
+    await openWithViewer(uri, doc.mimeType, doc.title);
+  } finally {
+    await discardFile(uri);
+  }
+  return { kind: 'viewed' };
 }

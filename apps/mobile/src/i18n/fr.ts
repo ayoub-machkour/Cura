@@ -262,6 +262,8 @@ export const fr = {
     byDoctor: 'Ajouté par votre médecin',
     open: (title: string) => `Ouvrir ${title}`,
     opening: 'Ouverture…',
+    closeViewer: 'Fermer',
+    shareFile: 'Partager',
     removeA11y: (title: string) => `Supprimer ${title}`,
   },
   notifications: {
@@ -372,6 +374,7 @@ export const fr = {
     hint: 'La langue de l’application, sur ce téléphone. Vos médecins voient toujours votre dossier en français.',
   },
   errors: {
+    noViewer: 'Aucune application de ce téléphone ne sait lire ce fichier. Installez un lecteur de PDF.',
     unexpected: 'Une erreur inattendue est survenue. Réessayez.',
     staffAccount: 'Cette application est réservée aux patients. Le personnel du cabinet utilise l’application cabinet.',
     fileFormats: 'Formats acceptés : PDF, JPG ou PNG.',

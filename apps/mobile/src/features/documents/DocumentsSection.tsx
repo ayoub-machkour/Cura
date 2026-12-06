@@ -2,10 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { DOCUMENT_CATEGORIES, type DocumentCategory, type DocumentDto, formatBirthDate, formatFileSize, labelsFor } from '@cura/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Person } from '@/features/appointments/people';
 import { useLocale, useT } from '@/i18n';
-import { pickDocument, pickPhoto, type PickedFile } from '@/lib/files';
+import { discardFile, pickDocument, pickPhoto, type PickedFile, shareFile } from '@/lib/files';
 import { useApi } from '@/lib/session';
 import { AppText, Badge, Banner, Button, Card, EmptyState, Loading } from '@/ui/components';
 import { errorText } from '@/ui/errors';
@@ -31,6 +32,7 @@ export function DocumentsSection({ person }: { person: Person }) {
   const [filter, setFilter] = useState<string>(ALL);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<{ uri: string; doc: DocumentDto } | null>(null);
   const category = filter === ALL ? undefined : (filter as DocumentCategory);
   const docs = useDocuments(person.id, category);
   const usage = useDocumentUsage(person.id);
@@ -67,7 +69,8 @@ export function DocumentsSection({ person }: { person: Person }) {
     setError(null);
     setOpening(doc.id);
     try {
-      await openDocument(api, doc);
+      const opened = await openDocument(api, doc);
+      if (opened.kind === 'image') setViewing({ uri: opened.uri, doc });
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -81,8 +84,14 @@ export function DocumentsSection({ person }: { person: Person }) {
       { text: t.common.remove, style: 'destructive', onPress: () => remove.mutate(doc.id, { onError: (e) => setError(errorText(e)) }) },
     ]);
 
+  const closeViewer = () => {
+    if (viewing) void discardFile(viewing.uri);
+    setViewing(null);
+  };
+
   return (
     <>
+      {viewing && <ImageViewer uri={viewing.uri} doc={viewing.doc} onClose={closeViewer} />}
       <Card style={{ gap: space.md }}>
         <AppText variant="heading">{t.documents.addTitle}</AppText>
         <AppText variant="muted">{t.documents.addHint}</AppText>
@@ -131,6 +140,67 @@ export function DocumentsSection({ person }: { person: Person }) {
     </>
   );
 }
+
+/**
+ * Image du dossier affichée DANS l'application (jamais confiée à une autre application pour la
+ * simple lecture). Zoom au doigt sous iOS. Le fichier du cache est retiré à la fermeture.
+ */
+function ImageViewer({ uri, doc, onClose }: { uri: string; doc: DocumentDto; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+      <SafeAreaView style={viewer.screen}>
+        <View style={viewer.bar}>
+          <Text style={viewer.title} numberOfLines={1} accessibilityRole="header">
+            {doc.title}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.documents.shareFile}
+            hitSlop={8}
+            onPress={() => void shareFile(uri, doc.mimeType, doc.title).catch(() => undefined)}
+            style={viewer.action}
+          >
+            <Ionicons name="share-outline" size={24} color="#fff" />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.documents.closeViewer}
+            hitSlop={8}
+            onPress={onClose}
+            style={viewer.action}
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </Pressable>
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
+          maximumZoomScale={5}
+          minimumZoomScale={1}
+          centerContent
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+        >
+          <Image
+            source={{ uri }}
+            style={{ flex: 1 }}
+            resizeMode="contain"
+            accessibilityLabel={doc.title}
+            accessibilityIgnoresInvertColors
+          />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const viewer = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#000' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
+  title: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '600' },
+  action: { minWidth: TOUCH_MIN, minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+});
 
 function DocumentRow({
   doc,

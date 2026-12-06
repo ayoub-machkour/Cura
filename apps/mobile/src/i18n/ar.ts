@@ -243,6 +243,8 @@ export const ar: Messages = {
     byDoctor: 'زادها الطبيب ديالك',
     open: (title) => `حل ${title}`,
     opening: 'كتحل…',
+    closeViewer: 'سد',
+    shareFile: 'بارطاجي',
     removeA11y: (title) => `مسح ${title}`,
   },
   notifications: {
@@ -350,6 +352,7 @@ export const ar: Messages = {
     hint: 'اللغة ديال التطبيق فهاد التيليفون. الأطباء ديالك كيشوفو الملف ديالك ديما بالفرنسية.',
   },
   errors: {
+    noViewer: 'ماكاين حتى تطبيق فهاد التيليفون كيعرف يقرا هاد الفيشي. نزل شي تطبيق ديال PDF.',
     unexpected: 'وقع واحد المشكل. عاود جرب.',
     staffAccount: 'هاد التطبيق غير للمرضى. الخدامة ديال العيادة كيستعملو التطبيق ديال العيادة.',
     fileFormats: 'الأنواع المقبولة: PDF ولا JPG ولا PNG.',
