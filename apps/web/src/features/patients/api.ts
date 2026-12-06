@@ -126,6 +126,27 @@ export function useRevokeAppAccess(id: string) {
   });
 }
 
+/** Bloquer un compte de l'application qui abuse (médecin, administrateur). */
+export function useBlockAppAccount(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, ...body }: { userId: string; reason: string; deleteDocuments: boolean }) =>
+      api.post<{ deletedDocuments: number }>(`/patients/${id}/app-access/${userId}/block`, body),
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: keys.appAccess(id) }), qc.invalidateQueries({ queryKey: ['documents'] })]),
+  });
+}
+
+export function useUnblockAppAccount(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api.post<void>(`/patients/${id}/app-access/${userId}/unblock`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.appAccess(id) }),
+  });
+}
+
 /** Liens famille du dossier : comptes qui le gèrent, proches que ce patient gère. */
 export function usePatientFamily(id: string) {
   const api = useApi();

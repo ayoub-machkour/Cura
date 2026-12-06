@@ -396,6 +396,7 @@ describe('dossier patient', () => {
         relationship: null,
         since: '2030-06-20T10:00:00Z',
         lastLoginAt: null,
+        blocked: null,
         code: { issuedBy: { label: 'Salma Idrissi', role: 'secretary' }, issuedAt: '2030-06-20T09:00:00Z' },
       },
     ];
@@ -427,6 +428,59 @@ describe('dossier patient', () => {
     expect(await screen.findByText('Accès retiré : ce compte ne voit plus le dossier.')).toBeInTheDocument();
     expect(await screen.findByText('Personne n’accède encore à ce dossier depuis l’application.')).toBeInTheDocument();
     expect(revoked).toEqual([INTRUDER]);
+  });
+
+  it('bloquer un compte qui abuse : motif obligatoire, documents envoyés supprimés sur demande ; débloquer', async () => {
+    const ABUSER = 'cccccccc-0000-4000-8000-000000000002';
+    let blocked: { at: string; reason: string } | null = null;
+    const calls: unknown[] = [];
+    const handlers = [
+      http.get(api(`/patients/${AMINA.id}/app-access`), () =>
+        HttpResponse.json({
+          entries: [
+            {
+              userId: ABUSER,
+              kind: 'own_account',
+              email: 'am***@mail.ma',
+              relationship: null,
+              since: '2030-06-20T10:00:00Z',
+              lastLoginAt: null,
+              blocked,
+              code: null,
+            },
+          ],
+          pendingCode: null,
+        }),
+      ),
+      http.post(api(`/patients/${AMINA.id}/app-access/:userId/block`), async ({ params, request }) => {
+        calls.push({ userId: params.userId, ...((await request.json()) as object) });
+        blocked = { at: '2030-06-21T09:00:00Z', reason: 'Images sans rapport avec le suivi' };
+        return HttpResponse.json({ deletedDocuments: 3 });
+      }),
+      http.post(api(`/patients/${AMINA.id}/app-access/:userId/unblock`), ({ params }) => {
+        calls.push({ unblock: params.userId });
+        blocked = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      ...recordHandlers(),
+    ];
+    const { user } = renderApp(`/patients/${AMINA.id}`, { user: USERS.doctor, handlers });
+    await user.click(await screen.findByRole('button', { name: 'Bloquer le compte am***@mail.ma' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Bloquer ce compte de l’application' });
+    await user.click(within(dialog).getByRole('button', { name: 'Bloquer le compte' }));
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Motif/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(calls).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText(/^Motif/), 'Images sans rapport avec le suivi');
+    await user.click(within(dialog).getByLabelText('Supprimer aussi les documents envoyés par ce compte'));
+    await user.click(within(dialog).getByRole('button', { name: 'Bloquer le compte' }));
+    expect(await screen.findByText('Compte bloqué. 3 documents supprimés.')).toBeInTheDocument();
+    expect(calls).toEqual([{ userId: ABUSER, reason: 'Images sans rapport avec le suivi', deleteDocuments: true }]);
+    expect(await screen.findByText('Bloqué le 21/06/2030 : Images sans rapport avec le suivi')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Débloquer le compte am***@mail.ma' }));
+    expect(await screen.findByText('Compte débloqué : il peut de nouveau se connecter.')).toBeInTheDocument();
+    expect(calls.at(-1)).toEqual({ unblock: ABUSER });
   });
 
   it('dossier introuvable → erreur claire', async () => {

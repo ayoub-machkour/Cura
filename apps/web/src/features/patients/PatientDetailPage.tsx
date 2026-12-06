@@ -1,8 +1,15 @@
-import { type AppAccessEntry, type CodeIssuer, CreatePatientRequest, type DoctorDto, type PatientDto } from '@cura/shared';
-import { ArrowLeft, CalendarPlus, CalendarX, KeyRound, Pencil } from 'lucide-react';
+import {
+  type AppAccessEntry,
+  BlockAppAccountRequest,
+  type CodeIssuer,
+  CreatePatientRequest,
+  type DoctorDto,
+  type PatientDto,
+} from '@cura/shared';
+import { ArrowLeft, Ban, CalendarPlus, CalendarX, KeyRound, Pencil } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Form, useZodForm } from '@/components/form/form';
+import { CheckboxField, Form, TextareaField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,10 +27,12 @@ import { labelsFor } from '@cura/shared';
 import {
   fullName,
   useAppAccess,
+  useBlockAppAccount,
   useCreateInvitation,
   usePatient,
   usePatientAppointments,
   useRevokeAppAccess,
+  useUnblockAppAccount,
   useUpdatePatient,
 } from './api';
 import { DuplicateCard } from '@/features/records/DuplicateCard';
@@ -327,6 +336,9 @@ function AccessList({ patientId, timezone }: { patientId: string; timezone: stri
   const user = useCurrentUser();
   const access = useAppAccess(patientId);
   const revoke = useRevokeAppAccess(patientId);
+  const unblock = useUnblockAppAccount(patientId);
+  const [blocking, setBlocking] = useState<AppAccessEntry | null>(null);
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const canRevoke = user.role === 'doctor' || user.role === 'admin';
   const who = (issuer: CodeIssuer | null) => (issuer ? `${issuer.label} (${tc.roles[issuer.role]})` : '?');
 
@@ -354,6 +366,12 @@ function AccessList({ patientId, timezone }: { patientId: string; timezone: stri
                   canRevoke={canRevoke}
                   revoking={revoke.isPending && revoke.variables === entry.userId}
                   onRevoke={() => revoke.mutate(entry.userId)}
+                  onBlock={() => {
+                    setBlockedMessage(null);
+                    setBlocking(entry);
+                  }}
+                  unblocking={unblock.isPending && unblock.variables === entry.userId}
+                  onUnblock={() => unblock.mutate(entry.userId)}
                 />
               ))}
             </ul>
@@ -365,10 +383,52 @@ function AccessList({ patientId, timezone }: { patientId: string; timezone: stri
           )}
           {revoke.isSuccess && <Alert tone="success">{t.revoked}</Alert>}
           {revoke.isError && <Alert tone="danger">{errorMessage(revoke.error)}</Alert>}
+          {blockedMessage && <Alert tone="success">{blockedMessage}</Alert>}
+          {unblock.isSuccess && <Alert tone="success">{t.unblocked}</Alert>}
+          {unblock.isError && <Alert tone="danger">{errorMessage(unblock.error)}</Alert>}
           <p className="text-xs text-ink-subtle">{t.accessHint}</p>
         </>
       )}
+      <Dialog open={blocking !== null} onOpenChange={(o) => !o && setBlocking(null)} title={t.blockTitle} description={t.blockIntro}>
+        {blocking && (
+          <BlockForm
+            patientId={patientId}
+            entry={blocking}
+            onDone={(deleted) => {
+              setBlocking(null);
+              setBlockedMessage(t.blockDone(deleted));
+            }}
+          />
+        )}
+      </Dialog>
     </section>
+  );
+}
+
+function BlockForm({ patientId, entry, onDone }: { patientId: string; entry: AppAccessEntry; onDone: (deleted: number) => void }) {
+  const t = useText(patientText);
+  const block = useBlockAppAccount(patientId);
+  const form = useZodForm(BlockAppAccountRequest, { defaultValues: { reason: '', deleteDocuments: false } });
+  return (
+    <Form
+      form={form}
+      onSubmit={async (v) => {
+        const { deletedDocuments } = await block.mutateAsync({ userId: entry.userId, ...v });
+        onDone(deletedDocuments);
+      }}
+    >
+      <p className="font-medium">
+        <bdi dir="ltr">{entry.email}</bdi>
+      </p>
+      <TextareaField name="reason" label={t.blockReason} rows={3} maxLength={300} required />
+      <CheckboxField name="deleteDocuments" label={t.blockDeleteDocuments} />
+      <div className="flex justify-end">
+        <Button type="submit" variant="danger" loading={form.formState.isSubmitting}>
+          <Ban className="size-4" aria-hidden />
+          {t.blockSubmit}
+        </Button>
+      </div>
+    </Form>
   );
 }
 
@@ -379,6 +439,9 @@ function AccessRow(props: {
   canRevoke: boolean;
   revoking: boolean;
   onRevoke: () => void;
+  onBlock: () => void;
+  unblocking: boolean;
+  onUnblock: () => void;
 }) {
   const { entry, timezone } = props;
   const t = useText(patientText);
@@ -393,15 +456,22 @@ function AccessRow(props: {
   return (
     <li className="flex flex-wrap items-start justify-between gap-2 py-2">
       <div className="min-w-0">
-        <p className="font-medium">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
           {entry.kind === 'own_account' ? t.ownAccount : t.familyAccount(labels.relationship[entry.relationship ?? 'other'])}
+          {entry.blocked && <Badge tone="danger">{t.blocked}</Badge>}
         </p>
         <p className="text-sm">
           <bdi dir="ltr">{entry.email}</bdi> · {t.since(date(entry.since))}
         </p>
         <p className="text-xs text-ink-muted">{origin}</p>
+        {entry.blocked && <p className="text-xs text-danger">{t.blockedOn(date(entry.blocked.at), entry.blocked.reason)}</p>}
       </div>
-      {props.canRevoke &&
+      {props.canRevoke && entry.blocked ? (
+        <Button size="sm" variant="secondary" loading={props.unblocking} onClick={props.onUnblock} aria-label={t.unblockLabel(entry.email)}>
+          {t.unblock}
+        </Button>
+      ) : (
+        props.canRevoke &&
         (confirming ? (
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
@@ -412,10 +482,17 @@ function AccessRow(props: {
             </Button>
           </div>
         ) : (
-          <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={t.revokeLabel(entry.email)}>
-            {t.revoke}
-          </Button>
-        ))}
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={props.onBlock} aria-label={t.blockLabel(entry.email)}>
+              <Ban className="size-3.5" aria-hidden />
+              {t.block}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={t.revokeLabel(entry.email)}>
+              {t.revoke}
+            </Button>
+          </div>
+        ))
+      )}
     </li>
   );
 }
