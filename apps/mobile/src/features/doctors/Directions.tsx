@@ -1,13 +1,14 @@
 /**
- * Itinéraire vers le cabinet : ouvre Google Maps ou Waze (déjà installés) en mode navigation.
+ * Itinéraire vers le cabinet : un seul bouton, et c'est le téléphone qui propose les applications de
+ * navigation réellement installées (Google Maps, Waze, autre), au lieu d'imposer l'une d'elles.
+ *  - Android : lien « geo: », le système ouvre le choix des applications (ou celle choisie par défaut) ;
+ *  - iPhone : petit menu Plans, Google Maps, Waze (liens universels : l'application si elle est là, sinon le site).
  * Cura ne calcule rien et ne lit jamais la position du patient : simples liens.
  */
 import { directionsLinks, type GeoPoint } from '@cura/shared';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, Linking, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 import { messages, useT } from '@/i18n';
 import { Button } from '@/ui/components';
-import { space, useTheme } from '@/ui/theme';
 
 export async function openExternal(url: string): Promise<void> {
   try {
@@ -17,39 +18,50 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
-export function Directions({ location, light = false }: { location: GeoPoint; light?: boolean }) {
-  const t = useT().doctorProfile;
-  const { colors } = useTheme();
+const coords = (p: GeoPoint) => `${p.latitude.toFixed(6)},${p.longitude.toFixed(6)}`;
+
+/** « geo: » avec le point et son nom : compris par Google Maps, Waze, Maps.me, OsmAnd… */
+export const geoUri = (p: GeoPoint, label: string) => `geo:${coords(p)}?q=${coords(p)}(${encodeURIComponent(label)})`;
+
+export async function openDirections(location: GeoPoint, label: string): Promise<void> {
+  const t = messages().doctorProfile;
   const links = directionsLinks(location);
-  const color = light ? colors.onHero : colors.primary;
+  if (Platform.OS === 'android') {
+    try {
+      await Linking.openURL(geoUri(location, label));
+    } catch {
+      // Aucune application de cartes : Google Maps dans le navigateur.
+      await openExternal(links.googleMaps);
+    }
+    return;
+  }
+  if (Platform.OS === 'ios') {
+    const choices = [
+      { title: t.appleMaps, url: `https://maps.apple.com/?daddr=${coords(location)}` },
+      { title: t.googleMaps, url: links.googleMaps },
+      { title: t.waze, url: links.waze },
+    ];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: t.directions, options: [...choices.map((c) => c.title), messages().common.cancel], cancelButtonIndex: choices.length },
+      (index) => {
+        const choice = choices[index];
+        if (choice) void openExternal(choice.url);
+      },
+    );
+    return;
+  }
+  await openExternal(links.googleMaps);
+}
+
+export function Directions({ location, label, light = false }: { location: GeoPoint; label: string; light?: boolean }) {
+  const t = useT().doctorProfile;
   return (
-    <View style={{ gap: space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Ionicons name="navigate" size={16} color={color} accessible={false} />
-        <Text style={{ color, fontSize: 14, fontWeight: '600' }} accessibilityRole="header">
-          {t.directions}
-        </Text>
-      </View>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            title={t.googleMaps}
-            icon="map-outline"
-            variant={light ? 'outlineLight' : 'secondary'}
-            accessibilityHint={t.directions}
-            onPress={() => void openExternal(links.googleMaps)}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            title={t.waze}
-            icon="car-outline"
-            variant={light ? 'outlineLight' : 'secondary'}
-            accessibilityHint={t.directions}
-            onPress={() => void openExternal(links.waze)}
-          />
-        </View>
-      </View>
-    </View>
+    <Button
+      title={t.directions}
+      icon="navigate-outline"
+      variant={light ? 'outlineLight' : 'secondary'}
+      accessibilityHint={t.directionsHint}
+      onPress={() => void openDirections(location, label)}
+    />
   );
 }

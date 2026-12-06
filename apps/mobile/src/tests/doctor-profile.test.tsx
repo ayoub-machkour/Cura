@@ -1,6 +1,6 @@
 import type { AppointmentDto, DoctorProfileDto } from '@cura/shared';
 import { screen, userEvent, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { ActionSheetIOS, Linking, Platform } from 'react-native';
 import { fakeApi, nativeSession, PATIENT_USER } from '@/test/fake-api';
 import { renderApp } from '@/test/render';
 
@@ -39,6 +39,7 @@ const PROFILE: DoctorProfileDto = {
 };
 const MAPS = 'https://www.google.com/maps/dir/?api=1&destination=33.573109,-7.589843';
 const WAZE = 'https://waze.com/ul?ll=33.573109,-7.589843&navigate=yes';
+const GEO = 'geo:33.573109,-7.589843?q=33.573109,-7.589843(Dr%20Benali)';
 
 const appt = (over: Partial<AppointmentDto> = {}): AppointmentDto => ({
   id: 'c0000000-0000-4000-8000-000000000001',
@@ -71,14 +72,39 @@ const signedIn = (profile: DoctorProfileDto = PROFILE) =>
 describe('profil du médecin et itinéraire', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('rendez-vous à venir : boutons Google Maps et Waze vers le cabinet (navigation lancée)', async () => {
+  it('rendez-vous à venir, Android : un seul bouton « Itinéraire », le téléphone propose ses applications de cartes', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     open.mockClear();
     const user = userEvent.setup();
     await renderApp({ api: signedIn().on('GET /appointments/me', { body: page([appt()]) }), refreshToken: 'saved-refresh-token-0001' });
-    await user.press(await screen.findByRole('button', { name: 'Google Maps' }));
-    await user.press(screen.getByRole('button', { name: 'Waze' }));
-    expect(open.mock.calls.map((c) => c[0])).toEqual([MAPS, WAZE]);
+    await user.press(await screen.findByRole('button', { name: 'Itinéraire' }));
+    expect(open.mock.calls.map((c) => c[0])).toEqual([GEO]);
+    expect(screen.queryByRole('button', { name: 'Waze' })).toBeNull();
+  });
+
+  it('Android sans application de cartes : Google Maps dans le navigateur', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const open = jest.spyOn(Linking, 'openURL').mockImplementation(async (url) => {
+      if (url.startsWith('geo:')) throw new Error('No Activity found');
+    });
+    open.mockClear();
+    const user = userEvent.setup();
+    await renderApp({ api: signedIn().on('GET /appointments/me', { body: page([appt()]) }), refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('button', { name: 'Itinéraire' }));
+    await waitFor(() => expect(open.mock.calls.map((c) => c[0])).toEqual([GEO, MAPS]));
+  });
+
+  it('iPhone : petit menu Plans, Google Maps, Waze', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    open.mockClear();
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((_options, choose) => choose(2));
+    const user = userEvent.setup();
+    await renderApp({ api: signedIn().on('GET /appointments/me', { body: page([appt()]) }), refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('button', { name: 'Itinéraire' }));
+    expect(sheet.mock.calls[0]![0].options).toEqual(['Plans', 'Google Maps', 'Waze', 'Annuler']);
+    expect(open.mock.calls.map((c) => c[0])).toEqual([WAZE]);
   });
 
   it('cabinet sans position : pas de bouton d’itinéraire', async () => {
@@ -88,10 +114,11 @@ describe('profil du médecin et itinéraire', () => {
     await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
     expect(await screen.findByText('Prochain rendez-vous')).toBeOnTheScreen();
     await waitFor(() => expect(api.calls.some((c) => c.route.endsWith('/profile'))).toBe(true));
-    expect(screen.queryByRole('button', { name: 'Google Maps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Itinéraire' })).toBeNull();
   });
 
   it('avant de réserver : profil complet (présentation, langues, couvertures, parcours, cabinet, appel)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     open.mockClear();
     const user = userEvent.setup();
@@ -109,9 +136,9 @@ describe('profil du médecin et itinéraire', () => {
     expect(screen.getByText('12 boulevard Zerktouni, Casablanca')).toBeOnTheScreen();
     expect(screen.getByText('3e étage, porte de gauche')).toBeOnTheScreen();
 
-    await user.press(screen.getByRole('button', { name: 'Waze' }));
+    await user.press(screen.getByRole('button', { name: 'Itinéraire' }));
     await user.press(screen.getByRole('button', { name: /^Appeler le cabinet/ }));
-    expect(open.mock.calls.map((c) => c[0])).toEqual([WAZE, 'tel:+212522123456']);
+    expect(open.mock.calls.map((c) => c[0])).toEqual([GEO.replace('Dr%20Benali', 'Dr%20Karim%20Benali'), 'tel:+212522123456']);
   });
 
   it('la réservation repart du début : jamais bloquée sur le profil laissé ouvert', async () => {

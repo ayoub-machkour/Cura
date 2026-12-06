@@ -167,7 +167,7 @@ export function AppointmentCard({
         </View>
         {labels.forWhom && <Text style={s.heroFor}>{t.common.forWhom(labels.forWhom)}</Text>}
         {feedback}
-        {location && <Directions location={location} light />}
+        {location && <Directions location={location} label={labels.doctor} light />}
         {calendarButton(true)}
         {actions(true)}
       </View>
@@ -194,7 +194,7 @@ export function AppointmentCard({
         </View>
       </View>
       {feedback}
-      {location && <Directions location={location} />}
+      {location && <Directions location={location} label={labels.doctor} />}
       {calendarButton(false)}
       {actions(false)}
     </Card>

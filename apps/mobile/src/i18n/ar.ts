@@ -388,6 +388,8 @@ export const ar: Messages = {
     range: (from, to) => `من ${from} حتى ${to}`,
     cabinet: 'العيادة',
     directions: 'الطريق',
+    directionsHint: 'كيحل تطبيق الخرائط ديالك (Google Maps، Waze…) للطريق نحو العيادة',
+    appleMaps: 'Plans',
     googleMaps: 'Google Maps',
     waze: 'Waze',
     call: 'عيّط للعيادة',

@@ -105,12 +105,7 @@ export default function DoctorProfile() {
           <AppText variant="label">{tp.cabinet}</AppText>
           {(c.address || c.city) && <AppText>{[c.address, c.city].filter(Boolean).join(', ')}</AppText>}
           {c.accessInfo && <AppText variant="small">{c.accessInfo}</AppText>}
-          {c.location && (
-            <>
-              <AppText variant="small">{tp.directions}</AppText>
-              <Directions location={c.location} />
-            </>
-          )}
+          {c.location && <Directions location={c.location} label={t.common.doctorFull(p.firstName, p.lastName)} />}
           {c.phone && (
             <Button title={`${tp.call} · ⁦${formatPhone(c.phone)}⁩`} variant="ghost" onPress={() => void openExternal(`tel:${c.phone}`)} />
           )}

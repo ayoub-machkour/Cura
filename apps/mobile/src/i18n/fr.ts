@@ -414,6 +414,8 @@ export const fr = {
     range: (from: number, to: number) => `${from} à ${to}`,
     cabinet: 'Cabinet',
     directions: 'Itinéraire',
+    directionsHint: 'Ouvre votre application de cartes (Google Maps, Waze…) vers le cabinet',
+    appleMaps: 'Plans',
     googleMaps: 'Google Maps',
     waze: 'Waze',
     call: 'Appeler le cabinet',
