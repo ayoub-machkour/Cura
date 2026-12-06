@@ -7,15 +7,18 @@ import {
   ErrorResponse,
   IdParams,
   ListDoctorsQuery,
+  LocationFromLinkRequest,
+  LocationFromLinkResponse,
   UpdateDoctorProfileRequest,
 } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
+import type { MapsLinkResolver } from '../../infra/maps-link';
 import type { DoctorsService } from './doctors.service';
 
 const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse };
 
 export const doctorsRoutes =
-  (service: DoctorsService): FastifyPluginAsyncZod =>
+  (service: DoctorsService, mapsLinks: MapsLinkResolver): FastifyPluginAsyncZod =>
   async (app) => {
     app.get('/doctors', {
       onRequest: [app.authenticate],
@@ -37,6 +40,18 @@ export const doctorsRoutes =
         response: { 200: DoctorProfileDto, ...errors },
       },
     }, async (req) => service.updateProfile(req.params.id, req.body, principalOf(req)));
+
+    // Lien court Google Maps (bouton Partager) : l'API suit ses redirections pour y lire la position.
+    app.post('/doctors/location-from-link', {
+      onRequest: [app.authenticate, app.authorize('doctor', 'admin')],
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['doctors'],
+        summary: 'Position du cabinet lue dans un lien Google Maps (lien court compris)',
+        body: LocationFromLinkRequest,
+        response: { 200: LocationFromLinkResponse, ...errors },
+      },
+    }, async (req) => ({ location: await mapsLinks.resolve(req.body.url) }));
 
     app.post('/doctors', {
       onRequest: [app.authenticate, app.authorize('admin')],

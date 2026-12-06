@@ -51,6 +51,7 @@ import { AppointmentActionTokens } from './modules/reminders/action-tokens';
 import { RemindersRepository } from './modules/reminders/reminders.repository';
 import { RemindersService } from './modules/reminders/reminders.service';
 import { type EmailSender, SmtpEmailSender } from './infra/email';
+import { MapsLinkResolver } from './infra/maps-link';
 import { DisabledPushSender, ExpoPushSender, type PushSender } from './infra/push';
 import { PushRepository } from './modules/push/push.repository';
 import { PushService } from './modules/push/push.service';
@@ -82,6 +83,7 @@ export interface ContainerOverrides {
   revocations?: SessionRevocationStore;
   email?: EmailSender;
   push?: PushSender;
+  mapsLinks?: MapsLinkResolver;
 }
 
 export function createContainer(env: Env, logger: AppLogger, overrides: ContainerOverrides = {}) {
@@ -327,6 +329,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     revocations,
     email,
     push,
+    mapsLinks: overrides.mapsLinks ?? new MapsLinkResolver(),
     actionTokens,
     repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo, push: pushRepo },
     hasher,

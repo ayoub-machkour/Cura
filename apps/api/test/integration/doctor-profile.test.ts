@@ -3,6 +3,7 @@
  * médecin concerné ou l'administrateur, validé (texte sans HTML, années cohérentes, position complète).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MapsLinkResolver } from '../../src/infra/maps-link';
 import { as, createTestContext, resetState, seedDoctor, type Session, staffSession, type TestContext } from './helpers';
 
 let ctx: TestContext;
@@ -105,5 +106,41 @@ describe('profil du médecin', () => {
     expect((await read('11111111-1111-4111-8111-111111111111')).statusCode).toBe(404);
     await ctx.c.pool.query(`UPDATE doctors SET is_active = false WHERE id = $1`, [doctorId]);
     expect((await read()).statusCode).toBe(404);
+  });
+});
+
+describe('position depuis un lien Google Maps', () => {
+  const link = (s: Session | null, url: string, context = ctx) =>
+    context.app.inject({ method: 'POST', url: '/api/v1/doctors/location-from-link', headers: s ? as(s) : {}, payload: { url } });
+
+  it('le médecin colle le lien court du bouton Partager : position exacte ; réservé au médecin et à l’admin', async () => {
+    const short = 'https://maps.app.goo.gl/SUj25bEKGdRrr2oR7';
+    const withMaps = await createTestContext(
+      {},
+      {
+        mapsLinks: new MapsLinkResolver(async (url) =>
+          url === short
+            ? new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/X/@30.42,-9.55,17z/data=!3d30.4209141!4d-9.5591199' } })
+            : Response.error(),
+        ),
+      },
+    );
+    try {
+      await resetState(withMaps);
+      const id = await seedDoctor(withMaps.c.pool);
+      const res = await link(await staffSession(withMaps, 'doctor', id), short, withMaps);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ location: { latitude: 30.420914, longitude: -9.55912 } });
+      expect((await link(await staffSession(withMaps, 'secretary'), short, withMaps)).statusCode).toBe(403);
+      expect((await link(null, short, withMaps)).statusCode).toBe(401);
+    } finally {
+      await withMaps.close();
+    }
+  });
+
+  it('lien sans position ou injoignable : null (le médecin colle alors les coordonnées)', async () => {
+    const res = await link(doctor, 'https://maps.app.goo.gl/introuvable');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ location: null });
   });
 });

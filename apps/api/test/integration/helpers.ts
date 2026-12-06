@@ -8,6 +8,7 @@ import { ScryptPasswordHasher } from '../../src/common/security/password-hasher'
 import { loadEnv } from '../../src/config/env';
 import { type Container, type ContainerOverrides, createContainer } from '../../src/container';
 import type { EmailMessage, EmailSender } from '../../src/infra/email';
+import { MapsLinkResolver } from '../../src/infra/maps-link';
 import type { PushMessage, PushReceipt, PushSender, PushTicket } from '../../src/infra/push';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,10 @@ import { assertTestEnvironment } from './guard';
 
 /** Paramètres scrypt allégés : les tests restent rapides, le format reste identique. */
 export const FAST_HASHER = new ScryptPasswordHasher({ N: 2 ** 10, r: 8, p: 1 });
+/** Les tests ne sortent jamais sur internet : un test qui en a besoin fournit sa propre réponse. */
+const NO_NETWORK_MAPS = new MapsLinkResolver(async () => {
+  throw new Error('réseau interdit en test');
+});
 export const PASSWORD = 'Test-Password-2026!';
 
 /** Remplace le SMTP en test : capture les emails (contenu vérifiable) et peut simuler des pannes. */
@@ -86,7 +91,7 @@ export async function createTestContext(
   const env = loadEnv(raw);
   const email = new CapturingEmailSender();
   const push = new CapturingPushSender();
-  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, push, ...overrides });
+  const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, push, mapsLinks: NO_NETWORK_MAPS, ...overrides });
   const app = await buildApp(c);
   await app.ready();
   return {

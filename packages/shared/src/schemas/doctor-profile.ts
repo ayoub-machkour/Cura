@@ -179,3 +179,14 @@ export const DoctorProfileDto = z.object({
   updatedAt: IsoDateTime.nullable(),
 });
 export type DoctorProfileDto = z.infer<typeof DoctorProfileDto>;
+
+/** Lien de partage Google Maps collé par le médecin (lien court compris) : la position est lue par l'API. */
+export const LocationFromLinkRequest = z.object({
+  url: z.string().trim().min(1).max(2000),
+});
+export type LocationFromLinkRequest = z.infer<typeof LocationFromLinkRequest>;
+export const LocationFromLinkResponse = z.object({
+  /** null : lien étranger à Google Maps, injoignable, ou sans position. */
+  location: GeoPoint.nullable(),
+});
+export type LocationFromLinkResponse = z.infer<typeof LocationFromLinkResponse>;
