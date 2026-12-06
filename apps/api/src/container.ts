@@ -57,6 +57,8 @@ import { PushService } from './modules/push/push.service';
 import { RecordsService } from './modules/records/records.service';
 import { QueueRepository } from './modules/queue/queue.repository';
 import { QueueService } from './modules/queue/queue.service';
+import { StatsRepository } from './modules/stats/stats.repository';
+import { StatsService } from './modules/stats/stats.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
@@ -189,6 +191,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       notifier: new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) }),
     }),
     queue: new QueueService(queueRepo, clock, access),
+    stats: new StatsService(new StatsRepository(pool)),
     family: new FamilyService({
       tx,
       family: familyRepo,
