@@ -436,3 +436,45 @@ describe('proche ajouté depuis l’application', () => {
     expect(mine).toEqual([]);
   });
 });
+
+describe('appel interne médecin ↔ secrétariat', () => {
+  const send = (s: Session, payload: object) => ctx.app.inject({ method: 'POST', url: '/api/v1/team/intercom', headers: as(s), payload });
+
+  it('le médecin appelle le secrétariat : chaque secrétaire connectée le reçoit (avec le nom du médecin) ; la réponse revient au médecin seul', async () => {
+    const doctor = await staffSession(ctx, 'doctor', doctorId);
+    const nadia = await staffSession(ctx, 'secretary');
+    const other = await staffSession(ctx, 'secretary');
+    await ctx.c.pool.query(`UPDATE users SET first_name = 'Nadia', last_name = 'Alami' WHERE id = $1`, [nadia.user.id]);
+    const atDoctor = collect(await connect({ session: doctor }));
+    const atNadia = collect(await connect({ session: nadia }));
+    const atOther = collect(await connect({ session: other }));
+    const patient = collect(await connect({ session: await registerPatient(ctx.app) }));
+
+    const online = (await ctx.app.inject({ method: 'GET', url: '/api/v1/team/online', headers: as(doctor) })).json().people;
+    expect(online.map((p: { name: string }) => p.name).sort()).toEqual(['Nadia Alami', other.user.email].sort());
+
+    const call = await send(doctor, { message: 'come_please' });
+    expect(call.json()).toEqual({ id: expect.any(String), delivered: 2 });
+    await new Promise((r) => setTimeout(r, 150));
+    const expected = expect.objectContaining({ message: 'come_please', from: expect.objectContaining({ role: 'doctor', name: 'Dr Karim Alaoui' }), replyTo: null });
+    expect(atNadia).toEqual([expected]);
+    expect(atOther).toEqual([expected]);
+    expect(atDoctor).toEqual([]);
+    expect(patient).toEqual([]);
+
+    const reply = await send(nadia, { message: 'coming', to: doctor.user.id, replyTo: call.json().id });
+    expect(reply.json().delivered).toBe(1);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(atDoctor).toEqual([expect.objectContaining({ message: 'coming', from: expect.objectContaining({ name: 'Nadia Alami' }), replyTo: call.json().id })]);
+    expect(atOther).toHaveLength(1);
+  });
+
+  it('personne en ligne → delivered 0 ; jamais vers un patient ; message hors liste → 400 ; un patient ne peut pas appeler', async () => {
+    const doctor = await staffSession(ctx, 'doctor', doctorId);
+    expect((await send(doctor, { message: 'next_patient' })).json().delivered).toBe(0);
+    const patient = await registerPatient(ctx.app);
+    expect((await send(doctor, { message: 'come_please', to: patient.user.id })).statusCode).toBe(404);
+    expect((await send(doctor, { message: 'texte libre' })).statusCode).toBe(400);
+    expect((await send(patient, { message: 'come_please' })).statusCode).toBe(403);
+  });
+});

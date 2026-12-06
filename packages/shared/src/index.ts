@@ -23,6 +23,7 @@ export * from "./format/phone";
 export * from "./format/directions";
 export * from "./forms";
 export * from "./schemas/team";
+export * from "./schemas/intercom";
 export * from "./schemas/notifications";
 export * from "./format/notifications";
 export * from "./format/notification-rules";

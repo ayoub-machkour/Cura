@@ -15,6 +15,7 @@ import { appointmentTypesRoutes } from './modules/appointment-types/appointment-
 import { authRoutes } from './modules/auth/auth.routes';
 import { nativeAuthRoutes } from './modules/auth/native-auth.routes';
 import { teamRoutes } from './modules/team/team.routes';
+import { intercomRoutes } from './modules/intercom/intercom.routes';
 import { bookingRoutes } from './modules/booking/booking.routes';
 import { doctorsRoutes } from './modules/doctors/doctors.routes';
 import { healthRoutes } from './modules/health/health.routes';
@@ -133,6 +134,7 @@ export async function buildApp(c: Container) {
       await v1.register(publicRoutes(c.services.public, env.RATE_LIMIT_PUBLIC_MAX, (id) => c.services.doctors.profile(id)));
       await v1.register(recordsRoutes(c.services.records));
       await v1.register(teamRoutes(c.services.team));
+      await v1.register(intercomRoutes(c.pool));
       await v1.register(remindersRoutes(c.services.reminders, env.RATE_LIMIT_PUBLIC_MAX));
     },
     { prefix: API_PREFIX },
