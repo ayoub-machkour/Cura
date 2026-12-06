@@ -257,7 +257,12 @@ describe('GET /queue', () => {
     expect((await queue(secretary, otherDoctorId)).json().expected).toEqual([]);
   });
 
+  /** Le 14 janvier (Nouvel An amazigh) est férié : ici, le cabinet a choisi de travailler. */
+  const workOnAmazighNewYear = () =>
+    ctx.c.pool.query(`INSERT INTO holiday_openings (doctor_id, day, created_by) SELECT $1, '2030-01-14', id FROM users LIMIT 1`, [doctorId]);
+
   it('consultation oubliée la veille : visible dans la file du jour, le médecin la termine puis appelle le suivant', async () => {
+    await workOnAmazighNewYear();
     const [yesterdaySlot] = await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-14T09:00:00Z'), 1);
     const [patientId] = await seedPatients(ctx.c.pool, 1);
     at('2030-01-14T08:30:00Z');
@@ -282,6 +287,7 @@ describe('GET /queue', () => {
   });
 
   it('arrivée de la veille jamais clôturée : close (« reparti ») au retour du patient, tracée ; deux RDV le même jour restent refusés', async () => {
+    await workOnAmazighNewYear();
     const [yesterdaySlot] = await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-14T09:00:00Z'), 1);
     const [patientId] = await seedPatients(ctx.c.pool, 1);
     at('2030-01-14T08:30:00Z');

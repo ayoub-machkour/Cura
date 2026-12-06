@@ -29,7 +29,7 @@ import type { Clock } from '../../common/clock';
 import { BusinessRuleError, DomainError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { decodeCursor, TimeIdCursor, toPage } from '../../common/pagination';
 import type { AuthPrincipal } from '../../common/security/tokens';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityActor, ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
@@ -88,6 +88,8 @@ interface Deps {
   config: BookingConfig;
   /** Mot au patient après l'annulation (bonne santé ; excuses si c'est le cabinet). */
   notifier?: Pick<VisitNotifier, 'notify'>;
+  /** Jours de fermeture (fériés, congés) : rien ne s'y réserve, aucune place libérée n'y est proposée. */
+  closures?: { isClosed(doctorId: string, at: Date, db?: Db): Promise<boolean> };
 }
 
 export const toAppointmentDto = (a: AppointmentRecord): AppointmentDto => ({
@@ -167,6 +169,9 @@ export class BookingService {
             if (slot.startsAt < this.earliestOnlineStart()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
           }
           if (slot.startsAt <= this.deps.clock.now()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
+          if (await this.deps.closures?.isClosed(slot.doctorId, slot.startsAt, db)) {
+            throw new BusinessRuleError('PRACTICE_CLOSED', 'Le cabinet est fermé ce jour-là (jour férié ou congé). Choisissez un autre jour.');
+          }
 
           const type = await types.findById(cmd.appointmentTypeId, db);
           if (!type || !type.isActive) throw new NotFoundError('Motif');
@@ -307,7 +312,10 @@ export class BookingService {
         db,
       );
       // Place libérée : proposée au prochain inscrit de la liste d'attente (après l'événement d'annulation).
-      if (updated.slotId && updated.startsAt > clock.now()) offer = await this.deps.waitlist.onSlotFreed(updated.slotId, db);
+      // Sauf un jour de fermeture : la place n'existe plus.
+      if (updated.slotId && updated.startsAt > clock.now() && !(await this.deps.closures?.isClosed(updated.doctorId, updated.startsAt, db))) {
+        offer = await this.deps.waitlist.onSlotFreed(updated.slotId, db);
+      }
       return updated;
     });
     if (offer) await this.deps.waitlist.notify(offer);

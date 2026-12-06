@@ -28,6 +28,27 @@ export class SlotsRepository {
   constructor(private readonly pool: Pool) {}
 
   /**
+   * Retire les créneaux LIBRES à venir de ces jours (fermeture). Un créneau qui porte un rendez-vous
+   * actif n'est jamais touché : le rendez-vous est à déplacer ou à annuler par le cabinet.
+   */
+  async removeFreeSlotsOn(doctorId: string, timezone: string, days: readonly string[], now: Date, db: Db): Promise<number> {
+    if (days.length === 0) return 0;
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT s.id FROM slots s
+        WHERE s.doctor_id = $1 AND s.starts_at > $4
+          AND (s.starts_at AT TIME ZONE $2)::date = ANY($3::date[])
+          AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL})
+          FOR UPDATE OF s`,
+      [doctorId, timezone, days, now],
+    );
+    const ids = rows.map((r) => r.id);
+    if (ids.length === 0) return 0;
+    await db.query(`UPDATE appointments SET slot_id = NULL WHERE slot_id = ANY($1::uuid[]) AND status IN ('cancelled', 'no_show')`, [ids]);
+    await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [ids]);
+    return ids.length;
+  }
+
+  /**
    * SELECT … FOR UPDATE : sérialise toutes les transactions qui visent CE créneau.
    * La seconde attend que la première commite, puis relit la ligne à jour.
    * Au-delà de lock_timeout → SlotUnavailableError(LOCK_CONTENTION).
@@ -80,6 +101,8 @@ export class SlotsRepository {
     endsAfter: Date;
     /** null : tout montrer (cabinet). Sinon cacher les places proposées à d'autres dossiers que ceux-ci. */
     offersVisibleTo?: readonly string[] | null;
+    /** Jours de fermeture (dates du cabinet, dans ce fuseau) : aucun créneau proposé. */
+    closed?: { days: readonly string[]; timezone: string };
     after?: readonly [string, string];
   }): Promise<SlotRecord[]> {
     const values: unknown[] = [
@@ -98,6 +121,11 @@ export class SlotsRepository {
                      WHERE o.slot_id = s.id AND o.accepted_at IS NULL AND o.expires_at > $7
                        AND NOT (e.patient_id = ANY($${values.length}::uuid[])))`;
     }
+    let closed = '';
+    if (params.closed && params.closed.days.length > 0) {
+      values.push(params.closed.timezone, params.closed.days);
+      closed = `AND NOT ((s.starts_at AT TIME ZONE $${values.length - 1})::date = ANY($${values.length}::date[]))`;
+    }
     let keyset = '';
     if (params.after) {
       values.push(params.after[0], params.after[1]);
@@ -113,6 +141,7 @@ export class SlotsRepository {
           AND s.ends_at - s.starts_at >= make_interval(mins => $5::int)
           AND ${AVAILABLE_SQL}
           ${offers}
+          ${closed}
           ${keyset}
         ORDER BY s.starts_at, s.id
         LIMIT $6`,
@@ -176,6 +205,7 @@ export class SlotsRepository {
           CROSS JOIN unnest($4::text[], $5::text[]) AS r(s, e)
           CROSS JOIN LATERAL generate_series(0, floor(extract(epoch FROM (r.e::time - r.s::time)) / 60 / $6::int)::int - 1) AS i
           WHERE extract(isodow FROM d)::int = ANY($7::int[])
+            AND NOT (d::date = ANY($9::date[]))
        ) w
        WHERE starts_at > $8
        ORDER BY starts_at`,
@@ -188,6 +218,7 @@ export class SlotsRepository {
         params.slotMinutes,
         params.weekdays,
         params.now,
+        params.closedDays,
       ],
     );
 
@@ -294,6 +325,8 @@ export interface ScheduleParams {
   slotMinutes: number;
   onlineBookable: boolean;
   now: Date;
+  /** Jours de fermeture (fériés, congés) : aucun créneau voulu, les créneaux libres y sont retirés. */
+  closedDays: string[];
 }
 
 export interface OutsideRow {

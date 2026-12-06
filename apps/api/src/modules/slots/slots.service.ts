@@ -8,7 +8,8 @@ import type { AppLogger } from '../../infra/logger';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { DoctorsRepository } from '../doctors/doctors.repository';
 import type { ScheduleOutcome, SlotRecord, SlotsRepository } from './slots.repository';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
+import { localDate } from '@cura/shared';
 
 /** Aperçu : on annule la transaction après le calcul. */
 const DRY_RUN = Symbol('dry-run');
@@ -32,6 +33,8 @@ export class SlotsService {
       minLeadMinutes: number;
       /** Dossiers gérés par un patient : les places de liste d'attente qui leur sont proposées restent visibles. */
       managedPatientIds: (principal: AuthPrincipal) => Promise<string[]>;
+      /** Jours de fermeture (fériés non travaillés, congés) d'une période, en dates du cabinet. */
+      closedDays: (doctorId: string, from: string, to: string, db?: Db) => Promise<string[]>;
     },
   ) {}
 
@@ -39,7 +42,8 @@ export class SlotsService {
   async listAvailable(doctorId: string, query: ListAvailableSlotsQuery, viewer: AuthPrincipal | 'public'): Promise<Page<SlotDto>> {
     const role: Role = viewer === 'public' ? 'patient' : viewer.role;
     const { slots, doctors, types, clock, minLeadMinutes } = this.deps;
-    if (!(await doctors.findById(doctorId))) throw new NotFoundError('Médecin');
+    const doctor = await doctors.findById(doctorId);
+    if (!doctor) throw new NotFoundError('Médecin');
 
     let minDuration = 0;
     if (query.appointmentTypeId) {
@@ -55,10 +59,13 @@ export class SlotsService {
     const earliest = isPatient ? new Date(now.getTime() + minLeadMinutes * 60_000) : null;
     const from = earliest ? new Date(Math.max(Date.parse(query.from), earliest.getTime())) : new Date(query.from);
 
+    const to = new Date(query.to);
+    const closedDays = await this.deps.closedDays(doctorId, localDate(from, doctor.timezone), localDate(to, doctor.timezone));
     const rows = await slots.listAvailable({
       doctorId,
       from,
-      to: new Date(query.to),
+      to,
+      closed: { days: closedDays, timezone: doctor.timezone },
       onlineOnly: isPatient,
       minDurationMinutes: minDuration,
       limit: query.limit,
@@ -80,11 +87,13 @@ export class SlotsService {
     const doctor = await doctors.findById(doctorId);
     if (!doctor) throw new NotFoundError('Médecin');
 
-    const params = { ...input, doctorId, timezone: doctor.timezone, now: clock.now() };
+    const base = { ...input, doctorId, timezone: doctor.timezone, now: clock.now() };
     let outcome: ScheduleOutcome | undefined;
     try {
       await tx.run(async (db) => {
-        outcome = await slots.replaceSchedule(params, db);
+        // Jours fériés non travaillés et congés : aucun créneau n'y est créé.
+        const closedDays = await this.deps.closedDays(doctorId, input.from, input.to, db);
+        outcome = await slots.replaceSchedule({ ...base, closedDays }, db);
         if (input.dryRun) throw DRY_RUN;
       });
     } catch (err) {

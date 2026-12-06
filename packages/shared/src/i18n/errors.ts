@@ -36,6 +36,10 @@ const API_ERRORS_AR: Record<string, string> = {
   SLOT_UNAVAILABLE: "هاد الوقت مابقاش متاح.",
   PATIENT_TIME_CONFLICT: "عندو ديجا موعد فهاد الوقت. ختار وقت آخر.",
   NOT_CANCELLABLE: "هاد الموعد مايمكنش يتلغى.",
+  PRACTICE_CLOSED:
+    "العيادة مسدودة هاد النهار (عطلة ولا الطبيب فكونجي). ختار نهار آخر.",
+  CLOSURE_IN_PAST: "هاد المدة فاتت ديجا.",
+  NOT_A_HOLIDAY: "هاد النهار ماشي عطلة رسمية.",
   APPOINTMENT_CANCELLED: "هاد الموعد تلغى.",
   TYPE_NOT_BOOKABLE_ONLINE: "هاد الخدمة ماكتحجزش من التطبيق.",
   TYPE_NOT_OFFERED:

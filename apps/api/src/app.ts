@@ -19,6 +19,7 @@ import { intercomRoutes } from './modules/intercom/intercom.routes';
 import { bookingRoutes } from './modules/booking/booking.routes';
 import { doctorsRoutes } from './modules/doctors/doctors.routes';
 import { delayRoutes } from './modules/visits/delay.routes';
+import { closuresRoutes } from './modules/closures/closures.routes';
 import { healthRoutes } from './modules/health/health.routes';
 import { patientsRoutes } from './modules/patients/patients.routes';
 import { familyRoutes } from './modules/family/family.routes';
@@ -123,6 +124,7 @@ export async function buildApp(c: Container) {
       await v1.register(patientsRoutes(c.services.patients));
       await v1.register(doctorsRoutes(c.services.doctors, c.mapsLinks));
       await v1.register(delayRoutes(c.services.delayNotices));
+      await v1.register(closuresRoutes(c.services.closures));
       await v1.register(appointmentTypesRoutes(c.services.appointmentTypes));
       await v1.register(slotsRoutes(c.services.slots));
       await v1.register(bookingRoutes(c.services.booking));

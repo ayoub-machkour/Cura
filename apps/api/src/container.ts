@@ -72,6 +72,7 @@ import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
 import { VisitNotifier } from './modules/reminders/visit-push';
 import { DelayNotices } from './modules/visits/delay-notices';
+import { ClosuresService } from './modules/closures/closures.service';
 import { NotificationsRepository } from './modules/notifications/notifications.repository';
 import { NotificationsService } from './modules/notifications/notifications.service';
 
@@ -161,6 +162,17 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   // Notifications du parcours de visite (appel, fin, excuses pour le retard).
   const visitNotifier = new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) });
 
+  // Jours fériés et congés. L'annulation passe par la réservation (le patient reçoit des excuses).
+  const closures: ClosuresService = new ClosuresService({
+    pool,
+    tx,
+    slots: slotsRepo,
+    doctors: doctorsRepo,
+    clock,
+    logger: logger.child({ module: 'closures' }),
+    cancel: (appointmentId, principal, reason): Promise<unknown> => coreServices.booking.cancel(appointmentId, principal, reason),
+  });
+
   // Services (logique métier)
   const coreServices = {
     auth: new AuthService({
@@ -187,6 +199,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'slots' }),
       minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES,
       managedPatientIds: (principal) => access.managedPatientIds(principal),
+      closedDays: (doctorId, from, to, db): Promise<string[]> => closures.closedDays(doctorId, from, to, db),
     }),
     booking: new BookingService({
       tx,
@@ -206,6 +219,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clock,
       logger: logger.child({ module: 'booking' }),
       notifier: visitNotifier,
+      closures,
       config: {
         lockTimeoutMs: env.BOOKING_LOCK_TIMEOUT_MS,
         minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES,
@@ -226,6 +240,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       notifier: visitNotifier,
     }),
     delayNotices: new DelayNotices({ pool, clock, notifier: visitNotifier, logger: logger.child({ module: 'visits' }), config: { sweepIntervalMs: 60_000 } }),
+    closures,
     queue: new QueueService(queueRepo, clock, access),
     stats: new StatsService(new StatsRepository(pool)),
     waitlist,
