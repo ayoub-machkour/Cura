@@ -54,6 +54,10 @@ export const profileText = localized(
     noLocation: 'Pas encore de position : les patients n’auront pas l’itinéraire.',
     save: 'Enregistrer le profil',
     saved: 'Profil enregistré. Les patients le voient dès maintenant.',
+    practiceName: 'Nom du cabinet',
+    practiceNameHint: 'Il apparaît dans les emails envoyés aux patients (rappels, accès au dossier).',
+    rename: 'Enregistrer le nom',
+    renamed: 'Nom du cabinet enregistré.',
   },
   {
     title: 'البروفايل والعيادة',
@@ -105,5 +109,9 @@ export const profileText = localized(
     noLocation: 'مازال ماكايناش البلاصة: المرضى ماغاديش يكون عندهم الطريق.',
     save: 'سجّل البروفايل',
     saved: 'البروفايل تسجل. المرضى كيشوفوه من دابا.',
+    practiceName: 'سمية العيادة',
+    practiceNameHint: 'كتبان فالإيميلات اللي كتمشي للمرضى (التذكيرات، الولوج للملف).',
+    rename: 'سجّل السمية',
+    renamed: 'سمية العيادة تسجلات.',
   },
 );

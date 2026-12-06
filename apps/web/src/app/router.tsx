@@ -2,6 +2,7 @@ import { type ComponentType, lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { Spinner } from '@/components/ui/feedback';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { SetupPage } from '@/features/auth/SetupPage';
 import { AppointmentActionPage, ManageAppointmentsPage } from '@/features/appointment-actions/AppointmentActionPage';
 import { AppShell } from './AppShell';
 import { RouteError } from './RouteError';
@@ -27,6 +28,7 @@ const PAGES: Record<NavPath, ComponentType> = {
 
 export const routes: RouteObject[] = [
   { path: '/connexion', element: <LoginPage />, errorElement: <RouteError /> },
+  { path: '/installation', element: <SetupPage />, errorElement: <RouteError /> },
   // Liens des emails de rappel : pages publiques (sans compte), dans la langue du patient.
   { path: '/rendez-vous/action', element: <AppointmentActionPage />, errorElement: <RouteError /> },
   { path: '/rendez-vous', element: <ManageAppointmentsPage />, errorElement: <RouteError /> },
