@@ -87,6 +87,8 @@ export class VisitsService {
     // Après l'enregistrement, sans l'attendre : le médecin n'est jamais ralenti par l'envoi.
     if (action === 'start') void this.deps.notifier?.notify(after.id, 'called');
     if (action === 'complete') void this.deps.notifier?.notify(after.id, 'completed');
+    // Absent : un mot bienveillant (« nous espérons que tout va bien »), jamais un reproche.
+    if (after.status === 'no_show') void this.deps.notifier?.notify(after.id, 'missed');
     return toAppointmentDto(after);
   }
 

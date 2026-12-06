@@ -63,6 +63,13 @@ const format = (locale: Locale, timeZone: string, options: Intl.DateTimeFormatOp
 export const formatReminderTime = (date: Date, timeZone: string, locale: Locale = 'fr') =>
   format(locale, timeZone, { hour: '2-digit', minute: '2-digit' }, date);
 
+/** « du samedi 21 juin à 09:00 » / « ديال نهار السبت 21 يونيو مع 09:00 » : à la suite de « votre rendez-vous ». */
+export function appointmentWhen(date: Date, timeZone: string, locale: Locale = 'fr'): string {
+  const day = format(locale, timeZone, { weekday: 'long', day: 'numeric', month: 'long' }, date);
+  const time = formatReminderTime(date, timeZone, locale);
+  return locale === 'ar' ? `ديال نهار ${day} مع ${time}` : `du ${day} à ${time}`;
+}
+
 export function relativeDayLabel(startsAt: Date, now: Date, timeZone: string, locale: Locale = 'fr'): string {
   const day = localDay(startsAt, timeZone);
   const ar = locale === 'ar';

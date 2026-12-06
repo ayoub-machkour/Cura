@@ -34,6 +34,7 @@ import type { AppLogger } from '../../infra/logger';
 import type { ActivityActor, ActivityRepository } from '../activity/activity.repository';
 import type { AppointmentTypesRepository } from '../appointment-types/appointment-types.repository';
 import type { PatientAccess } from '../family/patient-access';
+import type { VisitNotifier } from '../reminders/visit-push';
 import type { RemindersRepository } from '../reminders/reminders.repository';
 import type { SlotsRepository } from '../slots/slots.repository';
 import { toSlotDto } from '../slots/slots.service';
@@ -85,6 +86,8 @@ interface Deps {
   clock: Clock;
   logger: AppLogger;
   config: BookingConfig;
+  /** Mot au patient après l'annulation (bonne santé ; excuses si c'est le cabinet). */
+  notifier?: Pick<VisitNotifier, 'notify'>;
 }
 
 export const toAppointmentDto = (a: AppointmentRecord): AppointmentDto => ({
@@ -308,6 +311,10 @@ export class BookingService {
       return updated;
     });
     if (offer) await this.deps.waitlist.notify(offer);
+    // Sans l'attendre : un rendez-vous déjà passé (nettoyage) n'appelle pas de message.
+    if (cancelled.startsAt > clock.now()) {
+      void this.deps.notifier?.notify(cancelled.id, principal.role === 'patient' ? 'cancelled_by_patient' : 'cancelled_by_cabinet');
+    }
     logger.info({ event: 'appointment.cancelled', appointmentId, actorId: principal.sub, role: principal.role }, 'appointment cancelled');
     return toAppointmentDto(cancelled);
   }

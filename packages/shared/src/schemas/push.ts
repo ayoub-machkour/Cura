@@ -52,10 +52,16 @@ export type ReminderPushData = z.infer<typeof ReminderPushData>;
 /**
  * Données jointes aux notifications du parcours de visite (simples informations) :
  * « le médecin vous appelle », le remerciement de fin de visite, et les excuses quand le médecin a
- * pris du retard (consultation bien plus longue que prévu).
+ * pris du retard, et un mot bienveillant après une annulation ou une absence.
  */
 export const VisitPushData = z.object({
-  type: z.enum(["appointment_called", "visit_completed", "doctor_delayed"]),
+  type: z.enum([
+    "appointment_called",
+    "visit_completed",
+    "doctor_delayed",
+    "appointment_cancelled",
+    "visit_missed",
+  ]),
   appointmentId: Uuid,
 });
 export type VisitPushData = z.infer<typeof VisitPushData>;

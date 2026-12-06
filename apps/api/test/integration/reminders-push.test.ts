@@ -328,3 +328,54 @@ describe('push désactivé (PUSH_ENABLED=false)', () => {
     }
   });
 });
+
+describe('un mot bienveillant après une annulation ou une absence', () => {
+  it('annulé par le patient : bonne santé ; par le cabinet : excuses ; absent : « nous espérons que tout va bien » (en darija pour un compte en darija)', async () => {
+    const patient = await registerPatient(ctx.app, { firstName: 'Amina' });
+    await registerDevice(patient, device(1));
+    const [, s2, s3] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-01-21T09:00:00Z'), 3)) as string[];
+    const bookOn = async (s: Session, slot: string) => {
+      const res = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/appointments',
+        headers: as(s),
+        payload: { slotId: slot, appointmentTypeId: typeId, idempotencyKey: randomUUID(), ...(s === secretary ? { patientId: patient.user.patientId } : {}) },
+      });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as string;
+    };
+    const cancel = (s: Session, id: string) =>
+      ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${id}/cancel`, headers: as(s), payload: {} });
+
+    // Le patient annule lui-même.
+    const own = await bookOn(patient, slotId);
+    expect((await cancel(patient, own)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(1));
+    expect(ctx.push.sent[0]).toMatchObject({
+      title: 'Rendez-vous annulé',
+      body: 'Amina, votre rendez-vous du dimanche 20 janvier à 10:00 chez Dr Alaoui est bien annulé. Prenez soin de vous ; nous restons là si besoin.',
+      data: { type: 'appointment_cancelled', appointmentId: own },
+    });
+
+    // Le cabinet annule : excuses.
+    const byCabinet = await bookOn(secretary, s2!);
+    expect((await cancel(secretary, byCabinet)).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(2));
+    expect(ctx.push.sent[1]).toMatchObject({
+      title: 'Rendez-vous annulé par le cabinet',
+      body: expect.stringMatching(/^Amina, le cabinet du Dr Alaoui a dû annuler votre rendez-vous du lundi 21 janvier à 10:20\. Toutes nos excuses\./),
+    });
+
+    // Absent, compte en darija.
+    expect((await ctx.app.inject({ method: 'PUT', url: '/api/v1/me/locale', headers: as(patient), payload: { locale: 'ar' } })).statusCode).toBeLessThan(300);
+    const missed = await bookOn(secretary, s3!);
+    at(new Date('2030-01-21T10:00:00Z'));
+    expect((await ctx.app.inject({ method: 'POST', url: `/api/v1/appointments/${missed}/no-show`, headers: as(secretary) })).statusCode).toBe(200);
+    await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(3));
+    expect(ctx.push.sent[2]).toMatchObject({
+      title: 'ماشفناكش',
+      body: expect.stringMatching(/^Amina، ماشفناكش فالموعد ديالك ديال نهار .+ مع 10:40 عند الدكتور Alaoui\. نتمناو تكون لاباس\./),
+      data: { type: 'visit_missed', appointmentId: missed },
+    });
+  });
+});

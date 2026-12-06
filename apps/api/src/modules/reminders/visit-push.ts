@@ -5,18 +5,24 @@
  * Simples informations, envoyées au mieux après l'enregistrement : un échec ne bloque jamais le médecin.
  */
 import type { Locale, VisitPushData } from '@cura/shared';
+import { appointmentWhen } from './reminder-email';
 import type { PushSender } from '../../infra/push';
 import type { AppLogger } from '../../infra/logger';
 import type { PushRepository } from '../push/push.repository';
 import type { RemindersRepository } from './reminders.repository';
 
-export type VisitPushEvent = 'called' | 'completed' | 'delayed';
+export type VisitPushEvent = 'called' | 'completed' | 'delayed' | 'cancelled_by_patient' | 'cancelled_by_cabinet' | 'missed';
 
 interface VisitPushInput {
   appointmentId: string;
   patientFirstName: string;
   doctorLastName: string;
+  startsAt: Date;
+  timezone: string;
 }
+
+/** Date et heure du rendez-vous, dans la langue du destinataire. */
+const when = (i: VisitPushInput, locale: Locale) => appointmentWhen(i.startsAt, i.timezone, locale);
 
 const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { title: string; body: string }>> = {
   fr: {
@@ -29,6 +35,18 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       title: 'Le médecin a pris du retard',
       body: `${i.patientFirstName}, une consultation dure plus longtemps que prévu chez Dr ${i.doctorLastName}. Toutes nos excuses pour l’attente.`,
     }),
+    cancelled_by_patient: (i) => ({
+      title: 'Rendez-vous annulé',
+      body: `${i.patientFirstName}, votre rendez-vous ${when(i, 'fr')} chez Dr ${i.doctorLastName} est bien annulé. Prenez soin de vous ; nous restons là si besoin.`,
+    }),
+    cancelled_by_cabinet: (i) => ({
+      title: 'Rendez-vous annulé par le cabinet',
+      body: `${i.patientFirstName}, le cabinet du Dr ${i.doctorLastName} a dû annuler votre rendez-vous ${when(i, 'fr')}. Toutes nos excuses. Vous pouvez reprendre rendez-vous dans l’application. Bonne santé !`,
+    }),
+    missed: (i) => ({
+      title: 'Nous ne vous avons pas vu',
+      body: `${i.patientFirstName}, nous ne vous avons pas vu à votre rendez-vous ${when(i, 'fr')} chez Dr ${i.doctorLastName}. Nous espérons que tout va bien. Si besoin, reprenez rendez-vous dans l’application.`,
+    }),
   },
   ar: {
     called: (i) => ({ title: 'الطبيب كيعيط ليك', body: `${i.patientFirstName}: جا الدور ديالك، الدكتور ${i.doctorLastName} كيتسناك.` }),
@@ -40,10 +58,29 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       title: 'الطبيب تعطل شوية',
       body: `${i.patientFirstName}، واحد الفحص عند الدكتور ${i.doctorLastName} طوّل كثر من المعتاد. سمحو لينا على التعطال.`,
     }),
+    cancelled_by_patient: (i) => ({
+      title: 'الموعد تلغى',
+      body: `${i.patientFirstName}، الموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName} تلغى. الله يعطيك الصحة، وحنا ديما هنا إلا احتاجيتي.`,
+    }),
+    cancelled_by_cabinet: (i) => ({
+      title: 'العيادة لغات الموعد',
+      body: `${i.patientFirstName}، العيادة ديال الدكتور ${i.doctorLastName} اضطرات تلغي الموعد ديالك ${when(i, 'ar')}. سمح لينا. تقدر تاخد موعد جديد من التطبيق. الله يعطيك الصحة!`,
+    }),
+    missed: (i) => ({
+      title: 'ماشفناكش',
+      body: `${i.patientFirstName}، ماشفناكش فالموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName}. نتمناو تكون لاباس. إلا احتاجيتي، خود موعد جديد من التطبيق.`,
+    }),
   },
 };
 
-const DATA_TYPE = { called: 'appointment_called', completed: 'visit_completed', delayed: 'doctor_delayed' } as const;
+const DATA_TYPE = {
+  called: 'appointment_called',
+  completed: 'visit_completed',
+  delayed: 'doctor_delayed',
+  cancelled_by_patient: 'appointment_cancelled',
+  cancelled_by_cabinet: 'appointment_cancelled',
+  missed: 'visit_missed',
+} as const;
 
 export function buildVisitPush(event: VisitPushEvent, input: VisitPushInput, locale: Locale = 'fr') {
   const data: VisitPushData = { type: DATA_TYPE[event], appointmentId: input.appointmentId };

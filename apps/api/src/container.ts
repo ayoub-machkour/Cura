@@ -205,6 +205,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       activity,
       clock,
       logger: logger.child({ module: 'booking' }),
+      notifier: visitNotifier,
       config: {
         lockTimeoutMs: env.BOOKING_LOCK_TIMEOUT_MS,
         minLeadMinutes: env.BOOKING_MIN_LEAD_MINUTES,
