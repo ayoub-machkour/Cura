@@ -41,7 +41,15 @@ export class SlotsRepository {
           FOR UPDATE OF s`,
       [doctorId, timezone, days, now],
     );
-    const ids = rows.map((r) => r.id);
+    if (rows.length === 0) return 0;
+    // Verrou acquis : on relit (nouvel instantané). Une réservation commitée pendant l'attente du verrou
+    // a pris le créneau : il reste. Plus aucune ne peut arriver, la réservation verrouille d'abord le créneau.
+    const { rows: free } = await db.query<{ id: string }>(
+      `SELECT id FROM unnest($1::uuid[]) AS s(id)
+        WHERE NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL})`,
+      [rows.map((r) => r.id)],
+    );
+    const ids = free.map((r) => r.id);
     if (ids.length === 0) return 0;
     await db.query(`UPDATE appointments SET slot_id = NULL WHERE slot_id = ANY($1::uuid[]) AND status IN ('cancelled', 'no_show')`, [ids]);
     await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [ids]);

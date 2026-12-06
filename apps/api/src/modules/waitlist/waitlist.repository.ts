@@ -143,6 +143,24 @@ export class WaitlistRepository {
     );
   }
 
+  /**
+   * Une seule attribution de place à la fois par médecin (jusqu'au commit) : deux annulations, un
+   * balayage et une inscription simultanés ne proposent jamais la même place à deux inscrits, ni deux
+   * places au même inscrit. Les lectures qui suivent voient les propositions déjà commitées.
+   */
+  async lockDoctorOffers(doctorId: string, db: Db): Promise<void> {
+    await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('waitlist-offers:' || $1, 0))`, [doctorId]);
+  }
+
+  /** Proposition en cours pour ce créneau (n'importe quel inscrit) ? */
+  async hasActiveOffer(slotId: string, now: Date, db: Db): Promise<boolean> {
+    const { rows } = await db.query<{ taken: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM waitlist_offers o WHERE o.slot_id = $1 AND ${ACTIVE_OFFER('$2')}) AS taken`,
+      [slotId, now],
+    );
+    return rows[0]!.taken;
+  }
+
   /** Une proposition active pour ce créneau, au profit d'un autre dossier que ceux-ci ? */
   async offeredToOthers(slotId: string, patientIds: readonly string[], now: Date, db: Db): Promise<boolean> {
     const { rows } = await db.query<{ taken: boolean }>(
@@ -228,11 +246,12 @@ export class WaitlistRepository {
    * prévenance, sans proposition en cours. Pour ne pas harceler : un inscrit qui a reçu une proposition
    * dans les `quietMinutes` dernières minutes est laissé tranquille.
    */
-  async openSlotsForWaiting(now: Date, earliest: Date, quietMinutes: number, limit: number): Promise<string[]> {
+  async openSlotsForWaiting(now: Date, earliest: Date, quietMinutes: number, limit: number, doctorId: string | null = null): Promise<string[]> {
     const { rows } = await this.pool.query<{ slotId: string }>(
       `SELECT s.id AS "slotId"
          FROM slots s JOIN doctors d ON d.id = s.doctor_id
         WHERE s.status = 'open' AND s.online_bookable AND s.starts_at > $2
+          AND ($5::uuid IS NULL OR s.doctor_id = $5)
           AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND a.status NOT IN ('cancelled', 'no_show'))
           AND NOT EXISTS (SELECT 1 FROM waitlist_offers o WHERE o.slot_id = s.id AND ${ACTIVE_OFFER('$1')})
           AND EXISTS (
@@ -247,7 +266,7 @@ export class WaitlistRepository {
                                   AND (o.slot_id = s.id OR o.offered_at > $1::timestamptz - make_interval(mins => $3) OR ${ACTIVE_OFFER('$1')})))
         ORDER BY s.starts_at
         LIMIT $4`,
-      [now, earliest, quietMinutes, limit],
+      [now, earliest, quietMinutes, limit, doctorId],
     );
     return rows.map((r) => r.slotId);
   }

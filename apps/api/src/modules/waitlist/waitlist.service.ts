@@ -131,7 +131,7 @@ export class WaitlistService {
     }
     this.deps.logger.info({ event: 'waitlist.joined', entryId: id, doctorId: body.doctorId, actorId: principal.sub }, 'waitlist entry created');
     // Une place libre correspond déjà ? Proposée tout de suite, sans attendre une annulation.
-    await this.offerOpenSlots().catch((err: unknown) => this.deps.logger.warn({ err }, 'waitlist open-slot offer failed'));
+    await this.offerOpenSlots(body.doctorId, 3).catch((err: unknown) => this.deps.logger.warn({ err }, 'waitlist open-slot offer failed'));
     return toWaitlistDto((await repo.get(id, clock.now()))!);
   }
 
@@ -177,6 +177,9 @@ export class WaitlistService {
     if (!slot || slot.status !== 'open' || !slot.onlineBookable) return null;
     if (await slots.hasActiveAppointment(slotId, db)) return null;
     if (await this.deps.closures?.isClosed(slot.doctorId, slot.startsAt, db)) return null;
+    await repo.lockDoctorOffers(slot.doctorId, db);
+    // Proposée entre-temps par une autre transaction (balayage, inscription) : rien à faire.
+    if (await repo.hasActiveOffer(slotId, now, db)) return null;
     const latest = slot.startsAt.getTime() - config.minLeadMinutes * 60_000;
     const expiresAt = new Date(Math.min(now.getTime() + WAITLIST_OFFER_MINUTES * 60_000, latest));
     if (expiresAt.getTime() - now.getTime() < MIN_OFFER_MINUTES * 60_000) return null;
@@ -220,12 +223,12 @@ export class WaitlistService {
   }
 
   /** Créneaux déjà libres qui correspondent à un inscrit : proposés comme une place libérée. */
-  async offerOpenSlots(): Promise<number> {
+  async offerOpenSlots(doctorId: string | null = null, limit = 50): Promise<number> {
     const { repo, clock, tx, config } = this.deps;
     const now = clock.now();
     const earliest = new Date(now.getTime() + (config.minLeadMinutes + MIN_OFFER_MINUTES) * 60_000);
     let offered = 0;
-    for (const slotId of await repo.openSlotsForWaiting(now, earliest, OPEN_SLOT_QUIET_MINUTES, 50)) {
+    for (const slotId of await repo.openSlotsForWaiting(now, earliest, OPEN_SLOT_QUIET_MINUTES, limit, doctorId)) {
       const offer = await tx.run((db) => this.offerFreedSlot(slotId, db, { quietMinutes: OPEN_SLOT_QUIET_MINUTES }));
       if (offer) {
         offered++;

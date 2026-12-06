@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "load:test": "tsx load/booking-load.ts",
+    "load:journey": "tsx load/journey-load.ts",
     "seed:demo": "tsx --env-file=../../.env scripts/seed-demo.ts"
   },
   "dependencies": {
