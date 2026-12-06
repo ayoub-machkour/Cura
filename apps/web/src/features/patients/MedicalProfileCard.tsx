@@ -46,10 +46,11 @@ export function MedicalProfileCard({ patientId, timezone, readOnly = false }: { 
         }
         actions={
           profile.isSuccess &&
-          !readOnly && (
+          !readOnly &&
+          profile.data.updatedAt !== null && (
             <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="size-3.5" aria-hidden />
-              Mettre à jour
+              Modifier le profil médical
             </Button>
           )
         }
@@ -60,7 +61,7 @@ export function MedicalProfileCard({ patientId, timezone, readOnly = false }: { 
         <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
       ) : (
         <CardBody>
-          <ProfileView profile={profile.data} timezone={timezone} />
+          <ProfileView profile={profile.data} timezone={timezone} onFill={readOnly ? undefined : () => setEditing(true)} />
         </CardBody>
       )}
       <Dialog open={editing} onOpenChange={setEditing} title="Profil médical" size="lg">
@@ -70,10 +71,24 @@ export function MedicalProfileCard({ patientId, timezone, readOnly = false }: { 
   );
 }
 
-function ProfileView({ profile: p, timezone }: { profile: MedicalProfileDto; timezone: string }) {
-  if (p.updatedAt === null) return <p className="text-ink-muted">Profil non renseigné.</p>;
+/** Les trois rubriques restent visibles même vides : on voit tout de suite ce qu'il faut saisir. */
+function ProfileView({ profile: p, timezone, onFill }: { profile: MedicalProfileDto; timezone: string; onFill?: () => void }) {
   return (
     <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+      {p.updatedAt === null && (
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-ink-muted">
+            Rien n’est encore renseigné. À compléter : le groupe sanguin, un contact à prévenir en cas d’urgence (nom et téléphone) et des
+            notes utiles au médecin.
+          </p>
+          {onFill && (
+            <Button size="sm" onClick={onFill}>
+              <Pencil className="size-3.5" aria-hidden />
+              Renseigner le groupe sanguin et le contact d’urgence
+            </Button>
+          )}
+        </div>
+      )}
       <Entry label="Groupe sanguin">{p.bloodType}</Entry>
       <Entry label="Contact d’urgence">
         {p.emergencyContactName && (
@@ -85,9 +100,11 @@ function ProfileView({ profile: p, timezone }: { profile: MedicalProfileDto; tim
       <Entry label="Notes" className="sm:col-span-2">
         {p.notes && <p className="whitespace-pre-line">{p.notes}</p>}
       </Entry>
-      <p className="text-xs text-ink-subtle sm:col-span-2">
-        Mis à jour le {formatDateShort(p.updatedAt, timezone)} à {formatTime(p.updatedAt, timezone)}
-      </p>
+      {p.updatedAt && (
+        <p className="text-xs text-ink-subtle sm:col-span-2">
+          Mis à jour le {formatDateShort(p.updatedAt, timezone)} à {formatTime(p.updatedAt, timezone)}
+        </p>
+      )}
     </dl>
   );
 }

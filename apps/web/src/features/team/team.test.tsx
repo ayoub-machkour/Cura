@@ -319,7 +319,7 @@ describe('stagiaire sur un dossier patient', () => {
     });
     expect(await screen.findByText('Pénicilline')).toBeInTheDocument();
     expect(screen.getByText('A+')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier le profil médical' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter une allergie' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retirer Pénicilline' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument();

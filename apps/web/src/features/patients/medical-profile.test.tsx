@@ -138,6 +138,16 @@ describe('profil médical', () => {
     await waitFor(() => expect(removed).toHaveBeenCalledOnce());
   });
 
+  it('profil vide : les rubriques à remplir sont affichées, avec un bouton qui dit quoi saisir', async () => {
+    const empty = { ...PROFILE, bloodType: null, emergencyContactName: null, emergencyContactPhone: null, notes: null, updatedAt: null };
+    const { user } = renderApp(`/patients/${AMINA.id}`, { user: USERS.doctor, handlers: handlers(vi.fn(() => HttpResponse.json(empty))) });
+    expect(await screen.findByText(/Rien n’est encore renseigné/)).toBeInTheDocument();
+    expect(screen.getByText('Groupe sanguin')).toBeInTheDocument();
+    expect(screen.getByText('Contact d’urgence')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Renseigner le groupe sanguin et le contact d’urgence' }));
+    expect(within(await screen.findByRole('dialog')).getByLabelText(/^Groupe sanguin/)).toBeInTheDocument();
+  });
+
   it('mise à jour : contact d’urgence complet exigé (règle partagée)', async () => {
     let saved: Record<string, unknown> | undefined;
     const { user } = renderApp(`/patients/${AMINA.id}`, {
@@ -152,7 +162,7 @@ describe('profil médical', () => {
         ],
       ),
     });
-    await user.click(await screen.findByRole('button', { name: 'Mettre à jour' }));
+    await user.click(await screen.findByRole('button', { name: 'Modifier le profil médical' }));
     const dialog = await screen.findByRole('dialog');
 
     await user.type(within(dialog).getByLabelText(/^Contact d’urgence/), 'Karim Amrani');
