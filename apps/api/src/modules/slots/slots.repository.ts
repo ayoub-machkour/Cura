@@ -255,6 +255,18 @@ export class SlotsRepository {
       [params.doctorId, params.from, params.to, params.now, params.timezone],
     );
 
+    // Verrous acquis : on relit les réservations (nouvel instantané). Celles commitées pendant l'attente
+    // du verrou comptent, sinon on supprimerait un créneau qui vient d'être pris.
+    if (existing.length > 0) {
+      const { rows: bookedNow } = await db.query<{ id: string }>(
+        `SELECT id FROM unnest($1::uuid[]) AS s(id)
+          WHERE EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL})`,
+        [existing.map((e) => e.id)],
+      );
+      const booked = new Set(bookedNow.map((r) => r.id));
+      for (const e of existing) e.booked = booked.has(e.id);
+    }
+
     const key = (a: Date, b: Date) => `${a.getTime()}:${b.getTime()}`;
     // Un rendez-vous est « dans les horaires » s'il tombe un jour choisi, entièrement dans une plage,
     // quelle que soit la durée de son créneau (ex. ancien créneau de 30 min, nouveaux de 20 min).

@@ -94,7 +94,17 @@ export class DelayNotices {
                  AND (c.consultation_started_at AT TIME ZONE d.timezone)::date = ($1::timestamptz AT TIME ZONE d.timezone)::date)`,
         [now, LATE_START_MINUTES],
       );
-      for (const l of lateDoctors) late.push(...(await this.markWaiting(client, now, l.doctorId, null, DELAY_HORIZON_MINUTES)));
+      for (const l of lateDoctors) {
+        // Même verrou que l'annonce du cabinet : jamais le message automatique ET l'annonce au même instant.
+        // Une annonce des 2 dernières heures (plus précise, avec l'heure) remplace le message automatique.
+        await client.query(`SELECT 1 FROM doctors WHERE id = $1 FOR UPDATE`, [l.doctorId]);
+        const { rows: announced } = await client.query(
+          `SELECT 1 FROM delay_announcements WHERE doctor_id = $1 AND sent_at > $2::timestamptz - make_interval(mins => $3)`,
+          [l.doctorId, now, DELAY_HORIZON_MINUTES],
+        );
+        if (announced.length > 0) continue;
+        late.push(...(await this.markWaiting(client, now, l.doctorId, null, DELAY_HORIZON_MINUTES)));
+      }
       return { overrun, late };
     });
     if (overrun.length + late.length > 0) {
