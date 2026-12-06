@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api, DOCTOR, page, USERS } from '@/test/fixtures';
@@ -82,6 +82,20 @@ describe('premiers pas du médecin', () => {
     expect(await screen.findByText('5 étape(s) faite(s) sur 5')).toBeInTheDocument();
     expect(screen.getByText('Tout est prêt : les patients peuvent réserver et l’accueil peut travailler.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ouvrir la file d’attente du jour' })).toBeInTheDocument();
+    // Les 5 étapes faites : l'entrée quitte le menu.
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Premiers pas' })).not.toBeInTheDocument());
+  });
+
+  it('sans secrétaire : « Je travaille sans secrétaire » fait l’étape ; réversible', async () => {
+    const { user } = renderApp('/premiers-pas', { user: USERS.doctor, handlers: practice(false) });
+    expect(await screen.findByRole('link', { name: 'Premiers pas' })).toBeInTheDocument();
+    const secretary = await step('Votre secrétaire');
+    await user.click(await within(secretary).findByRole('button', { name: 'Je travaille sans secrétaire' }));
+    expect(await within(secretary).findByText('Fait')).toBeInTheDocument();
+    expect(within(secretary).getByText(/Vous faites l’accueil vous-même/)).toBeInTheDocument();
+    expect(screen.getByText('1 étape(s) faite(s) sur 5')).toBeInTheDocument();
+    await user.click(within(secretary).getByRole('button', { name: 'Finalement, je vais ajouter une secrétaire' }));
+    expect(await screen.findByText('0 étape(s) faite(s) sur 5')).toBeInTheDocument();
   });
 
   it('le bouton d’une étape ouvre la bonne page', async () => {

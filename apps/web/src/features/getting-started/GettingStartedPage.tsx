@@ -1,7 +1,7 @@
 import { addDays, type DoctorDto, localDate, type Page, type SlotDto, startOfLocalDay } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ import { useTeam } from '@/features/team/api';
 import { useText } from '@/i18n';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
+import { readFlag, setFlag, useFlag } from './progress';
 import { startText } from './text';
 
 export function GettingStartedPage() {
@@ -24,16 +25,6 @@ export function GettingStartedPage() {
   if (!doctor) return <EmptyState title={t.noDoctor} />;
   return <Checklist doctor={doctor} />;
 }
-
-/** « Vérifié » n'a pas de trace côté serveur (les jours fériés sont fermés d'office) : mémorisé sur ce poste. */
-const closuresKey = (doctorId: string) => `cura.closuresChecked.${doctorId}`;
-const readChecked = (doctorId: string) => {
-  try {
-    return localStorage.getItem(closuresKey(doctorId)) === '1';
-  } catch {
-    return false;
-  }
-};
 
 type State = 'loading' | 'error' | 'done' | 'todo';
 const stateOf = (q: { isPending: boolean; isError: boolean }, done: boolean): State =>
@@ -59,7 +50,8 @@ function Checklist({ doctor }: { doctor: DoctorDto }) {
     queryKey: [...keys.doctor(doctor.id), 'getting-started', 'slots'],
     queryFn: ({ signal }) => api.get<Page<SlotDto>>(`/doctors/${doctor.id}/slots`, { from, to, limit: 1 }, signal),
   });
-  const [checked, setChecked] = useState(() => readChecked(doctor.id));
+  const checked = useFlag('closuresChecked', doctor.id);
+  const noSecretary = useFlag('noSecretary', doctor.id);
 
   const activeTypes = types.data?.filter((s) => s.isActive).length ?? 0;
   const secretaries = team.data?.secretaries.filter((s) => s.isActive).length ?? 0;
@@ -95,12 +87,18 @@ function Checklist({ doctor }: { doctor: DoctorDto }) {
     {
       title: t.secretary.title,
       hint: t.secretary.hint,
-      doneHint: t.secretary.doneHint(secretaries),
-      state: stateOf(team, secretaries > 0),
+      doneHint: secretaries > 0 ? t.secretary.doneHint(secretaries) : t.secretary.withoutHint,
+      state: stateOf(team, secretaries > 0 || noSecretary),
       action: t.secretary.action,
-      edit: t.secretary.edit,
+      edit: secretaries > 0 ? t.secretary.edit : t.secretary.action,
       onAction: () => void navigate('/equipe'),
       optional: t.secretary.skip,
+      extra:
+        secretaries === 0 && !team.isPending ? (
+          <Button variant="secondary" onClick={() => setFlag('noSecretary', doctor.id, !noSecretary)}>
+            {noSecretary ? t.secretary.undoWithout : t.secretary.without}
+          </Button>
+        ) : null,
     },
     {
       title: t.closures.title,
@@ -111,25 +109,20 @@ function Checklist({ doctor }: { doctor: DoctorDto }) {
       edit: t.closures.action,
       onAction: () => void navigate('/fermetures'),
       extra: !checked && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            try {
-              localStorage.setItem(closuresKey(doctor.id), '1');
-            } catch {
-              // Stockage indisponible : l'étape reste simplement à cocher.
-            }
-            setChecked(true);
-          }}
-        >
+        <Button variant="secondary" onClick={() => setFlag('closuresChecked', doctor.id, true)}>
           {t.closures.confirm}
         </Button>
       ),
     },
   ];
   const done = steps.filter((s) => s.state === 'done').length;
-  // La secrétaire est facultative : sans elle, le cabinet tourne quand même.
-  const ready = steps.every((s) => s.state === 'done' || s.optional);
+  const ready = done === steps.length;
+  // Les 5 étapes faites : « Premiers pas » quitte le menu. Une étape défaite (dernier soin
+  // désactivé…) l'y remet.
+  const settled = steps.every((s) => s.state === 'done' || s.state === 'todo');
+  useEffect(() => {
+    if (settled && readFlag('done', doctor.id) !== ready) setFlag('done', doctor.id, ready);
+  }, [settled, ready, doctor.id]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -140,6 +133,7 @@ function Checklist({ doctor }: { doctor: DoctorDto }) {
       </div>
       {ready && (
         <Alert tone="success" title={t.allDone}>
+          <p>{t.leavesMenu}</p>
           <Button className="mt-2" onClick={() => void navigate('/file')}>
             {t.openQueue}
           </Button>

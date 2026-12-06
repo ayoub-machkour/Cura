@@ -17,6 +17,7 @@ import { commonText } from '@/i18n/common';
 import { NotificationsMenu, NotificationsProvider } from '@/features/notifications/notifications';
 import { RealtimeProvider } from '@/lib/realtime';
 import { IntercomAlerts, IntercomButton } from '@/features/intercom/Intercom';
+import { useFlag } from '@/features/getting-started/progress';
 import { navigationFor } from './navigation';
 
 function Logo() {
@@ -63,6 +64,9 @@ function Shell() {
   const t = useText(commonText);
   const auth = useText(authText);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  // Les 5 premiers pas faits : l'entrée quitte le menu (la page reste joignable par son adresse).
+  const startDone = useFlag('done', user.doctorId);
+  const nav = navigationFor(user).filter((item) => !(item.path === '/premiers-pas' && startDone));
   return (
     <DoctorProvider>
       <RealtimeProvider>
@@ -73,7 +77,7 @@ function Shell() {
                 <Logo />
               </div>
               <nav aria-label={t.mainNavigation} className="flex-1 space-y-0.5 overflow-y-auto p-3">
-                {navigationFor(user).map(({ path, icon: Icon }) => (
+                {nav.map(({ path, icon: Icon }) => (
                   <NavLink
                     key={path}
                     to={path}

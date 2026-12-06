@@ -9,6 +9,8 @@ export const startText = localized(
     noDoctor: 'Aucun médecin actif',
     progress: (done: number, total: number) => `${done} étape(s) faite(s) sur ${total}`,
     allDone: 'Tout est prêt : les patients peuvent réserver et l’accueil peut travailler.',
+    leavesMenu:
+      '« Premiers pas » quitte le menu. Chaque réglage reste modifiable depuis sa page (Profil et cabinet, Soins et tarifs, Créneaux, Équipe, Jours fériés et congés).',
     openQueue: 'Ouvrir la file d’attente du jour',
     done: 'Fait',
     todo: 'À faire',
@@ -41,7 +43,10 @@ export const startText = localized(
       doneHint: (n: number) => `${n} compte(s) du secrétariat.`,
       action: 'Ajouter ma secrétaire',
       edit: 'Gérer l’équipe',
-      skip: 'Sans secrétaire, vous faites l’accueil vous-même : cette étape peut attendre.',
+      skip: 'Sans secrétaire, vous faites l’accueil vous-même : indiquez-le, l’étape est alors faite.',
+      without: 'Je travaille sans secrétaire',
+      undoWithout: 'Finalement, je vais ajouter une secrétaire',
+      withoutHint: 'Vous faites l’accueil vous-même. Vous pourrez ajouter une secrétaire à tout moment depuis « Équipe ».',
     },
     closures: {
       title: 'Jours fériés et congés',
@@ -57,6 +62,8 @@ export const startText = localized(
     noDoctor: 'ماكاين حتى طبيب خدام',
     progress: (done, total) => `${done} من ${total} خطوات سالات`,
     allDone: 'كلشي واجد: المرضى يقدرو يحجزو والاستقبال يقدر يخدم.',
+    leavesMenu:
+      '«الخطوات الأولى» غادي تخرج من القائمة. كل إعداد تقدر تبدلو من الصفحة ديالو (البروفايل والعيادة، الخدمات والأثمنة، الأوقات، الفريق، العطل والكونجيات).',
     openQueue: 'حل قاعة الانتظار ديال اليوم',
     done: 'سالات',
     todo: 'باقي',
@@ -89,7 +96,10 @@ export const startText = localized(
       doneHint: (n) => `${n} حساب ديال السكرتارية.`,
       action: 'زيد السكرتيرة ديالي',
       edit: 'سيّر الفريق',
-      skip: 'بلا سكرتيرة، نتا اللي كتدير الاستقبال: هاد الخطوة تقدر تسنى.',
+      skip: 'بلا سكرتيرة، نتا اللي كتدير الاستقبال: علّم هادشي وتولي الخطوة ساليا.',
+      without: 'كنخدم بلا سكرتيرة',
+      undoWithout: 'غادي نزيد سكرتيرة',
+      withoutHint: 'نتا اللي كتدير الاستقبال. تقدر تزيد سكرتيرة فأي وقت من «الفريق».',
     },
     closures: {
       title: 'العطل والكونجيات',
