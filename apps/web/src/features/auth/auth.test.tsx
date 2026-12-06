@@ -155,13 +155,13 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
     expect(navLinks()).toEqual([
       'File d’attente',
-      'Tableau de bord',
       'Agenda',
       'Patients',
       'Dossiers à rapprocher',
       'Soins et tarifs',
       'Profil et cabinet',
       'Équipe',
+      'Tableau de bord',
     ]);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });

@@ -28,7 +28,6 @@ const STAFF: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
 
 export const NAVIGATION = [
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
-  { path: '/tableau-de-bord', label: 'Tableau de bord', icon: ChartColumn, roles: ['doctor'], notForReplacement: true },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
@@ -37,6 +36,7 @@ export const NAVIGATION = [
   { path: '/creneaux', label: 'Créneaux', icon: CalendarClock, roles: ['admin', 'secretary'] },
   { path: '/equipe', label: 'Équipe', icon: UsersRound, roles: ['admin', 'doctor'], notForReplacement: true },
   { path: '/personnel', label: 'Personnel', icon: UserCog, roles: ['admin'] },
+  { path: '/tableau-de-bord', label: 'Tableau de bord', icon: ChartColumn, roles: ['doctor'], notForReplacement: true },
 ] as const satisfies readonly NavItem[];
 
 export type NavPath = (typeof NAVIGATION)[number]['path'];
