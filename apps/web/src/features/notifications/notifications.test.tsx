@@ -388,6 +388,23 @@ describe('documents ajoutés par un patient', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`));
   });
 
+  it('accueil : un patient ajoute un proche depuis l’application → alerte avec son nom, lien vers sa fiche', async () => {
+    const { socket, user, router } = await setup(USERS.secretary);
+    act(() =>
+      socket.fire('family.member_added', {
+        id: 'evt-f1',
+        type: 'family.member_added',
+        occurredAt: '2030-06-19T10:00:00Z',
+        data: { patientId: PATIENT.id, guardianPatientId: DOC, linked: false },
+      }),
+    );
+    const region = screen.getByLabelText('Alertes en direct');
+    expect(await within(region).findByText('Proche ajouté depuis l’application')).toBeInTheDocument();
+    expect(within(region).getByText('Amina El Amrani')).toBeInTheDocument();
+    await user.click(within(region).getByRole('link', { name: 'Voir le dossier' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${PATIENT.id}`));
+  });
+
   it('cloche : la notification de document affiche sa catégorie et ouvre le dossier du patient', async () => {
     const { user, router } = renderApp('/file', {
       user: USERS.doctor,

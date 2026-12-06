@@ -7,6 +7,8 @@
  */
 import {
   DOCUMENT_ADDED_EVENT,
+  FAMILY_MEMBER_ADDED_EVENT,
+  type FamilyMemberAddedEvent,
   type DocumentAddedEvent,
   REALTIME_EVENTS,
   REALTIME_PATH,
@@ -207,5 +209,20 @@ export function useDocumentEvents(onEvent: (event: DocumentAddedEvent) => void):
     };
     socket.on(DOCUMENT_ADDED_EVENT, handler);
     return () => void socket.off(DOCUMENT_ADDED_EVENT, handler);
+  }, [socket, qc, onEvent]);
+}
+
+/** Proche ajouté par un patient depuis l'application (tout le cabinet le reçoit). */
+export function useFamilyEvents(onEvent: (event: FamilyMemberAddedEvent) => void): void {
+  const { socket } = useContext(Ctx);
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!socket) return;
+    const handler = (event: FamilyMemberAddedEvent) => {
+      void qc.invalidateQueries({ queryKey: ['patients'] });
+      onEvent(event);
+    };
+    socket.on(FAMILY_MEMBER_ADDED_EVENT, handler);
+    return () => void socket.off(FAMILY_MEMBER_ADDED_EVENT, handler);
   }, [socket, qc, onEvent]);
 }
