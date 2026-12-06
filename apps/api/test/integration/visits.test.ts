@@ -339,8 +339,8 @@ describe('GET /appointments/:id/queue-position', () => {
 describe('invariants en base (migration 0003)', () => {
   const insert = (status: string, extra: string) =>
     ctx.c.pool.query(
-      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, starts_at, ends_at, source, idempotency_key, status ${extra ? ',' + extra.split('=')[0] : ''})
-       SELECT $1, p.id, $2, '2031-01-01 10:00Z', '2031-01-01 10:20Z', 'desk', gen_random_uuid(), $3::appointment_status ${extra ? ',' + extra.split('=')[1] : ''}
+      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, is_walk_in, starts_at, ends_at, source, idempotency_key, status ${extra ? ',' + extra.split('=')[0] : ''})
+       SELECT $1, p.id, $2, true, '2031-01-01 10:00Z', '2031-01-01 10:20Z', 'desk', gen_random_uuid(), $3::appointment_status ${extra ? ',' + extra.split('=')[1] : ''}
          FROM patients p LIMIT 1`,
       [doctorId, typeId, status],
     );

@@ -49,9 +49,9 @@ async function historicalRecord(nationalId = 'BK123456'): Promise<string> {
   if (created.statusCode !== 201) throw new Error(`fixture: création du dossier → ${created.statusCode} ${created.body}`);
   const id: string = created.json().id;
   await ctx.c.pool.query(
-    `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, starts_at, ends_at, source, idempotency_key,
+    `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, is_walk_in, starts_at, ends_at, source, idempotency_key,
                                status, checked_in_at, consultation_started_at, completed_at)
-     VALUES ($1, $2, $3, now() - interval '60 days', now() - interval '60 days' + interval '20 minutes', 'desk', gen_random_uuid(),
+     VALUES ($1, $2, $3, true, now() - interval '60 days', now() - interval '60 days' + interval '20 minutes', 'desk', gen_random_uuid(),
              'completed', now() - interval '60 days', now() - interval '60 days', now() - interval '60 days' + interval '20 minutes')`,
     [doctorId, id, typeId],
   );

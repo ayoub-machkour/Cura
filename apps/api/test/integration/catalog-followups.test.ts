@@ -118,9 +118,9 @@ describe('rendez-vous de contrôle fixé par le médecin', () => {
   async function completedVisit(patientId: string): Promise<string> {
     const typeId = await seedAppointmentType(ctx.c.pool);
     const { rows } = await ctx.c.pool.query(
-      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, starts_at, ends_at, source, idempotency_key,
+      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, is_walk_in, starts_at, ends_at, source, idempotency_key,
                                  status, checked_in_at, consultation_started_at, completed_at)
-       VALUES ($1, $2, $3, now() - interval '2 hours', now() - interval '100 minutes', 'desk', gen_random_uuid(),
+       VALUES ($1, $2, $3, true, now() - interval '2 hours', now() - interval '100 minutes', 'desk', gen_random_uuid(),
                'completed', now() - interval '2 hours', now() - interval '2 hours', now() - interval '100 minutes')
        RETURNING id`,
       [drA, patientId, typeId],

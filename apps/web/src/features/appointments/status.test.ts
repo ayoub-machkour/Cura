@@ -2,7 +2,7 @@ import type { AppointmentStatus } from '@cura/shared';
 import { describe, expect, it } from 'vitest';
 import { matchesStatusFilter, STATUS_FILTERS } from './status';
 
-const a = (status: AppointmentStatus, slotId: string | null = 'slot') => ({ status, slotId });
+const a = (status: AppointmentStatus, isWalkIn = false) => ({ status, isWalkIn });
 
 describe('filtres de statut du guichet', () => {
   it.each([
@@ -12,7 +12,7 @@ describe('filtres de statut du guichet', () => {
     ['present', a('checked_in'), true],
     ['present', a('in_consultation'), true],
     ['present', a('completed'), false],
-    ['walk_in', a('checked_in', null), true],
+    ['walk_in', a('checked_in', true), true],
     ['walk_in', a('checked_in'), false],
     ['completed', a('completed'), true],
     ['cancelled', a('cancelled'), true],

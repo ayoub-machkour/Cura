@@ -42,6 +42,7 @@ const booked = (id: string, actor: 'patient' | 'cabinet' = 'patient') => ({
     patientId: PATIENT.id,
     appointmentTypeId: TYPE.id,
     slotId: 'a0000000-0000-4000-8000-000000000001',
+    isWalkIn: false,
     startsAt: '2030-06-20T09:30:00.000Z',
     endsAt: '2030-06-20T10:00:00.000Z',
     status: 'scheduled',

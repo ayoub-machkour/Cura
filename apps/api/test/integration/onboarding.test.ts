@@ -51,9 +51,9 @@ describe('le patient connu du cabinet active son compte et retrouve son historiq
       `INSERT INTO appointment_types (code, label, duration_minutes, color_hex) VALUES ('C1', 'Consultation', 20, '#2563EB') RETURNING id`,
     );
     await ctx.c.pool.query(
-      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, starts_at, ends_at, source, idempotency_key,
+      `INSERT INTO appointments (doctor_id, patient_id, appointment_type_id, is_walk_in, starts_at, ends_at, source, idempotency_key,
                                  status, checked_in_at, consultation_started_at, completed_at)
-       VALUES ($1, $2, $3, now() - interval '30 days', now() - interval '30 days' + interval '20 minutes', 'desk', gen_random_uuid(),
+       VALUES ($1, $2, $3, true, now() - interval '30 days', now() - interval '30 days' + interval '20 minutes', 'desk', gen_random_uuid(),
                'completed', now() - interval '30 days', now() - interval '30 days', now() - interval '30 days' + interval '20 minutes')`,
       [doctor.id, patientId, type.id],
     );

@@ -13,7 +13,7 @@ export function StatusFilterBar({
 }: {
   value: StatusFilter;
   onChange: (f: StatusFilter) => void;
-  appointments: readonly { status: AppointmentStatus; slotId: string | null }[];
+  appointments: readonly { status: AppointmentStatus; isWalkIn: boolean }[];
 }) {
   const t = useText(agendaText);
   const ta = useText(appointmentText);

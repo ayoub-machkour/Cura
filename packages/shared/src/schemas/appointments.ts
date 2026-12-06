@@ -50,7 +50,9 @@ export const AppointmentDto = z.object({
   doctorId: Uuid,
   patientId: Uuid,
   appointmentTypeId: Uuid,
+  /** null : visite sans rendez-vous, ou RDV annulé/manqué dont le créneau a été supprimé. */
   slotId: Uuid.nullable(),
+  isWalkIn: z.boolean(),
   startsAt: IsoDateTime,
   endsAt: IsoDateTime,
   status: AppointmentStatus,

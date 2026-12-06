@@ -92,6 +92,7 @@ export const toAppointmentDto = (a: AppointmentRecord): AppointmentDto => ({
   patientId: a.patientId,
   appointmentTypeId: a.appointmentTypeId,
   slotId: a.slotId,
+  isWalkIn: a.isWalkIn,
   startsAt: a.startsAt.toISOString(),
   endsAt: a.endsAt.toISOString(),
   status: a.status,

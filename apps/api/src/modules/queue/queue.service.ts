@@ -22,7 +22,7 @@ const toEntry = (row: QueueRow, now: Date, position: number | null): QueueEntryD
   consultationStartedAt: row.consultationStartedAt?.toISOString() ?? null,
   position,
   isLate: (row.status === 'scheduled' || row.status === 'confirmed') && row.startsAt < now,
-  isWalkIn: row.slotId === null,
+  isWalkIn: row.isWalkIn,
   group: row.status === 'checked_in' ? waitingGroup(row, now) : null,
 });
 
@@ -37,13 +37,13 @@ const GROUP_RANK: Record<WaitingGroup, number> = { due: 0, walk_in: 1, early: 2 
  * Le médecin reste libre d'appeler un autre patient : c'est un ordre conseillé.
  */
 function waitingGroup(row: QueueRow, now: Date): WaitingGroup {
-  if (row.slotId === null) return 'walk_in';
+  if (row.isWalkIn) return 'walk_in';
   return row.startsAt <= now ? 'due' : 'early';
 }
 
 /** Salle d'attente dans l'ordre d'appel conseillé (départage stable par id). */
 function waitingOrder(rows: QueueRow[], now: Date): QueueRow[] {
-  const key = (r: QueueRow) => (r.slotId === null ? r.checkedInAt! : r.startsAt).getTime();
+  const key = (r: QueueRow) => (r.isWalkIn ? r.checkedInAt! : r.startsAt).getTime();
   return rows
     .filter((r) => r.status === 'checked_in')
     .sort(

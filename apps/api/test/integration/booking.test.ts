@@ -183,8 +183,8 @@ describe('concurrence', () => {
     await insert(p1!, slotIds[0]!);
     // Même créneau : rejeté par l'exclusion (chevauchement) ou l'index unique, selon celle évaluée en premier.
     await expect(insert(p2!, slotIds[0]!)).rejects.toMatchObject({ code: expect.stringMatching(/^(23505|23P01)$/) });
-    // Un RDV « programmé » sans créneau n'a pas de sens : seule une visite walk-in (déjà arrivée) peut s'en passer.
-    await expect(insert(p2!, null)).rejects.toMatchObject({ code: '23514', constraint: 'ck_appointments_walk_in' });
+    // Un RDV « programmé » sans créneau n'a pas de sens : seuls un walk-in (déjà arrivé) ou un RDV annulé/manqué s'en passent.
+    await expect(insert(p2!, null)).rejects.toMatchObject({ code: '23514', constraint: 'ck_appointments_detached' });
   });
 
   it('un patient ne peut pas avoir deux RDV qui se chevauchent (médecins différents)', async () => {
@@ -330,7 +330,7 @@ describe('créneaux et agenda (cabinet)', () => {
     };
     const evening = await book('2027-01-04T19:00:00.000Z', 'Samira'); // 19:00 (médecin en UTC)
     await book('2027-01-04T10:00:00.000Z', 'Youssef'); // 10:00
-    // Un RDV annulé garde le lien vers son créneau (mardi 20:00) : le créneau sera retiré, pas supprimé.
+    // Un RDV annulé sur le créneau du mardi 20:00 : il ne doit pas empêcher de supprimer ce créneau.
     const cancelledSlot = await slotAt('2027-01-05T20:00:00.000Z');
     const cancelledBy = await registerPatient(ctx.app);
     const cancelled = await ctx.app.inject({ method: 'POST', url: '/api/v1/appointments', headers: as(cancelledBy), payload: { slotId: cancelledSlot, appointmentTypeId: typeId, idempotencyKey: randomUUID() } });
@@ -352,14 +352,19 @@ describe('créneaux et agenda (cabinet)', () => {
       { date: '2027-01-04', slots: 15, booked: 2, first: '09:00', last: '19:30' }, // + le RDV gardé de 19:00
       ...['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map((date) => ({ date, slots: 14, booked: 0, first: '09:00', last: '18:00' })),
     ]);
-    // Rien n'est réservable à 13:00 ni le samedi ; le créneau du RDV annulé est seulement retiré.
-    const { rows } = await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot]);
-    expect(rows[0].status).toBe('blocked');
+    // Rien n'est réservable à 13:00 ni le samedi. Le créneau du RDV annulé est supprimé (pas gardé « bloqué ») ;
+    // le RDV annulé reste dans l'historique, à son heure, détaché de son créneau, et n'est pas un walk-in.
+    expect((await ctx.c.pool.query(`SELECT 1 FROM slots WHERE id = $1`, [cancelledSlot])).rowCount).toBe(0);
+    const { rows } = await ctx.c.pool.query(`SELECT status, slot_id, is_walk_in, starts_at FROM appointments WHERE id = $1`, [cancelled.json().id]);
+    expect(rows[0]).toMatchObject({ status: 'cancelled', slot_id: null, is_walk_in: false, starts_at: new Date('2027-01-05T20:00:00.000Z') });
 
-    // On rouvre le mardi soir : le créneau retiré est rouvert tel quel.
-    const reopened = (await apply({ ...real, ranges: [...real.ranges, { start: '19:00', end: '20:30' }] })).json();
-    expect(reopened.created).toBe(5 * 3 - 1 - 1); // le créneau rouvert et celui du RDV gardé ne sont pas « créés »
-    expect((await ctx.c.pool.query(`SELECT status FROM slots WHERE id = $1`, [cancelledSlot])).rows[0].status).toBe('open');
+    // On rouvre le soir en créneaux de 20 min : rien ne gêne plus à 20:00 (avant, l'ancien créneau bloqué
+    // de 20:00-20:30 empêchait 20:00-20:20 et 20:20-20:40 : un trou dans l'agenda).
+    const evenings = (await apply({ ...real, slotMinutes: 20, ranges: [{ start: '19:00', end: '21:00' }] })).json();
+    expect(evenings.skipped).toBe(2); // seulement autour du RDV gardé de lundi 19:00 (19:00-19:20 et 19:20-19:40)
+    const tuesday = (await summary()).find((d: { date: string }) => d.date === '2027-01-05');
+    expect(tuesday).toMatchObject({ slots: 6, first: '19:00', last: '21:00' });
+    await apply(real);
 
     // Créneaux de 20 min au lieu de 30 : le RDV de 10:00 (ancien créneau 10:00-10:30) est DANS les horaires,
     // il n'est pas signalé ; seul celui de 19:00 l'est. Les nouveaux créneaux qui le chevauchent ne sont pas créés.

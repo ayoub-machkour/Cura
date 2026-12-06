@@ -139,8 +139,9 @@ export class SlotsRepository {
    * Remplace les horaires d'un médecin sur une période (dans la transaction `db`), à partir de `now` :
    * - créneau existant identique à un créneau voulu : conservé (rouvert s'il avait été retiré, option
    *   « réservable en ligne » mise à jour) ;
-   * - créneau libre hors des nouveaux horaires : supprimé, ou retiré (status « blocked ») s'il garde
-   *   l'historique d'un rendez-vous annulé ou absent (le lien vers le rendez-vous est obligatoire) ;
+   * - créneau libre hors des nouveaux horaires : supprimé. Les rendez-vous annulés ou absents qu'il
+   *   portait (statuts définitifs) gardent leurs horaires mais lâchent le créneau : un créneau gardé
+   *   « bloqué » empêcherait les nouveaux créneaux qui le chevauchent (trou dans l'agenda) ;
    * - créneau qui porte un rendez-vous actif : JAMAIS touché, signalé s'il sort des horaires ;
    * - créneaux voulus manquants : créés (sauf s'ils chevauchent un créneau conservé).
    * Les créneaux de la période sont verrouillés : une réservation simultanée attend la fin.
@@ -175,7 +176,6 @@ export class SlotsRepository {
       endsAt: Date;
       status: 'open' | 'blocked';
       booked: boolean;
-      referenced: boolean;
       weekday: number;
       localStart: string;
       localEnd: string;
@@ -184,8 +184,7 @@ export class SlotsRepository {
               extract(isodow FROM s.starts_at AT TIME ZONE $5)::int AS weekday,
               to_char(s.starts_at AT TIME ZONE $5, 'HH24:MI') AS "localStart",
               to_char(s.ends_at AT TIME ZONE $5, 'HH24:MI') AS "localEnd",
-              EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}) AS booked,
-              EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id) AS referenced
+              EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND ${ACTIVE_APPOINTMENT_SQL}) AS booked
          FROM slots s
         WHERE s.doctor_id = $1
           AND s.starts_at > $4
@@ -206,7 +205,6 @@ export class SlotsRepository {
     const missing = new Map(wanted.map((w) => [key(w.startsAt, w.endsAt), w]));
     const keep: string[] = [];
     const remove: string[] = [];
-    const retire: string[] = [];
     const outsideIds: string[] = [];
     for (const slot of existing) {
       const k = key(slot.startsAt, slot.endsAt);
@@ -216,8 +214,6 @@ export class SlotsRepository {
       } else if (slot.booked) {
         if (withinHours(slot)) keep.push(slot.id);
         else outsideIds.push(slot.id);
-      } else if (slot.referenced) {
-        if (slot.status === 'open') retire.push(slot.id);
       } else {
         remove.push(slot.id);
       }
@@ -227,8 +223,11 @@ export class SlotsRepository {
       // Un créneau gardé avec son rendez-vous n'a pas à changer de statut : seuls les créneaux voulus sont rouverts.
       await db.query(`UPDATE slots SET status = 'open', online_bookable = $2 WHERE id = ANY($1::uuid[])`, [keep, params.onlineBookable]);
     }
-    if (remove.length > 0) await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [remove]);
-    if (retire.length > 0) await db.query(`UPDATE slots SET status = 'blocked' WHERE id = ANY($1::uuid[])`, [retire]);
+    if (remove.length > 0) {
+      // Ces créneaux ne portent aucun RDV actif (verrouillés) : seulement des annulés ou manqués.
+      await db.query(`UPDATE appointments SET slot_id = NULL WHERE slot_id = ANY($1::uuid[]) AND status IN ('cancelled', 'no_show')`, [remove]);
+      await db.query(`DELETE FROM slots WHERE id = ANY($1::uuid[])`, [remove]);
+    }
 
     const toCreate = [...missing.values()];
     const { rows: created } = toCreate.length
@@ -254,7 +253,7 @@ export class SlotsRepository {
 
     return {
       created: created.length,
-      removed: remove.length + retire.length,
+      removed: remove.length,
       unchanged: keep.length,
       skipped: toCreate.length - created.length,
       createdDays: [...new Set(created.map((r) => r.day))].sort(),

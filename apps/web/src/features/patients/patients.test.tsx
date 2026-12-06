@@ -26,6 +26,7 @@ const visit = (over: Partial<AppointmentDto>): AppointmentDto => ({
   patientId: AMINA.id,
   appointmentTypeId: '33333333-3333-4333-8333-333333333333',
   slotId: null,
+  isWalkIn: true,
   startsAt: '2030-06-20T09:00:00.000Z',
   endsAt: '2030-06-20T09:20:00.000Z',
   status: 'scheduled',

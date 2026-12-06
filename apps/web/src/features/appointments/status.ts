@@ -34,7 +34,7 @@ export const STATUS_FILTERS = [
 export type StatusFilter = (typeof STATUS_FILTERS)[number]['id'];
 export const isStatusFilter = (v: string | null): v is StatusFilter => STATUS_FILTERS.some((f) => f.id === v);
 
-export function matchesStatusFilter(a: { status: AppointmentStatus; slotId: string | null }, filter: StatusFilter): boolean {
+export function matchesStatusFilter(a: { status: AppointmentStatus; isWalkIn: boolean }, filter: StatusFilter): boolean {
   switch (filter) {
     case 'all':
       return true;
@@ -43,7 +43,7 @@ export function matchesStatusFilter(a: { status: AppointmentStatus; slotId: stri
     case 'present':
       return a.status === 'checked_in' || a.status === 'in_consultation';
     case 'walk_in':
-      return a.slotId === null;
+      return a.isWalkIn;
     default:
       return a.status === filter;
   }

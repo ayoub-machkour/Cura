@@ -19,6 +19,8 @@ export interface AppointmentRecord {
   patientId: string;
   appointmentTypeId: string;
   slotId: string | null;
+  /** Visite sans rendez-vous (jamais de créneau). Un RDV annulé/manqué peut aussi avoir perdu le sien. */
+  isWalkIn: boolean;
   startsAt: Date;
   endsAt: Date;
   status: AppointmentStatus;
@@ -71,7 +73,7 @@ const columns = (alias = '') => {
   const a = alias ? `${alias}.` : '';
   return `
   ${a}id, ${a}doctor_id AS "doctorId", ${a}patient_id AS "patientId", ${a}appointment_type_id AS "appointmentTypeId",
-  ${a}slot_id AS "slotId", ${a}starts_at AS "startsAt", ${a}ends_at AS "endsAt", ${a}status, ${a}source, ${a}version,
+  ${a}slot_id AS "slotId", ${a}is_walk_in AS "isWalkIn", ${a}starts_at AS "startsAt", ${a}ends_at AS "endsAt", ${a}status, ${a}source, ${a}version,
   ${a}checked_in_at AS "checkedInAt", ${a}consultation_started_at AS "consultationStartedAt", ${a}completed_at AS "completedAt",
   ${a}follow_up_of AS "followUpOfId"`;
 };
@@ -216,9 +218,9 @@ export class BookingRepository {
     try {
       const { rows } = await tx.query<AppointmentRecord>(
         `INSERT INTO appointments
-           (doctor_id, patient_id, appointment_type_id, slot_id, starts_at, ends_at, status, source,
+           (doctor_id, patient_id, appointment_type_id, slot_id, is_walk_in, starts_at, ends_at, status, source,
             idempotency_key, checked_in_at, note)
-         VALUES ($1, $2, $3, NULL, $4, $4::timestamptz + make_interval(mins => $5), 'checked_in', 'desk',
+         VALUES ($1, $2, $3, NULL, true, $4, $4::timestamptz + make_interval(mins => $5), 'checked_in', 'desk',
                  gen_random_uuid(), $4, $6)
          RETURNING ${COLUMNS}`,
         [input.doctorId, input.patientId, input.appointmentTypeId, input.arrivedAt, input.durationMinutes, input.note ?? null],
