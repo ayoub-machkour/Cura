@@ -41,12 +41,16 @@ export const profileText = localized(
     locationNotFound:
       'Position introuvable dans ce texte. Collez le lien « Partager » de Google Maps, ou des coordonnées (30.42079, -9.55851).',
     reading: 'Lecture du lien…',
+    searchLink:
+      'Ce lien vient de la recherche Google et ne contient pas la position. Ouvrez le cabinet dans l’application Google Maps, touchez « Partager » : le lien commence par maps.app.goo.gl.',
+    geoImprecise: (meters: number) =>
+      `Position trop imprécise (à ${meters} m près) : un ordinateur se situe mal. Collez plutôt le lien « Partager » de Google Maps, ou utilisez ce bouton depuis un téléphone, au cabinet.`,
     linkNotFound:
       'Position introuvable dans ce lien. Dans Google Maps, ouvrez votre cabinet, touchez « Partager », copiez le lien, puis collez-le ici.',
     useHere: 'Utiliser ma position actuelle',
     useHereHint: 'Seulement si vous êtes au cabinet.',
     geoFailed:
-      'Position introuvable. Sur un ordinateur, activez la localisation de Windows (Paramètres, Confidentialité, Localisation), puis réessayez ; ou collez un lien Google Maps.',
+      'Position introuvable : cet ordinateur ne sait pas où il se trouve (fréquent sans Wi-Fi). Collez plutôt le lien « Partager » de Google Maps, ou utilisez ce bouton depuis un téléphone, au cabinet.',
     geoDenied:
       'Le navigateur a refusé la localisation pour ce site. Autorisez-la (icône à gauche de l’adresse), ou collez un lien Google Maps.',
     geoInsecure: 'Le navigateur ne donne la position que sur une adresse sécurisée (https). Collez plutôt un lien Google Maps.',
@@ -99,10 +103,15 @@ export const profileText = localized(
     locationInput: 'رابط Google Maps ولا الإحداثيات',
     locationNotFound: 'مالقيناش البلاصة فهاد النص. لصق رابط « Partager » ديال Google Maps، ولا الإحداثيات (30.42079, -9.55851).',
     reading: 'كنقراو الرابط…',
+    searchLink:
+      'هاد الرابط جاي من البحث ديال Google وما فيهش البلاصة. حل العيادة فتطبيق Google Maps، ضغط على « Partager »: الرابط كيبدا بـ maps.app.goo.gl.',
+    geoImprecise: (meters: number) =>
+      `البلاصة ماشي دقيقة (بفرق ${meters} متر): الحاسوب ما كيعرفش البلاصة ديالو مزيان. لصق رابط « Partager » ديال Google Maps، ولا استعمل هاد الزر من التيليفون، فالعيادة.`,
     linkNotFound: 'مالقيناش البلاصة فهاد الرابط. فGoogle Maps، حل العيادة ديالك، ضغط على « Partager »، نسخ الرابط، ولصقو هنا.',
     useHere: 'استعمل البلاصة ديالي دابا',
     useHereHint: 'غير إلا كنتي فالعيادة.',
-    geoFailed: 'ماقدرناش نلقاو البلاصة. فالحاسوب، شعل الموقع فWindows (الإعدادات، الخصوصية، الموقع) وعاود جرب؛ ولا لصق رابط Google Maps.',
+    geoFailed:
+      'ماقدرناش نلقاو البلاصة: هاد الحاسوب ما عارفش فين كاين (كيوقع بلا Wi-Fi). لصق رابط « Partager » ديال Google Maps، ولا استعمل هاد الزر من التيليفون، فالعيادة.',
     geoDenied: 'المتصفح رفض الموقع لهاد الموقع. سمح بيه (الأيقونة على اليسار ديال العنوان)، ولا لصق رابط Google Maps.',
     geoInsecure: 'المتصفح كيعطي الموقع غير فعنوان آمن (https). لصق رابط Google Maps بلاصتو.',
     located: 'البلاصة تسجلات',

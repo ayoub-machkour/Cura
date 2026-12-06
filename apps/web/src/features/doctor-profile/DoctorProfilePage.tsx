@@ -270,6 +270,9 @@ function Career() {
   );
 }
 
+/** Au-delà, la position ne mène pas à la bonne porte. */
+const MAX_ACCURACY_METERS = 100;
+
 const fmt = (p: GeoPoint) => `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`;
 
 /** Position du cabinet : lien Google Maps ou coordonnées collés, ou position actuelle du navigateur. */
@@ -299,6 +302,8 @@ function LocationField() {
     const point = parseLocation(value);
     if (point) return found(point);
     if (!/^\s*https:\/\//i.test(value)) return setProblem(t.locationNotFound);
+    // Lien de la recherche Google : il mène à une page de résultats, sans la position du lieu.
+    if (/^\s*https:\/\/share\.google\//i.test(value)) return setProblem(t.searchLink);
     // Lien de partage (maps.app.goo.gl…) : la position n'y figure pas, l'API suit le lien pour la lire.
     setProblem(null);
     setReading(true);
@@ -316,6 +321,8 @@ function LocationField() {
     setLocating(true);
     const found = (pos: GeolocationPosition) => {
       setLocating(false);
+      // Un ordinateur se situe souvent à plusieurs centaines de mètres près : un itinéraire faux.
+      if (pos.coords.accuracy > MAX_ACCURACY_METERS) return setProblem(t.geoImprecise(Math.round(pos.coords.accuracy)));
       setProblem(null);
       field.onChange(parseLocation(`${pos.coords.latitude}, ${pos.coords.longitude}`));
     };

@@ -1,7 +1,7 @@
 ﻿import type { DoctorProfileDto } from '@cura/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { api, DOCTOR, USERS } from '@/test/fixtures';
 import { renderApp } from '@/test/render';
 
@@ -108,6 +108,39 @@ describe('profil et cabinet (présentation lue par les patients)', () => {
     await user.paste('https://maps.app.goo.gl/autre');
     expect(await screen.findByText(/Position introuvable dans ce lien/)).toBeInTheDocument();
     expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();
+  });
+
+  it('lien de la recherche Google (share.google) : explication, sans appel à l’API', async () => {
+    const { handlers } = profileApi();
+    const { user } = renderApp('/profil-medecin', { user: USERS.doctor, handlers });
+    const input = await screen.findByLabelText('Lien Google Maps ou coordonnées');
+    await user.click(input);
+    await user.paste('https://share.google/rRhYbT3JenVRcxHRa');
+    expect(screen.getByText(/Ce lien vient de la recherche Google et ne contient pas la position/)).toBeInTheDocument();
+    expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();
+  });
+
+  it('position actuelle : refusée si imprécise (ordinateur), acceptée si précise (téléphone au cabinet)', async () => {
+    let accuracy = 1500;
+    const getCurrentPosition = vi.fn((ok: PositionCallback) =>
+      ok({ coords: { latitude: 30.4209141, longitude: -9.5591199, accuracy } } as GeolocationPosition),
+    );
+    vi.stubGlobal('isSecureContext', true);
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    try {
+      const { handlers } = profileApi();
+      const { user } = renderApp('/profil-medecin', { user: USERS.doctor, handlers });
+      await user.click(await screen.findByRole('button', { name: 'Utiliser ma position actuelle' }));
+      expect(await screen.findByText(/Position trop imprécise \(à 1500 m près\)/)).toBeInTheDocument();
+      expect(screen.getByText(/Pas encore de position/)).toBeInTheDocument();
+      accuracy = 12;
+      await user.click(screen.getByRole('button', { name: 'Utiliser ma position actuelle' }));
+      expect(await screen.findByText('Position enregistrée')).toBeInTheDocument();
+      expect(screen.getByText('30.420914, -9.559120')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, 'geolocation');
+    }
   });
 
   it('texte sans position : explication, rien d’enregistré ; coordonnées acceptées', async () => {
