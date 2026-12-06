@@ -16,6 +16,7 @@ const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 /** Une page par entrée du menu : un oubli est une erreur de compilation. */
 const PAGES: Record<NavPath, ComponentType> = {
   '/file': page(() => import('@/features/queue/QueuePage'), 'QueuePage'),
+  '/tableau-de-bord': page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage'),
   '/agenda': page(() => import('@/features/agenda/AgendaPage'), 'AgendaPage'),
   '/patients': page(() => import('@/features/patients/PatientsSection'), 'PatientsSection'),
   '/rapprochements': page(() => import('@/features/records/LinkRequestsPage'), 'LinkRequestsPage'),

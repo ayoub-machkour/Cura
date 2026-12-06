@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   CalendarClock,
   CalendarDays,
   GitMerge,
@@ -27,6 +28,7 @@ const STAFF: readonly StaffRole[] = ['admin', 'doctor', 'secretary'];
 
 export const NAVIGATION = [
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
+  { path: '/tableau-de-bord', label: 'Tableau de bord', icon: ChartColumn, roles: ['doctor'], notForReplacement: true },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },

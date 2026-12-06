@@ -39,6 +39,7 @@ export const commonText = localized(
     >,
     nav: {
       '/file': 'File d’attente',
+      '/tableau-de-bord': 'Tableau de bord',
       '/agenda': 'Agenda',
       '/patients': 'Patients',
       '/rapprochements': 'Dossiers à rapprocher',
@@ -82,6 +83,7 @@ export const commonText = localized(
     roles: { admin: 'المدير', doctor: 'الطبيب', secretary: 'السكرتارية', intern: 'متدرب' },
     nav: {
       '/file': 'قاعة الانتظار',
+      '/tableau-de-bord': 'لوحة القيادة',
       '/agenda': 'الأجندة',
       '/patients': 'المرضى',
       '/rapprochements': 'ملفات خصها تتجمع',
