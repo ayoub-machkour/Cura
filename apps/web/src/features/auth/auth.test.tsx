@@ -147,7 +147,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   it('secrétariat : pas de gestion des soins ni du personnel', async () => {
     renderApp('/file', { user: USERS.secretary });
     await screen.findByText('accueil@cabinet.ma');
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Créneaux']);
+    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Créneaux', 'Jours fériés et congés']);
   });
 
   it('médecin titulaire : son tableau de bord, ses soins et tarifs et son équipe, pas les créneaux ni le personnel', async () => {
@@ -160,6 +160,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
       'Dossiers à rapprocher',
       'Soins et tarifs',
       'Profil et cabinet',
+      'Jours fériés et congés',
       'Équipe',
       'Tableau de bord',
     ]);
@@ -177,7 +178,14 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     renderApp('/file', { user: { ...USERS.doctor, doctorId: DOCTOR_2.id, access: { kind: 'replacement', endsOn: '2030-08-15' } } });
     expect(await screen.findByText('Accès remplaçant jusqu’au 15/08/2030')).toBeInTheDocument();
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument(); // l'agenda du titulaire, pas le sien
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Soins et tarifs']);
+    expect(navLinks()).toEqual([
+      'File d’attente',
+      'Agenda',
+      'Patients',
+      'Dossiers à rapprocher',
+      'Soins et tarifs',
+      'Jours fériés et congés',
+    ]);
   });
 
   it('stagiaire : file, agenda et dossiers seulement', async () => {

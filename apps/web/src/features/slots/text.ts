@@ -22,7 +22,7 @@ export const slotText = localized(
       `${n} créneau(x) non créé(s) : leur place est déjà occupée par un rendez-vous pris sur un ancien créneau (d’une autre durée), qui est gardé.`,
     outside: (n: number) => `${n} rendez-vous hors de ces horaires : ils sont gardés. Déplacez-les ou prévenez les patients :`,
     replaceRule:
-      'Ces horaires remplacent ceux de la période : les créneaux libres hors de ces plages (et les jours non cochés) sont retirés. Un créneau qui porte un rendez-vous n’est jamais supprimé.',
+      'Ces horaires remplacent ceux de la période : les créneaux libres hors de ces plages (et les jours non cochés) sont retirés. Un créneau qui porte un rendez-vous n’est jamais supprimé. Les jours fériés et les congés (page « Jours fériés et congés ») sont sautés.',
     ranges: 'Plages horaires de la journée',
     rangesHint: 'Une pause déjeuner : deux plages (le matin, l’après-midi).',
     rangeTitle: (n: number) => `Plage ${n}`,
@@ -64,7 +64,7 @@ export const slotText = localized(
     skipped: (n) => `${n} ${arCount(n, 'وقت', 'أوقات')} ماتزادوش: البلاصة ديالهم فيها موعد محجوز فوقت قديم (مدة أخرى)، باقي.`,
     outside: (n) => `${n} موعد برا هاد الأوقات: باقيين. بدّلهم ولا علّم المرضى:`,
     replaceRule:
-      'هاد الأوقات كتعوض اللي كانو فهاد الفترة: الأوقات الخاوية برا هاد الساعات (والأيام اللي ماتختاروش) كيتحيّدو. وقت فيه موعد عمرو مايتمسح.',
+      'هاد الأوقات كتعوض اللي كانو فهاد الفترة: الأوقات الخاوية برا هاد الساعات (والأيام اللي ماتختاروش) كيتحيّدو. وقت فيه موعد عمرو مايتمسح. فالعطل والكونجيات (صفحة «العطل والكونجيات») ماكيتحلّو حتى أوقات.',
     ranges: 'الساعات ديال النهار',
     rangesHint: 'وقت الغدا: جوج فترات (الصباح، العشية).',
     rangeTitle: (n) => `الفترة ${n}`,

@@ -23,6 +23,7 @@ const PAGES: Record<NavPath, ComponentType> = {
   '/soins': page(() => import('@/features/services/ServicesPage'), 'ServicesPage'),
   '/profil-medecin': page(() => import('@/features/doctor-profile/DoctorProfilePage'), 'DoctorProfilePage'),
   '/creneaux': page(() => import('@/features/slots/SlotsPage'), 'SlotsPage'),
+  '/fermetures': page(() => import('@/features/closures/ClosuresPage'), 'ClosuresPage'),
   '/equipe': page(() => import('@/features/team/TeamPage'), 'TeamPage'),
   '/personnel': page(() => import('@/features/staff/StaffPage'), 'StaffPage'),
 };
