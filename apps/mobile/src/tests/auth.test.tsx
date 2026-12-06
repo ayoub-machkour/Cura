@@ -140,8 +140,8 @@ describe('accès à l’application patient', () => {
     await user.type(screen.getByLabelText('Date de naissance'), '30011960');
     await user.type(screen.getByLabelText('Email'), 'omar@mail.ma');
     await user.type(screen.getByLabelText('Choisissez votre mot de passe'), 'mot-de-passe-solide');
-    await user.press(screen.getByRole('button', { name: 'Activer mon compte' }));
     expect(screen.getByText(/Le code ne sert qu’une seule fois/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Activer mon compte' }));
     await waitFor(() => expect(sent).toMatchObject({ code: 'K7QM4XRP', birthDate: '1960-01-30' }));
   });
 
