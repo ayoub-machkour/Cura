@@ -15,10 +15,22 @@ import { commonText } from '@/i18n/common';
 import { queueText } from './text';
 
 /** Patient venu sans rendez-vous : 1) qui ? 2) pour quel soin ? → directement en salle d'attente. */
-export function WalkInDialog({ doctor, open, onOpenChange }: { doctor: DoctorDto; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function WalkInDialog({
+  doctor,
+  slot = null,
+  open,
+  onOpenChange,
+}: {
+  doctor: DoctorDto;
+  /** « 16:30 à 17:00 » : ouvert depuis un créneau libre en cours. */
+  slot?: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useText(queueText);
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={t.walkIn} description={t.walkInDescription(doctorName(doctor))}>
+      {slot && <p className="rounded-md bg-success-soft px-3 py-2 text-sm font-medium text-success">{t.walkInSlot(slot)}</p>}
       <WalkInFlow doctor={doctor} onDone={() => onOpenChange(false)} />
     </Dialog>
   );

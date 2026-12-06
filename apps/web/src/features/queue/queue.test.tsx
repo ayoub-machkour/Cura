@@ -123,13 +123,17 @@ describe('file d’attente', () => {
     const items = within(program).getAllByRole('listitem');
     expect(items[1]!.getAttribute('aria-label')).toBe('Leila Berrada');
     expect(within(items[0]!).getByText('Libre maintenant')).toBeInTheDocument();
+    expect(within(items[0]!).getByText(/^\d{2}:\d{2} à \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(within(items[0]!).getByText(/si un patient est venu sans rendez-vous, il peut le prendre/)).toBeInTheDocument();
     expect(within(items[2]!).getByText('Libre')).toBeInTheDocument();
     expect(screen.getByText(/2 créneaux libres/)).toBeInTheDocument();
 
-    await user.click(within(items[0]!).getByRole('button', { name: 'Sans RDV' }));
-    expect(await screen.findByRole('dialog', { name: 'Patient sans rendez-vous' })).toBeInTheDocument();
+    await user.click(within(items[0]!).getByRole('button', { name: 'Placer un patient sans RDV' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Patient sans rendez-vous' });
+    expect(within(dialog).getByText(/^Créneau libre : \d{2}:\d{2} à \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/1\) Retrouvez sa fiche, ou créez-la/)).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await user.click(within(items[2]!).getByRole('button', { name: 'Réserver' }));
+    await user.click(within(items[2]!).getByRole('button', { name: 'Réserver ce créneau' }));
     expect(await screen.findByRole('dialog', { name: 'Nouveau rendez-vous' })).toBeInTheDocument();
   });
 

@@ -62,6 +62,8 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   useDoctorLive(doctor.id);
   const types = useAppointmentTypeMap(doctor.id);
   const [walkIn, setWalkIn] = useState(false);
+  /** Créneau libre en cours d'où la fenêtre a été ouverte (rappelé en haut de la fenêtre). */
+  const [walkInSlot, setWalkInSlot] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<ScheduleTarget | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [booking, setBooking] = useState<SlotDto | null>(null);
@@ -267,33 +269,38 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                   if (item.kind === 'free') {
                     const s = item.slot;
                     const current = new Date(s.startsAt) <= now;
+                    const range = t.slotRange(formatTime(s.startsAt, tz), formatTime(s.endsAt, tz));
                     return (
                       <li
                         key={s.id}
                         aria-label={`${t.free} ${formatTime(s.startsAt, tz)}`}
                         className="flex items-center gap-3 bg-surface-muted/40 px-5 py-2"
                       >
-                        <span className="w-12 shrink-0 text-center tabular-nums text-ink-muted">{formatTime(s.startsAt, tz)}</span>
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
-                          {current ? (
-                            <Badge tone="success" title={t.freeNowHint}>
-                              {t.freeNow}
-                            </Badge>
-                          ) : (
-                            <span className="text-sm text-ink-muted">{t.free}</span>
-                          )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="tabular-nums font-medium">{range}</span>
+                            {current ? <Badge tone="success">{t.freeNow}</Badge> : <span className="text-sm text-ink-muted">{t.free}</span>}
+                          </div>
+                          {current && <p className="text-xs text-ink-muted">{t.freeNowHint}</p>}
                         </div>
                         {current
                           ? can('walk-in') && (
-                              <Button size="sm" variant="secondary" title={t.freeNowHint} onClick={() => setWalkIn(true)}>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setWalkInSlot(range);
+                                  setWalkIn(true);
+                                }}
+                              >
                                 <UserPlus className="size-3.5" aria-hidden />
-                                {t.walkInShort}
+                                {t.placeWalkIn}
                               </Button>
                             )
                           : can('book') && (
                               <Button size="sm" variant="ghost" title={t.bookHint} onClick={() => setBooking(s)}>
                                 <CalendarPlus className="size-3.5" aria-hidden />
-                                {t.book}
+                                {t.bookSlot}
                               </Button>
                             )}
                       </li>
@@ -333,7 +340,15 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         </div>
       </fieldset>
 
-      <WalkInDialog doctor={doctor} open={walkIn} onOpenChange={setWalkIn} />
+      <WalkInDialog
+        doctor={doctor}
+        slot={walkInSlot}
+        open={walkIn}
+        onOpenChange={(o) => {
+          setWalkIn(o);
+          if (!o) setWalkInSlot(null);
+        }}
+      />
       <ScheduleDialog doctor={doctor} target={followUp} onClose={() => setFollowUp(null)} />
       <BookingDialog doctor={doctor} slot={booking} onClose={() => setBooking(null)} />
     </div>
