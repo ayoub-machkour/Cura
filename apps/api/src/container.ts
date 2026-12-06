@@ -61,6 +61,8 @@ import { StatsRepository } from './modules/stats/stats.repository';
 import { StatsService } from './modules/stats/stats.service';
 import { WaitlistRepository } from './modules/waitlist/waitlist.repository';
 import { WaitlistService } from './modules/waitlist/waitlist.service';
+import { PrivacyRepository } from './modules/privacy/privacy.repository';
+import { PrivacyService } from './modules/privacy/privacy.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
@@ -299,6 +301,17 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clinicName: () => coreServices.practice.name(),
       clock,
       logger: logger.child({ module: 'onboarding' }),
+    }),
+    privacy: new PrivacyService({
+      tx,
+      repo: new PrivacyRepository(pool),
+      hasher,
+      email,
+      revocations,
+      clock,
+      logger: logger.child({ module: 'privacy' }),
+      clinicName: () => coreServices.practice.name(),
+      config: { sweepIntervalMs: 3_600_000 },
     }),
   };
 

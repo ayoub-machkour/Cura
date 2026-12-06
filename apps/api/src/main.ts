@@ -29,6 +29,7 @@ async function main(): Promise<void> {
       await relay.stop(); // termine le lot en cours avant de fermer les connexions
       await reminders.stop();
       await container.services.waitlist.stop();
+      await container.services.privacy.stop();
       await app.close();
       await container.close();
       clearTimeout(force);
@@ -57,6 +58,7 @@ async function main(): Promise<void> {
   }
   relay.start();
   container.services.waitlist.start();
+  container.services.privacy.start();
   if (env.REMINDERS_ENABLED) reminders.start();
   else logger.warn('reminders disabled (REMINDERS_ENABLED=false)');
 }
