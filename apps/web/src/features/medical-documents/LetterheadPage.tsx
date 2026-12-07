@@ -94,6 +94,7 @@ function TextsCard({ letterhead: l }: { letterhead: LetterheadDto }) {
       inpe: l.inpe ?? '',
       footer: l.footer ?? '',
       paperSize: l.paperSize,
+      registrationNumber: l.registrationNumber,
     },
   });
   return (
@@ -123,7 +124,20 @@ function TextsCard({ letterhead: l }: { letterhead: LetterheadDto }) {
             lang="ar"
           />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField name="inpe" label="Numéro INPE" hint="Facultatif, 6 à 12 chiffres." inputMode="numeric" autoComplete="off" />
+            <TextField
+              name="registrationNumber"
+              label="N° d’inscription à l’Ordre des médecins"
+              hint="Numéro inscrit sur votre carte de l’Ordre (CNOM). Imprimé sous votre nom sur chaque document."
+              required
+              autoComplete="off"
+            />
+            <TextField
+              name="inpe"
+              label="Numéro INPE"
+              hint="Identifiant National des Professionnels de Santé, attribué par le ministère de la Santé (sur votre attestation INPE ou vos feuilles de soins CNSS / AMO). Facultatif, 6 à 12 chiffres."
+              inputMode="numeric"
+              autoComplete="off"
+            />
             <SelectField
               name="paperSize"
               label="Format du papier"

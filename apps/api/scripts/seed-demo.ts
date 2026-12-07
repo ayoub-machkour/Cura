@@ -123,7 +123,7 @@ async function main() {
         firstName: 'Karim',
         lastName: 'Benali',
         specialty: 'Médecine générale',
-        registrationNumber: 'DEMO-CURA-1',
+        registrationNumber: '14523',
         timezone: 'Africa/Casablanca',
         email: DOCTOR_EMAIL,
         password: DOCTOR_PASSWORD,

@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { addDays, localDate } from '@cura/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { as, createTestContext, login, PASSWORD, registerPatient, resetState, type Session, staffSession, type TestContext, titularSession } from './helpers';
+import { as, createTestContext, login, PASSWORD, registerPatient, resetState, seedDoctor, type Session, staffSession, type TestContext, titularSession } from './helpers';
 
 let ctx: TestContext;
 let titular: Session;
@@ -189,6 +189,16 @@ describe('papier à en-tête', () => {
     expect(saved.json()).toMatchObject(body);
     expect((await req(titular, 'PUT', `/doctors/${doctorId}/letterhead`, { inpe: '12-AB' })).statusCode).toBe(400);
     expect((await req(secretary, 'PUT', `/doctors/${doctorId}/letterhead`, body)).statusCode).toBe(403);
+
+    // N° d'Ordre corrigé par le médecin lui-même ; jamais celui d'un autre médecin.
+    const fixed = await req(titular, 'PUT', `/doctors/${doctorId}/letterhead`, { ...body, registrationNumber: '14523' });
+    expect(fixed.json().registrationNumber).toBe('14523');
+    const other = await seedDoctor(ctx.c.pool);
+    const { rows } = await ctx.c.pool.query<{ r: string }>(`SELECT registration_number AS r FROM doctors WHERE id = $1`, [other]);
+    const taken = await req(titular, 'PUT', `/doctors/${doctorId}/letterhead`, { ...body, registrationNumber: rows[0]!.r });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().code).toBe('REGISTRATION_TAKEN');
+    expect((await req(titular, 'GET', `/doctors/${doctorId}/letterhead`)).json().registrationNumber).toBe('14523');
   });
 
   it('logo, cachet, signature : format vérifié sur le contenu ; cachet et signature jamais vers un patient', async () => {

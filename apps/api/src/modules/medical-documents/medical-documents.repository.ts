@@ -4,7 +4,8 @@
  */
 import type { Pool } from 'pg';
 import type { LetterheadImage, MedicalDocumentKind, UpdateLetterheadRequest } from '@cura/shared';
-import type { Db } from '../../infra/db/transaction';
+import { ConflictError } from '../../common/errors';
+import { type Db, isConstraintViolation } from '../../infra/db/transaction';
 
 export interface MedicalDocumentRecord {
   id: string;
@@ -174,13 +175,23 @@ export class MedicalDocumentsRepository {
   }
 
   async saveLetterhead(doctorId: string, l: UpdateLetterheadRequest): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO doctor_letterheads (doctor_id, title_lines, arabic_lines, inpe, footer, paper_size)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (doctor_id) DO UPDATE SET title_lines = EXCLUDED.title_lines, arabic_lines = EXCLUDED.arabic_lines,
-         inpe = EXCLUDED.inpe, footer = EXCLUDED.footer, paper_size = EXCLUDED.paper_size`,
-      [doctorId, l.titleLines, l.arabicLines, l.inpe, l.footer, l.paperSize],
-    );
+    // Une seule instruction : le n° d'Ordre et l'en-tête changent ensemble, ou pas du tout.
+    try {
+      await this.pool.query(
+        `WITH reg AS (
+           UPDATE doctors SET registration_number = $7 WHERE id = $1 AND $7::text IS NOT NULL AND registration_number <> $7
+         )
+         INSERT INTO doctor_letterheads (doctor_id, title_lines, arabic_lines, inpe, footer, paper_size)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (doctor_id) DO UPDATE SET title_lines = EXCLUDED.title_lines, arabic_lines = EXCLUDED.arabic_lines,
+           inpe = EXCLUDED.inpe, footer = EXCLUDED.footer, paper_size = EXCLUDED.paper_size`,
+        [doctorId, l.titleLines, l.arabicLines, l.inpe, l.footer, l.paperSize, l.registrationNumber ?? null],
+      );
+    } catch (err) {
+      if (isConstraintViolation(err, 'uq_doctors_registration'))
+        throw new ConflictError('REGISTRATION_TAKEN', 'Ce numéro d’inscription à l’Ordre est déjà celui d’un autre médecin du cabinet.');
+      throw err;
+    }
   }
 
   async saveImage(doctorId: string, image: LetterheadImage, data: Buffer | null, mime: string | null): Promise<void> {

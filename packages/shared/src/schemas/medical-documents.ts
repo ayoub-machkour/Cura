@@ -7,7 +7,7 @@
  * qui lui sont envoyés) ; jamais le secrétariat.
  */
 import { z } from "zod";
-import { MEDICAL_DOCUMENT_KINDS } from "../constraints";
+import { LIMITS, MEDICAL_DOCUMENT_KINDS, PATTERNS } from "../constraints";
 import {
   IsoDate,
   IsoDateTime,
@@ -191,6 +191,17 @@ export const UpdateLetterheadRequest = z.object({
     .or(z.literal("").transform(() => null)),
   footer: optional(300),
   paperSize: PaperSize.default("A5"),
+  /** N° d'inscription à l'Ordre, corrigé par le médecin lui-même ; absent = inchangé. */
+  registrationNumber: z
+    .string()
+    .trim()
+    .min(LIMITS.registrationNumber.min, "3 caractères au moins")
+    .max(LIMITS.registrationNumber.max)
+    .regex(
+      PATTERNS.registrationNumber.js,
+      "Chiffres, lettres, / ou - seulement",
+    )
+    .optional(),
 });
 export type UpdateLetterheadRequest = z.infer<typeof UpdateLetterheadRequest>;
 export type UpdateLetterheadInput = z.input<typeof UpdateLetterheadRequest>;
