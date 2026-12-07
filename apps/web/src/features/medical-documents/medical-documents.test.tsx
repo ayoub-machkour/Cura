@@ -73,7 +73,25 @@ const base = [
     }),
   ),
   http.get(api(`/doctors/${DOCTOR.id}/letterhead`), () => HttpResponse.json(LETTERHEAD)),
+  http.get(api(`/patients/${AMINA.id}/health`), () => HttpResponse.json(health([]))),
 ];
+
+const health = (allergies: string[]) => ({
+  patientId: AMINA.id,
+  entries: allergies.map((label, i) => ({
+    id: `00000000-0000-4000-8000-00000000000${i}`,
+    kind: 'allergy',
+    label,
+    year: null,
+    month: null,
+    status: null,
+    relative: null,
+    detail: null,
+    updatedAt: '2030-01-01T00:00:00.000Z',
+  })),
+  lifestyle: { tobacco: null, alcohol: null, activity: null, updatedAt: null },
+  measurements: [],
+});
 const list = (docs: MedicalDocumentDto[]) => http.get(api(`/patients/${AMINA.id}/medical-documents`), () => HttpResponse.json(page(docs)));
 
 afterEach(() => vi.restoreAllMocks());
@@ -102,12 +120,12 @@ describe('ordonnances et certificats', () => {
     expect(within(dialog).getAllByText('Obligatoire')).toHaveLength(2);
     expect(sent).toBeUndefined();
 
-    await user.type(within(dialog).getByRole('textbox', { name: /^Médicament 1/ }), 'Amoxicilline');
+    await user.type(within(dialog).getByRole('combobox', { name: /^Médicament 1/ }), 'Amoxicilline');
     await user.type(within(dialog).getAllByLabelText(/^Dosage/)[0]!, '1 g');
     await user.type(within(dialog).getAllByLabelText(/^Posologie/)[0]!, '1 comprimé matin et soir');
     await user.type(within(dialog).getAllByLabelText(/^Durée/)[0]!, '7 jours');
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter un médicament' }));
-    await user.type(within(dialog).getByRole('textbox', { name: /^Médicament 2/ }), 'Paracétamol');
+    await user.type(within(dialog).getByRole('combobox', { name: /^Médicament 2/ }), 'Paracétamol');
     await user.type(within(dialog).getAllByLabelText(/^Posologie/)[1]!, 'Si fièvre');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le document' }));
 
@@ -139,6 +157,49 @@ describe('ordonnances et certificats', () => {
     // Fenêtre d'impression fermée : la feuille disparaît.
     fireEvent(window, new Event('afterprint'));
     await waitFor(() => expect(screen.queryByTestId('print-root')).not.toBeInTheDocument());
+  });
+
+  it('choisir un médicament dans la liste du Maroc ; alerte si le patient y est allergique', async () => {
+    let sent: unknown;
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api(`/patients/${AMINA.id}/health`), () => HttpResponse.json(health(['Pénicilline']))),
+        ...base,
+        list([]),
+        http.post(api(`/patients/${AMINA.id}/medical-documents`), async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json(PRESCRIPTION, { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Rédiger un document' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Ordonnance/ }));
+    expect(await within(dialog).findByText('Allergie connue : Pénicilline')).toBeInTheDocument();
+
+    const field = within(dialog).getByRole('combobox', { name: /^Médicament 1/ });
+    await waitFor(() => expect(within(dialog).getByText(/Tapez le début du nom ou de la DCI/)).toBeInTheDocument());
+    await user.type(field, 'amoxil gel');
+    const options = within(await within(dialog).findByRole('listbox')).getAllByRole('option');
+    expect(options[0]).toHaveTextContent('AMOXIL');
+    await user.click(options[0]!);
+
+    expect(field).toHaveValue('AMOXIL, gélule');
+    expect(within(dialog).getAllByLabelText(/^Dosage/)[0]).toHaveValue('500 mg');
+    expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument();
+    const alert = within(dialog).getByRole('alert');
+    expect(alert).toHaveTextContent('Attention : allergie connue');
+    expect(alert).toHaveTextContent('Allergie notée « Pénicilline » : AMOXIL contient amoxicilline, une pénicilline.');
+
+    // L'alerte ne bloque pas : le médecin reste libre de prescrire.
+    await user.type(within(dialog).getAllByLabelText(/^Posologie/)[0]!, '1 gélule 3 fois par jour');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le document' }));
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        content: { items: [{ medication: 'AMOXIL, gélule', dosage: '500 mg', instructions: '1 gélule 3 fois par jour' }] },
+      }),
+    );
   });
 
   it('arrêt de travail gardé au cabinet : ni motif ni copie au patient', async () => {

@@ -366,6 +366,12 @@ Le même rappel part **aussi** en notification sur les téléphones (service Exp
 
 Le service `backup` (production) sauvegarde chaque nuit la base et les documents des patients. Les fichiers sont **chiffrés pour une clé publique** (age) : le serveur ne peut pas relire ses propres sauvegardes. Ils sont conservés 14 jours, et le service est signalé « unhealthy » si la dernière sauvegarde réussie a plus de 26 h. La mise en place de la clé, la copie hors site et la restauration (`backup/restore.sh`) sont décrites dans [backup/README.md](backup/README.md).
 
+## Ordonnance : médicaments du Maroc et alerte allergie
+
+- **Saisie automatique** : dans le champ « Médicament », taper le début du nom commercial, de la DCI ou de la forme (« amox 500 », « doliprane sirop ») propose les médicaments commercialisés au Maroc ; le choix remplit le nom, la forme et le dosage. Un produit absent de la liste s'écrit en entier.
+- **Alerte allergie** : les allergies notées au dossier de santé s'affichent en tête de l'ordonnance, et un message rouge apparaît sous une ligne de la même substance (nom commercial ou DCI), de la même famille (pénicillines, céphalosporines, AINS et aspirine, sulfamides, macrolides, quinolones, cyclines, aminosides, produits iodés) ou en cas d'allergie croisée connue (pénicilline et céphalosporine). C'est une aide : elle ne bloque pas l'enregistrement.
+- **Source des données** : « Référentiel des médicaments » de la CNOPS, publié sur [data.gov.ma](https://data.gov.ma/data/dataset/referentiel-des-medicaments) (mise à jour du 18/12/2017), sous licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Extrait compact sans les prix dans `apps/web/src/features/medications/cnops-medications.json`, chargé seulement à l'ouverture d'une ordonnance et cherché sur le poste (aucune requête réseau). Les médicaments arrivés depuis 2017 ne sont pas dans la liste : ils s'écrivent à la main.
+
 ## Surveillance : être prévenu quand quelque chose plante
 
 En production, personne n'a besoin de regarder le serveur : il prévient par email `ALERT_EMAIL_TO`.

@@ -10,6 +10,7 @@
     "declaration": false,
     "sourceMap": false,
     "verbatimModuleSyntax": false,
+    "resolveJsonModule": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"] }

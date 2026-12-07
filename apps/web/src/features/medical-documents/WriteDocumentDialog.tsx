@@ -15,7 +15,7 @@ import {
 } from '@cura/shared';
 import { FileSignature, Mail, Pill, Plus, Printer, Stethoscope, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { CheckboxField, Form, NumberField, SelectField, TextareaField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -23,6 +23,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
+import { allergyAlerts } from '@/features/medications/allergy';
+import { KnownAllergies, LineAllergyAlerts } from '@/features/medications/AllergyNotice';
+import { type Medication, type MedicationCatalog, prescriptionLine } from '@/features/medications/catalog';
+import { useMedicationCatalog, usePatientAllergies } from '@/features/medications/hooks';
+import { MedicationField } from '@/features/medications/MedicationField';
 import { useCreateMedicalDocument } from './api';
 import { PrintJob } from './PrintJob';
 
@@ -190,15 +195,29 @@ function PrescriptionForm(props: FormProps) {
   const form = useZodForm(PrescriptionSchema, { defaultValues: { content: { items: [EMPTY_LINE], notes: '' }, sharedWithPatient: true } });
   const lines = useFieldArray({ control: form.control, name: 'content.items' });
   const itemsError = form.formState.errors.content?.items?.root?.message ?? form.formState.errors.content?.items?.message;
+  const catalog = useMedicationCatalog();
+  const allergies = usePatientAllergies(props.patient.id);
+  const catalogState = catalog.isPending ? 'loading' : catalog.isError ? 'error' : 'ready';
+  // Médicament choisi dans la liste, par ligne (identifiant stable de la ligne).
+  const [picked, setPicked] = useState<Record<string, Medication>>({});
   return (
     <Form form={form} onSubmit={(v) => issue({ kind: 'prescription', ...v })}>
+      <KnownAllergies allergies={allergies.data ?? []} state={allergies.isPending ? 'loading' : allergies.isError ? 'error' : 'ready'} />
       <ol className="space-y-3">
         {lines.fields.map((line, i) => (
           <li key={line.id} className="space-y-3 rounded-lg border border-border p-3" aria-label={`Médicament ${i + 1}`}>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-              <TextField name={`content.items.${i}.medication`} label={`Médicament ${i + 1}`} required autoComplete="off" />
+              <MedicationField
+                name={`content.items.${i}.medication`}
+                dosageName={`content.items.${i}.dosage`}
+                label={`Médicament ${i + 1}`}
+                catalog={catalog.data ?? null}
+                catalogState={catalogState}
+                onPick={(m) => setPicked((p) => ({ ...p, [line.id]: m }))}
+              />
               <TextField name={`content.items.${i}.dosage`} label="Dosage" hint="Ex. : 1 g, 500 mg" autoComplete="off" />
             </div>
+            <LineAllergies index={i} allergies={allergies.data ?? []} catalog={catalog.data ?? null} picked={picked[line.id]} />
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <TextField
                 name={`content.items.${i}.instructions`}
@@ -234,6 +253,24 @@ function PrescriptionForm(props: FormProps) {
       <Actions onBack={props.onBack} />
     </Form>
   );
+}
+
+/** Alerte sous une ligne si le médicament correspond à une allergie notée au dossier. */
+function LineAllergies({
+  index,
+  allergies,
+  catalog,
+  picked,
+}: {
+  index: number;
+  allergies: readonly string[];
+  catalog: MedicationCatalog | null;
+  picked: Medication | undefined;
+}) {
+  const medication = (useWatch({ name: `content.items.${index}.medication` }) as string | undefined) ?? '';
+  // Le choix de la liste ne compte que si le texte n'a pas été modifié depuis.
+  const known = picked && prescriptionLine(picked).medication === medication ? picked : null;
+  return <LineAllergyAlerts alerts={allergyAlerts(medication, allergies, catalog, known)} />;
 }
 
 const SickLeaveSchema = shared(SickLeaveContent);
