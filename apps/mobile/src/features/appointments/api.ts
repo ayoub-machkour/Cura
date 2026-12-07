@@ -1,4 +1,12 @@
-import type { AppointmentDto, Page, PatientDto, QueuePositionDto, UpdateMyProfileRequest, PublicServiceDto } from '@cura/shared';
+import type {
+  AppointmentDto,
+  Page,
+  RescheduleAppointmentRequest,
+  PatientDto,
+  QueuePositionDto,
+  UpdateMyProfileRequest,
+  PublicServiceDto,
+} from '@cura/shared';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { bookingKeys, useDoctors, useFamily } from '@/features/booking/api';
@@ -46,6 +54,20 @@ export function useAppointmentAction() {
       action === 'confirm'
         ? api.post<AppointmentDto>(`/appointments/${id}/confirm`, { expectedVersion: version })
         : api.post<AppointmentDto>(`/appointments/${id}/cancel`, {}),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: bookingKeys.myAppointments });
+      void qc.invalidateQueries({ queryKey: ['slots'] });
+    },
+  });
+}
+
+/** Déplacer mon rendez-vous : le nouveau créneau est pris et l'ancien libéré ensemble (même médecin, même soin). */
+export function useReschedule() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: RescheduleAppointmentRequest }) =>
+      api.post<AppointmentDto>(`/appointments/${id}/reschedule`, body),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: bookingKeys.myAppointments });
       void qc.invalidateQueries({ queryKey: ['slots'] });

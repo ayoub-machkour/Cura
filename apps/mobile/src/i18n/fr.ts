@@ -126,6 +126,16 @@ export const fr = {
     addToCalendar: 'Ajouter à mon calendrier',
     calendarNotes: (forWhom: string | null) =>
       `${forWhom ? `Pour ${forWhom}. ` : ''}Rendez-vous pris avec Cura : pour le confirmer ou l’annuler, ouvrez l’application.`,
+    change: 'Changer la date ou l’heure',
+  },
+  reschedule: {
+    title: 'Changer de rendez-vous',
+    current: 'Votre rendez-vous actuel',
+    hint: 'Choisissez une nouvelle heure chez le même médecin, pour le même soin. Votre rendez-vous actuel n’est libéré qu’une fois le nouveau réservé : vous ne perdez pas votre place en cas de problème.',
+    moveTo: (when: string) => `Déplacer au ${when}`,
+    done: 'Rendez-vous déplacé',
+    doneDetail: (service: string, doctor: string, when: string) => `${service} avec ${doctor}, ${when}. Le cabinet est prévenu.`,
+    back: 'Voir mes rendez-vous',
   },
   booking: {
     steps: ['Médecin', 'Soin', 'Date', 'Confirmation'] as readonly string[],

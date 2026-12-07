@@ -119,6 +119,16 @@ export const ar: Messages = {
     daysAgo: (n) => `هادي ${n} ${arCount(n, 'يوم', 'أيام')}`,
     addToCalendar: 'زيدو للأجندة ديالي',
     calendarNotes: (forWhom) => `${forWhom ? `ل ${forWhom}. ` : ''}موعد تاخد ف Cura: باش تأكدو ولا تلغيه، حل التطبيق.`,
+    change: 'بدّل النهار ولا الساعة',
+  },
+  reschedule: {
+    title: 'بدّل الموعد',
+    current: 'الموعد ديالك دابا',
+    hint: 'ختار ساعة جديدة عند نفس الطبيب، لنفس الخدمة. الموعد القديم ما كيتحررش حتى يتحجز الجديد: ما كتضيعش البلاصة ديالك إلا وقع شي مشكل.',
+    moveTo: (when) => `بدّل ل ${when}`,
+    done: 'الموعد تبدل',
+    doneDetail: (service, doctor, when) => `${service} مع ${doctor}، ${when}. العيادة عاقت.`,
+    back: 'شوف المواعيد ديالي',
   },
   booking: {
     steps: ['الطبيب', 'الخدمة', 'النهار', 'التأكيد'],

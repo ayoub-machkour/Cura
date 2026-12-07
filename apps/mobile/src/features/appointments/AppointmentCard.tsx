@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AppointmentDto, AppointmentStatus } from '@cura/shared';
 import { formatDayLong, formatTime } from '@cura/shared';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { AppText, Badge, Banner, Button, Card, type Tone } from '@/ui/components';
@@ -122,20 +123,42 @@ export function AppointmentCard({
   );
   const actions = (light: boolean) =>
     canAct && (
-      <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
-        {a.status === 'scheduled' && (
+      <View style={{ gap: space.sm, marginTop: space.xs }}>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {a.status === 'scheduled' && (
+            <View style={{ flex: 1 }}>
+              <Button
+                title={t.appointment.confirm}
+                variant={light ? 'light' : 'primary'}
+                loading={pending && action.variables?.action === 'confirm'}
+                onPress={() => action.mutate({ id: a.id, action: 'confirm', version: a.version })}
+              />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Button
-              title={t.appointment.confirm}
-              variant={light ? 'light' : 'primary'}
-              loading={pending && action.variables?.action === 'confirm'}
-              onPress={() => action.mutate({ id: a.id, action: 'confirm', version: a.version })}
-            />
+            <Button title={t.common.cancel} variant={light ? 'outlineLight' : 'secondary'} disabled={pending} onPress={cancel} />
           </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <Button title={t.common.cancel} variant={light ? 'outlineLight' : 'secondary'} disabled={pending} onPress={cancel} />
         </View>
+        {a.slotId && (
+          <Button
+            title={t.appointment.change}
+            icon="swap-horizontal-outline"
+            variant={light ? 'outlineLight' : 'secondary'}
+            disabled={pending}
+            onPress={() =>
+              router.push({
+                pathname: '/reserver/deplacer',
+                params: {
+                  appointmentId: a.id,
+                  doctorId: a.doctorId,
+                  serviceId: a.appointmentTypeId,
+                  startsAt: a.startsAt,
+                  slotId: a.slotId,
+                },
+              })
+            }
+          />
+        )}
       </View>
     );
   const a11y = t.appointment.a11y(labels.service, formatDayLong(a.startsAt, tz), formatTime(a.startsAt, tz));

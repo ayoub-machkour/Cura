@@ -22,6 +22,7 @@ export default function BookingLayout() {
       <Stack.Screen name="[doctorId]/[serviceId]" options={{ title: t.booking.titleChooseDate }} />
       <Stack.Screen name="confirmer" options={{ title: t.booking.titleConfirm }} />
       <Stack.Screen name="attente" options={{ title: t.waitlist.title }} />
+      <Stack.Screen name="deplacer" options={{ title: t.reschedule.title }} />
     </Stack>
   );
 }

@@ -1,4 +1,4 @@
-import type { AppointmentDto } from '@cura/shared';
+import { addDays, type AppointmentDto, localDate, type SlotDto } from '@cura/shared';
 import { act, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { fakeApi, nativeSession, PATIENT_RECORD, PATIENT_USER } from '@/test/fake-api';
@@ -161,6 +161,46 @@ describe('accueil', () => {
     await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
     expect(await screen.findByText('Aucun rendez-vous à venir')).toBeOnTheScreen();
     expect(calls.at(-1)!.route).toBe('cancel');
+  });
+
+  it('changer de rendez-vous : nouvelle heure chez le même médecin ; pris entre-temps, les plus proches sont proposés', async () => {
+    const tomorrow = addDays(localDate(new Date(), 'UTC'), 1);
+    const slot = (id: string, time: string): SlotDto => ({
+      id,
+      doctorId: DOCTOR.id,
+      startsAt: `${tomorrow}T${time}:00.000Z`,
+      endsAt: `${tomorrow}T${time}:30.000Z`,
+    });
+    const current = slot(appt({}).slotId!, '08:00');
+    const s10 = slot('a0000000-0000-4000-8000-000000000010', '10:00');
+    const s11 = slot('a0000000-0000-4000-8000-000000000011', '11:00');
+    const bodies: { slotId: string; idempotencyKey: string }[] = [];
+    const api = signedIn()
+      .on('GET /appointments/me', ({ query }) => ({ body: page(query.get('scope') === 'upcoming' ? [appt({})] : []) }))
+      .on(`GET /doctors/${DOCTOR.id}/slots`, () => ({ body: page([current, s10, s11]) }))
+      .on('POST /appointments/:id/reschedule', ({ body }) => {
+        const b = body as { slotId: string; idempotencyKey: string };
+        bodies.push(b);
+        if (b.slotId === s10.id) return { status: 409, body: { code: 'SLOT_UNAVAILABLE', message: 'Pris', alternatives: [s11] } };
+        return { body: appt({ id: 'c0000000-0000-4000-8000-000000000002', slotId: b.slotId, status: 'confirmed' }) };
+      });
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+
+    await user.press(await screen.findByRole('button', { name: 'Changer la date ou l’heure' }));
+    expect(await screen.findByText('Votre rendez-vous actuel')).toBeOnTheScreen();
+    // Son propre créneau n'est pas proposé.
+    expect(await screen.findByRole('button', { name: 'Créneau de 10:00' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Créneau de 08:00' })).toBeNull();
+
+    await user.press(screen.getByRole('button', { name: 'Créneau de 10:00' }));
+    await user.press(screen.getByRole('button', { name: /^Déplacer au .*10:00$/ }));
+    expect(await screen.findByText('Ce créneau vient d’être pris')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: /^Déplacer au .*11:00$/ }));
+    expect(await screen.findByText('Rendez-vous déplacé')).toBeOnTheScreen();
+    expect(bodies.map((b) => b.slotId)).toEqual([s10.id, s11.id]);
+    expect(bodies[1]!.idempotencyKey).not.toBe(bodies[0]!.idempotencyKey);
   });
 
   it('historique : un rendez-vous passé resté « à confirmer » s’affiche « Passé », sans Confirmer ni Annuler', async () => {
