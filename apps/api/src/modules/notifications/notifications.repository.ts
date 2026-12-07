@@ -14,6 +14,7 @@ export interface NewNotification {
   documentCategory?: DocumentCategory | null;
   medicalDocumentId?: string | null;
   consultationId?: string | null;
+  invoiceId?: string | null;
   sourceEventId: string;
 }
 
@@ -34,6 +35,9 @@ export interface NotificationRow {
   medicalDocumentId: string | null;
   medicalDocumentKind: MedicalDocumentKind | null;
   consultationId: string | null;
+  invoiceId: string | null;
+  invoiceActs: string[] | null;
+  invoiceTotalCents: number | null;
 }
 
 /**
@@ -43,7 +47,9 @@ export interface NotificationRow {
 export type NotificationScope = { audience: 'cabinet'; clinician: boolean } | { audience: 'patient'; patientIds: readonly string[] };
 
 function where(scope: NotificationScope, values: unknown[]): string {
-  if (scope.audience === 'cabinet') return scope.clinician ? `n.audience = 'cabinet'` : `n.audience = 'cabinet' AND n.document_id IS NULL`;
+  // Actes déclarés : pour l'accueil qui encaisse ; le médecin les a déclarés lui-même.
+  if (scope.audience === 'cabinet')
+    return scope.clinician ? `n.audience = 'cabinet' AND n.kind <> 'acts_declared'` : `n.audience = 'cabinet' AND n.document_id IS NULL`;
   values.push(scope.patientIds);
   return `n.audience = 'patient' AND n.patient_id = ANY($${values.length}::uuid[])`;
 }
@@ -59,8 +65,8 @@ export class NotificationsRepository {
   async insert(n: NewNotification, db: Db): Promise<void> {
     await db.query(
       `INSERT INTO notifications (audience, kind, doctor_id, patient_id, appointment_id, appointment_type_id, starts_at,
-                                  document_id, document_category, medical_document_id, consultation_id, source_event_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                  document_id, document_category, medical_document_id, consultation_id, invoice_id, source_event_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT ON CONSTRAINT uq_notifications_event DO NOTHING`,
       [
         n.audience,
@@ -74,13 +80,17 @@ export class NotificationsRepository {
         n.documentCategory ?? null,
         n.medicalDocumentId ?? null,
         n.consultationId ?? null,
+        n.invoiceId ?? null,
         n.sourceEventId,
       ],
     );
   }
 
   /** Événement « nouvelle notification » (temps réel), source de la notification enregistrée avec lui. */
-  async insertNoticeEvent(data: { audience: 'cabinet' | 'patient'; kind: NotificationKindValue; patientId: string; doctorId: string | null }, db: Db): Promise<string> {
+  async insertNoticeEvent(
+    data: { audience: 'cabinet' | 'patient'; kind: NotificationKindValue; patientId: string; doctorId: string | null; actorId?: string | null },
+    db: Db,
+  ): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
       `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
        VALUES ('notice', $1, 'notice.created', $2) RETURNING id::text AS id`,
@@ -114,11 +124,14 @@ export class NotificationsRepository {
               n.doctor_id AS "doctorId", n.appointment_id AS "appointmentId",
               n.appointment_type_id AS "appointmentTypeId", n.starts_at AS "startsAt",
               n.document_id AS "documentId", n.document_category AS "documentCategory",
-              n.medical_document_id AS "medicalDocumentId", md.kind AS "medicalDocumentKind", n.consultation_id AS "consultationId"
+              n.medical_document_id AS "medicalDocumentId", md.kind AS "medicalDocumentKind", n.consultation_id AS "consultationId",
+              n.invoice_id AS "invoiceId", inv.total_cents::int AS "invoiceTotalCents",
+              (SELECT array_agg(ii.label::text ORDER BY ii.id) FROM invoice_items ii WHERE ii.invoice_id = n.invoice_id) AS "invoiceActs"
          FROM notifications n
          JOIN users u ON u.id = $1
          JOIN patients p ON p.id = n.patient_id
          LEFT JOIN medical_documents md ON md.id = n.medical_document_id
+         LEFT JOIN invoices inv ON inv.id = n.invoice_id
         WHERE ${conditions.join(' AND ')}
         ORDER BY n.id DESC
         LIMIT $2`,

@@ -91,6 +91,8 @@ export const NoticeEvent = z.object({
     kind: z.string(),
     patientId: Uuid,
     doctorId: Uuid.nullable(),
+    /** Compte qui a agi : il n'est pas alerté de sa propre action. */
+    actorId: Uuid.nullable().optional(),
   }),
 });
 export type NoticeEvent = z.infer<typeof NoticeEvent>;

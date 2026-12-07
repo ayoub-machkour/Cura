@@ -13,6 +13,8 @@ import {
   describeNotification,
   type DocumentAddedEvent,
   type FamilyMemberAddedEvent,
+  chargeSummary,
+  type NoticeEvent,
   labelsFor,
   formatTimeAgo,
   localDate,
@@ -23,6 +25,7 @@ import {
   unreadBadge,
 } from '@cura/shared';
 import {
+  Banknote,
   Bell,
   BellOff,
   CalendarCheck,
@@ -47,7 +50,9 @@ import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
-import { useDocumentEvents, useFamilyEvents, useRealtimeEvents } from '@/lib/realtime';
+import { useDocumentEvents, useFamilyEvents, useNoticeEvents, useRealtimeEvents } from '@/lib/realtime';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys } from '@/lib/query-keys';
 import { useInvalidateNotifications, useMarkAllRead, useMarkRead, useNotificationHistory, useUnreadCount } from './api';
 import { type ChimeKind, playChime } from './chime';
 import { getLocale, textNow, useLocale, useText } from '@/i18n';
@@ -117,6 +122,7 @@ const isTeamKind = (kind: ToastKind): kind is TeamNoticeKind => kind in TEAM_LOO
 function look(kind: ToastKind): { Icon: typeof CalendarPlus; tone: string; chime: ChimeKind } {
   if (isTeamKind(kind)) return TEAM_LOOK[kind];
   if (kind === 'family_member_added') return { Icon: Users, tone: 'bg-primary-soft text-primary', chime: 'booked' };
+  if (kind === 'acts_declared') return { Icon: Banknote, tone: 'bg-success-soft text-success', chime: 'booked' };
   if (kind.startsWith('document')) return { Icon: FileText, tone: 'bg-info-soft text-info', chime: 'booked' };
   if (kind.startsWith('cancelled')) return { Icon: CalendarX, tone: 'bg-warning-soft text-warning', chime: 'cancelled' };
   if (kind.startsWith('confirmed')) return { Icon: CalendarCheck, tone: 'bg-success-soft text-success', chime: 'booked' };
@@ -193,7 +199,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // Alerte d'un dossier patient (document, proche ajouté) : nom du patient, lien vers sa fiche.
   const alertForPatient = useCallback(
-    (id: string, patientId: string, kind: NotificationKindValue, category?: string) => {
+    (id: string, patientId: string, kind: NotificationKindValue, category?: string, linkTo?: { to: string; label: string }) => {
       void invalidate();
       if (!settings.enabled || seen.current.has(id)) return;
       seen.current.add(id);
@@ -203,7 +209,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         .catch(() => textNow(notificationText).somePatient)
         .then((who) => {
           const text = describeNotification({ kind, startsAt: null }, { who, tz: doctor?.timezone ?? DEFAULT_TZ, category });
-          const link = { to: `/patients/${patientId}`, label: textNow(notificationText).seePatient };
+          const link = linkTo ?? { to: `/patients/${patientId}`, label: textNow(notificationText).seePatient };
           const toast: Toast = { id, kind, ...text, link };
           setToasts((list) => [...list.slice(-4), toast]);
           setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), TOAST_MS);
@@ -235,6 +241,23 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     [alertForPatient],
   );
   useFamilyEvents(onFamily);
+
+  // Le médecin a indiqué les actes d'une visite : l'accueil est prévenu, sa caisse se met à jour.
+  const qc = useQueryClient();
+  const onNotice = useCallback(
+    (event: NoticeEvent) => {
+      if (event.data.audience !== 'cabinet') return;
+      void qc.invalidateQueries({ queryKey: keys.billing });
+      void qc.invalidateQueries({ queryKey: keys.invoices(event.data.patientId) });
+      if (event.data.kind !== 'acts_declared' || user.role !== 'secretary' || event.data.actorId === user.id) return void invalidate();
+      alertForPatient(event.id, event.data.patientId, 'acts_declared', undefined, {
+        to: '/caisse',
+        label: textNow(notificationText).openCash,
+      });
+    },
+    [qc, user.role, user.id, invalidate, alertForPatient],
+  );
+  useNoticeEvents(onNotice);
 
   const value = useMemo(() => ({ settings, update, toasts, dismiss }), [settings, update, toasts, dismiss]);
   return (
@@ -409,13 +432,15 @@ function NotificationItem({ n, onNavigate }: { n: NotificationDto; onNavigate: (
   const locale = useLocale();
   const service = n.appointmentTypeId ? types.get(n.appointmentTypeId)?.label : undefined;
   const category = n.document ? labelsFor(locale).documentCategory[n.document.category] : undefined;
-  const { title, body } = describeNotification(n, { who: `${n.patient.firstName} ${n.patient.lastName}`, tz, service, category });
+  const charge = n.charge ? chargeSummary(n.charge) : undefined;
+  const { title, body } = describeNotification(n, { who: `${n.patient.firstName} ${n.patient.lastName}`, tz, service, category, charge });
 
   const open = () => {
     if (!n.read) markRead.mutate(n.id);
     onNavigate();
     // Le rendez-vous dans l'agenda du jour ; à défaut, la fiche du patient.
-    void navigate(n.startsAt ? `/agenda?jour=${localDate(new Date(n.startsAt), tz)}` : `/patients/${n.patient.id}`);
+    // Actes déclarés : la caisse, où l'accueil encaisse.
+    void navigate(n.charge ? '/caisse' : n.startsAt ? `/agenda?jour=${localDate(new Date(n.startsAt), tz)}` : `/patients/${n.patient.id}`);
   };
 
   return (

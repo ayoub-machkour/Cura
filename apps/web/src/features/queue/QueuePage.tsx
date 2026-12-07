@@ -33,6 +33,8 @@ import { keys } from '@/lib/query-keys';
 import { saveOfflineProgram, useOnline } from '@/lib/offline-program';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
 import { DelayDialog, useTodayDelay } from './DelayDialog';
+import { useInvoices } from '@/features/billing/api';
+import { ChargeDialog } from '@/features/billing/ChargeDialog';
 import { WalkInDialog } from './WalkInDialog';
 
 /** Rafraîchit l'affichage des durées (« attend depuis 12 min ») chaque minute. */
@@ -227,7 +229,18 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                       {t.planFollowUp}
                     </Button>
                   )}
-                  {action(inConsultation, 'complete', t.finish, 'primary')}
+                  {user.role === 'doctor' ? (
+                    // Le médecin termine en indiquant les actes réalisés : l'accueil est prévenu et encaisse.
+                    <FinishButton
+                      entry={inConsultation}
+                      doctorId={doctor.id}
+                      label={t.finish}
+                      loading={pending(inConsultation)}
+                      onFinish={() => run(inConsultation, 'complete')}
+                    />
+                  ) : (
+                    action(inConsultation, 'complete', t.finish, 'primary')
+                  )}
                 </>
               }
             />
@@ -382,6 +395,60 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
       <ScheduleDialog doctor={doctor} target={followUp} onClose={() => setFollowUp(null)} />
       <BookingDialog doctor={doctor} slot={booking} onClose={() => setBooking(null)} />
     </div>
+  );
+}
+
+/** « Terminer la consultation » du médecin : les actes d'abord (s'ils ne sont pas déjà indiqués). */
+function FinishButton({
+  entry,
+  doctorId,
+  label,
+  loading,
+  onFinish,
+}: {
+  entry: QueueEntryDto;
+  doctorId: string;
+  label: string;
+  loading: boolean;
+  onFinish: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const care = useAppointmentTypeMap(doctorId).get(entry.appointmentTypeId);
+  const invoices = useInvoices(entry.patientId);
+  const declared = (invoices.data?.pages ?? []).some((p) =>
+    p.data.some((i) => i.appointment?.id === entry.appointmentId && i.status !== 'void'),
+  );
+  return (
+    <>
+      <Button size="sm" loading={loading} onClick={() => (declared ? void onFinish() : setOpen(true))}>
+        {label}
+      </Button>
+      <ChargeDialog
+        target={
+          open
+            ? {
+                patientId: entry.patientId,
+                patientName: `${entry.patientFirstName} ${entry.patientLastName}`,
+                doctorId,
+                visit: {
+                  appointmentId: entry.appointmentId,
+                  appointmentTypeId: entry.appointmentTypeId,
+                  typeLabel: care?.label ?? '',
+                  priceCents: care?.defaultPriceCents ?? 0,
+                },
+              }
+            : null
+        }
+        onClose={() => setOpen(false)}
+        finish={{
+          onSaved: onFinish,
+          onSkip: () => {
+            setOpen(false);
+            void onFinish();
+          },
+        }}
+      />
+    </>
   );
 }
 

@@ -22,6 +22,7 @@ export function toNotificationDto(r: NotificationRow): NotificationDto {
     document: r.documentId && r.documentCategory ? { id: r.documentId, category: r.documentCategory } : null,
     medicalDocument: r.medicalDocumentId && r.medicalDocumentKind ? { id: r.medicalDocumentId, kind: r.medicalDocumentKind } : null,
     consultationId: r.consultationId,
+    charge: r.invoiceId && r.invoiceTotalCents !== null ? { invoiceId: r.invoiceId, acts: r.invoiceActs ?? [], totalCents: r.invoiceTotalCents } : null,
   };
 }
 

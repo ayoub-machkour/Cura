@@ -1,12 +1,14 @@
 import { addDays, type CashDayDto, type DoctorDto, formatPrice, formatTime, localDate, PAYMENT_METHODS } from '@cura/shared';
-import { Banknote, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
+import { Badge } from '@/components/ui/badge';
+import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useText } from '@/i18n';
 import { cn } from '@/lib/cn';
@@ -63,9 +65,9 @@ function Cash({ doctor }: { doctor: DoctorDto }) {
       ) : day.isError ? (
         <ErrorState error={day.error} onRetry={() => void day.refetch()} />
       ) : (
-        <Day data={day.data} doctor={doctor} />
+        <Day data={day.data} doctor={doctor} outstanding={<Outstanding doctor={doctor} />} />
       )}
-      <Outstanding doctor={doctor} />
+      {!day.isSuccess && <Outstanding doctor={doctor} />}
     </div>
   );
 }
@@ -80,8 +82,9 @@ function Tile({ label, value, hint, strong }: { label: string; value: string; hi
   );
 }
 
-function Day({ data, doctor }: { data: CashDayDto; doctor: DoctorDto }) {
+function Day({ data, doctor, outstanding }: { data: CashDayDto; doctor: DoctorDto; outstanding: ReactNode }) {
   const t = useText(billingText);
+  const isDoctor = useCurrentUser().role === 'doctor';
   const tz = data.timezone;
   const [charging, setCharging] = useState<ChargeTarget | null>(null);
   return (
@@ -96,8 +99,11 @@ function Day({ data, doctor }: { data: CashDayDto; doctor: DoctorDto }) {
         {t.byMethod} : {PAYMENT_METHODS.map((m) => `${t.methods[m]} ${formatPrice(data.collected.byMethod[m] ?? 0)}`).join(' · ')}
       </p>
 
+      {/* L'accueil encaisse d'abord ce que le médecin a déclaré. */}
+      {outstanding}
+
       <Card>
-        <CardHeader title={t.toBill} description={t.toBillHint} />
+        <CardHeader title={t.toBill} description={isDoctor ? t.toBillHintDoctor : t.toBillHint} />
         <CardBody>
           {data.toBill.length === 0 ? (
             <p className="text-ink-muted">{t.toBillEmpty}</p>
@@ -116,26 +122,30 @@ function Day({ data, doctor }: { data: CashDayDto; doctor: DoctorDto }) {
                         {v.typeLabel} · {formatPrice(v.priceCents)} · {t.status[v.status]}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        setCharging({
-                          patientId: v.patient.id,
-                          patientName: name,
-                          doctorId: doctor.id,
-                          visit: {
-                            appointmentId: v.appointmentId,
-                            appointmentTypeId: v.appointmentTypeId,
-                            typeLabel: v.typeLabel,
-                            priceCents: v.priceCents,
-                          },
-                        })
-                      }
-                      aria-label={t.chargeVisitOf(name)}
-                    >
-                      <Banknote className="size-3.5" aria-hidden />
-                      {t.charge}
-                    </Button>
+                    {!isDoctor ? (
+                      <Badge tone="warning">{t.waitingDoctor}</Badge>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setCharging({
+                            patientId: v.patient.id,
+                            patientName: name,
+                            doctorId: doctor.id,
+                            visit: {
+                              appointmentId: v.appointmentId,
+                              appointmentTypeId: v.appointmentTypeId,
+                              typeLabel: v.typeLabel,
+                              priceCents: v.priceCents,
+                            },
+                          })
+                        }
+                        aria-label={t.declareOf(name)}
+                      >
+                        <ClipboardCheck className="size-3.5" aria-hidden />
+                        {t.declare}
+                      </Button>
+                    )}
                   </li>
                 );
               })}

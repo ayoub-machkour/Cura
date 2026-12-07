@@ -7,6 +7,8 @@
  */
 import {
   DOCUMENT_ADDED_EVENT,
+  NOTICE_EVENT,
+  type NoticeEvent,
   FAMILY_MEMBER_ADDED_EVENT,
   type FamilyMemberAddedEvent,
   INTERCOM_EVENT,
@@ -212,6 +214,16 @@ export function useDocumentEvents(onEvent: (event: DocumentAddedEvent) => void):
     socket.on(DOCUMENT_ADDED_EVENT, handler);
     return () => void socket.off(DOCUMENT_ADDED_EVENT, handler);
   }, [socket, qc, onEvent]);
+}
+
+/** Nouvelle notification sans autre événement (actes déclarés par le médecin…). */
+export function useNoticeEvents(onEvent: (event: NoticeEvent) => void): void {
+  const { socket } = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on(NOTICE_EVENT, onEvent);
+    return () => void socket.off(NOTICE_EVENT, onEvent);
+  }, [socket, onEvent]);
 }
 
 /** Proche ajouté par un patient depuis l'application (tout le cabinet le reçoit). */

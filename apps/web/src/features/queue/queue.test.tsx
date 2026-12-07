@@ -440,4 +440,34 @@ describe('contrôle fixé par le médecin', () => {
     expect(await screen.findByText('Omar Tazi')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Planifier un contrôle' })).not.toBeInTheDocument();
   });
+  it('médecin : « Terminer la consultation » demande d’abord les actes réalisés, puis termine la visite', async () => {
+    const calls: string[] = [];
+    let invoice: unknown;
+    const visit = QUEUE.inConsultation!;
+    const { user } = renderApp('/file', {
+      user: USERS.doctor,
+      handlers: [
+        ...queueHandlers(),
+        http.get(api('/patients/:id/invoices'), () => HttpResponse.json(page([]))),
+        http.post(api('/patients/:id/invoices'), async ({ request, params }) => {
+          calls.push(`invoice:${params.id}`);
+          invoice = await request.json();
+          return HttpResponse.json({}, { status: 201 });
+        }),
+        http.post(api('/appointments/:id/:action'), ({ params }) => {
+          calls.push(`${params.action}:${params.id}`);
+          return HttpResponse.json({});
+        }),
+      ],
+    });
+    await screen.findByText('Omar Tazi');
+    await user.click(screen.getByRole('button', { name: 'Terminer la consultation' }));
+    const dialog = await screen.findByRole('dialog', { name: /Terminer la consultation/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les actes et terminer' }));
+    await waitFor(() => expect(calls).toEqual([`invoice:${visit.patientId}`, `complete:${visit.appointmentId}`]));
+    expect(invoice).toMatchObject({
+      appointmentId: visit.appointmentId,
+      items: [{ label: 'Consultation', quantity: 1, unitPriceCents: 25000 }],
+    });
+  });
 });

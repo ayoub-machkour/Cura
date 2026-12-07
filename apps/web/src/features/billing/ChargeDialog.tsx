@@ -45,25 +45,32 @@ export interface ChargeTarget {
 }
 
 /**
- * Encaisser une visite (ou un acte) : lignes préremplies avec le soin et son tarif, modifiables ;
- * payé en entier, en partie ou plus tard ; ou visite gratuite avec son motif.
+ * Le MÉDECIN indique les actes réalisés d'une visite (ou un acte sans rendez-vous) : lignes
+ * préremplies avec le soin et son tarif, modifiables ; ou visite gratuite avec son motif. L'accueil
+ * est prévenu et encaisse ; s'il a été payé directement, le médecin l'indique ici.
  */
-export function ChargeDialog({ target, onClose }: { target: ChargeTarget | null; onClose: () => void }) {
+/** Fin de consultation : les actes, puis la visite est terminée (ou terminée sans les actes). */
+export interface FinishVisit {
+  onSaved: () => Promise<void>;
+  onSkip: () => void;
+}
+
+export function ChargeDialog({ target, onClose, finish }: { target: ChargeTarget | null; onClose: () => void; finish?: FinishVisit }) {
   const t = useText(billingText);
   return (
     <Dialog
       open={target !== null}
       onOpenChange={(o) => !o && onClose()}
-      title={t.chargeTitle}
-      description={target ? t.chargeFor(target.patientName) : undefined}
+      title={finish ? t.finishTitle : t.chargeTitle}
+      description={target ? (finish ? t.finishHint(target.patientName) : t.chargeFor(target.patientName)) : undefined}
       size="lg"
     >
-      {target && <ChargeForm key={target.visit?.appointmentId ?? target.patientId} target={target} onDone={onClose} />}
+      {target && <ChargeForm key={target.visit?.appointmentId ?? target.patientId} target={target} onDone={onClose} finish={finish} />}
     </Dialog>
   );
 }
 
-function ChargeForm({ target, onDone }: { target: ChargeTarget; onDone: () => void }) {
+function ChargeForm({ target, onDone, finish }: { target: ChargeTarget; onDone: () => void; finish?: FinishVisit }) {
   const t = useText(billingText);
   const create = useCreateInvoice(target.patientId);
   const cares = (useAppointmentTypes(target.doctorId).data ?? []).filter((c) => c.isActive);
@@ -76,7 +83,8 @@ function ChargeForm({ target, onDone }: { target: ChargeTarget; onDone: () => vo
         : [{ label: '', quantity: 1, unitPriceCents: undefined as unknown as number }],
       free: false,
       note: '',
-      how: 'all',
+      // Le médecin déclare ; c'est l'accueil qui encaisse, sauf s'il a été payé directement.
+      how: 'nothing',
       method: 'cash',
     },
   });
@@ -102,6 +110,7 @@ function ChargeForm({ target, onDone }: { target: ChargeTarget; onDone: () => vo
               ? undefined
               : { amountCents: values.how === 'all' ? sum : values.amountCents!, method: values.method },
         });
+        if (finish) await finish.onSaved();
         onDone();
       }}
     >
@@ -202,11 +211,11 @@ function ChargeForm({ target, onDone }: { target: ChargeTarget; onDone: () => vo
 
       <FormError />
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onDone}>
-          {t.closeWithout}
+        <Button variant="secondary" onClick={finish ? finish.onSkip : onDone}>
+          {finish ? t.finishSkip : t.closeWithout}
         </Button>
         <Button type="submit" loading={form.formState.isSubmitting}>
-          {t.save}
+          {finish ? t.finishSave : t.save}
         </Button>
       </div>
     </Form>

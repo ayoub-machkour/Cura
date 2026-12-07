@@ -33,6 +33,7 @@ import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityRepository } from '../activity/activity.repository';
+import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { BillingRepository, InvoiceItemRecord, InvoiceRecord, PaymentRecord } from './billing.repository';
 
 interface Deps {
@@ -41,6 +42,7 @@ interface Deps {
   activity: ActivityRepository;
   clock: Clock;
   logger: AppLogger;
+  notifications: NotificationsRepository;
 }
 
 /** Code d'acte d'une ligne saisie librement (hors catalogue). */
@@ -116,7 +118,8 @@ export class BillingService {
       items: items.map((i) => ({ label: i.label, quantity: i.quantity, unitPriceCents: i.unitPriceCents, lineTotalCents: i.lineTotalCents })),
       payments: payments.map((p) => paymentDto(p, r, principal)),
       voided: r.voidedAt ? { at: r.voidedAt.toISOString(), reason: r.voidReason ?? '' } : null,
-      canVoid: status !== 'void' && r.paidCents === 0,
+      // Annuler une note, c'est revenir sur les actes : le médecin de la note seulement.
+      canVoid: status !== 'void' && r.paidCents === 0 && isDoctorOf(principal, r.doctorId),
     };
   }
 
@@ -195,8 +198,15 @@ export class BillingService {
 
   // --- Écriture ----------------------------------------------------------------------------
 
+  /**
+   * Le MÉDECIN déclare les actes réalisés et leur tarif (ou la gratuité, avec son motif) ; l'accueil
+   * est prévenu aussitôt et encaisse, sans pouvoir ajouter ni modifier un acte.
+   */
   async create(patientId: string, input: CreateInvoiceRequest, principal: AuthPrincipal): Promise<InvoiceDto> {
     await this.patientOrThrow(patientId, principal);
+    if (principal.role !== 'doctor') {
+      throw new ForbiddenError('Le médecin indique les actes réalisés et leur tarif ; le secrétariat encaisse.', 'ACTS_BY_DOCTOR');
+    }
     const { tx, repo, clock } = this.deps;
     const now = clock.now();
 
@@ -247,6 +257,25 @@ export class BillingService {
         db,
       );
       await this.deps.activity.record(principal, 'invoice.issued', { patientId, subjectId: id }, db);
+      // L'accueil est prévenu : actes à encaisser (ou visite gratuite).
+      const sourceEventId = await this.deps.notifications.insertNoticeEvent(
+        { audience: 'cabinet', kind: 'acts_declared', patientId, doctorId, actorId: principal.sub },
+        db,
+      );
+      await this.deps.notifications.insert(
+        {
+          audience: 'cabinet',
+          kind: 'acts_declared',
+          doctorId,
+          patientId,
+          appointmentId,
+          appointmentTypeId: null,
+          startsAt: null,
+          invoiceId: id,
+          sourceEventId,
+        },
+        db,
+      );
       if (input.payment) {
         await repo.insertPayment({ invoiceId: id, ...input.payment, paidAt: now, receivedBy: principal.sub }, db);
         await this.deps.activity.record(principal, 'payment.received', { patientId, subjectId: id }, db);
@@ -307,7 +336,9 @@ export class BillingService {
     const saved = await this.deps.tx.run(async (db) => {
       const inv = await this.deps.repo.findInvoice(patientId, invoiceId, db, true);
       if (!inv) throw new NotFoundError('Note d’honoraires');
-      this.assertDoctorScope(principal, inv.doctorId);
+      if (!isDoctorOf(principal, inv.doctorId)) {
+        throw new ForbiddenError('Seul le médecin revient sur les actes qu’il a déclarés (annuler la note).', 'ACTS_BY_DOCTOR');
+      }
       if (inv.status === 'void') throw new ConflictError('INVOICE_VOID', 'Cette note est déjà annulée.');
       if (inv.paidCents > 0) {
         throw new ConflictError('INVOICE_HAS_PAYMENTS', 'Annulez d’abord les paiements de cette note, puis la note.');

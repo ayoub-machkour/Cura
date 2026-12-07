@@ -114,10 +114,10 @@ export function InvoiceList({
                     <Button
                       size="sm"
                       onClick={() => setAction({ kind: 'pay', invoice: inv })}
-                      aria-label={showPatient ? t.payRestOf(name) : undefined}
+                      aria-label={showPatient ? (inv.paidCents > 0 ? t.payRestOf(name) : t.collectOf(name)) : undefined}
                     >
                       <Banknote className="size-3.5" aria-hidden />
-                      {t.payRest}
+                      {inv.paidCents > 0 ? t.payRest : t.collect}
                     </Button>
                   )}
                   {inv.canVoid && (

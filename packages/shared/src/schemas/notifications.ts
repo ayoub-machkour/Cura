@@ -31,6 +31,14 @@ export const NotificationDto = z.object({
     .nullable(),
   /** Compte rendu dont le résumé pour le patient vient d'être écrit. */
   consultationId: Uuid.nullable(),
+  /** Actes déclarés par le médecin, à encaisser par l'accueil (total 0 : visite gratuite). */
+  charge: z
+    .object({
+      invoiceId: Uuid,
+      acts: z.array(z.string()),
+      totalCents: z.number().int(),
+    })
+    .nullable(),
 });
 export type NotificationDto = z.infer<typeof NotificationDto>;
 export const NotificationPage = page(NotificationDto);

@@ -82,10 +82,18 @@ const cashHandlers = (day: CashDayDto = DAY, outstanding: InvoiceDto[] = []) => 
 const money = (s: string) => s.replace(/\s/g, ' ');
 
 describe('caisse du jour', () => {
-  it('résumé du jour, puis encaisser une visite payée en partie (reste suivi)', async () => {
+  it('accueil : les visites dont le médecin n’a pas indiqué les actes attendent, sans bouton pour les saisir', async () => {
+    renderApp('/caisse', { user: USERS.secretary, handlers: cashHandlers() });
+    const waiting = await screen.findByRole('heading', { name: 'En attente des actes du médecin' });
+    expect(waiting).toBeInTheDocument();
+    expect(await screen.findByText('En attente du médecin')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Indiquer les actes/ })).not.toBeInTheDocument();
+  });
+
+  it('médecin : résumé du jour, puis il indique les actes ; payé en partie directement (reste suivi)', async () => {
     let sent: unknown;
     const { user } = renderApp('/caisse', {
-      user: USERS.secretary,
+      user: USERS.doctor,
       handlers: [
         ...cashHandlers(),
         http.post(api(`/patients/${AMINA.id}/invoices`), async ({ request }) => {
@@ -100,15 +108,16 @@ describe('caisse du jour', () => {
     expect(tiles.textContent).toContain('2 paiements');
     expect(money(screen.getByText(/^Par moyen de paiement/).textContent!)).toContain('Espèces 300,00 MAD · Carte 150,00 MAD');
 
-    await user.click(screen.getByRole('button', { name: 'Encaisser la visite de Amina Amrani' }));
-    const dialog = await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: 'Indiquer les actes de Amina Amrani' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Actes réalisés' });
+    expect(within(dialog).getByRole('radio', { name: 'Rien : l’accueil encaissera' })).toBeChecked();
     expect(within(dialog).getByLabelText(/^Acte ou soin 1/)).toHaveValue('Consultation');
     expect(within(dialog).getByLabelText(/^Prix/)).toHaveValue('250,00');
     await user.click(within(dialog).getByRole('radio', { name: 'Une partie' }));
     await user.type(within(dialog).getByLabelText(/^Montant reçu/), '100');
     expect(money(within(dialog).getByText(/^Restera à encaisser/).textContent!)).toBe('Restera à encaisser : 150,00 MAD');
     await user.selectOptions(within(dialog).getByLabelText('Moyen de paiement'), 'Carte');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les actes' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent).toEqual({
@@ -130,16 +139,16 @@ describe('caisse du jour', () => {
         }),
       ],
     });
-    await user.click(await screen.findByRole('button', { name: 'Encaisser la visite de Amina Amrani' }));
+    await user.click(await screen.findByRole('button', { name: 'Indiquer les actes de Amina Amrani' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('checkbox', { name: /Visite gratuite/ }));
     expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les actes' }));
     expect(await within(dialog).findByText('Obligatoire')).toBeInTheDocument();
     expect(sent).toBeUndefined();
 
     await user.type(within(dialog).getByLabelText(/^Motif de la gratuité/), 'Contrôle après traitement');
-    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer les actes' }));
     await waitFor(() => expect(sent).toBeDefined());
     expect(sent).toEqual({
       appointmentId: APPT_ID,
@@ -160,7 +169,7 @@ describe('caisse du jour', () => {
         }),
       ],
     });
-    expect(await screen.findByText('Toutes les visites de ce jour sont encaissées.')).toBeInTheDocument();
+    expect(await screen.findByText('Le médecin a indiqué les actes de toutes les visites de ce jour.')).toBeInTheDocument();
     const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
     expect(money(note.textContent!)).toContain('Reste à encaisser 300,00 MAD');
     await user.click(within(note).getByRole('button', { name: 'Encaisser le reste de Amina Amrani' }));
@@ -203,6 +212,8 @@ describe('paiements dans le dossier', () => {
     const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
     expect(within(note).getByText('Payée en partie')).toBeInTheDocument();
     expect(within(note).getByText('Consultation · ECG')).toBeInTheDocument();
+    // Les actes sont décidés par le médecin : l'accueil n'en ajoute pas.
+    expect(screen.queryByRole('button', { name: 'Indiquer un acte sans rendez-vous' })).not.toBeInTheDocument();
     expect(money(within(note).getByText(/reçu par Salma Idrissi/).textContent!)).toContain('100,00 MAD · Espèces');
 
     await user.click(within(note).getByRole('button', { name: /^Annuler le paiement de 100,00/ }));

@@ -3,7 +3,12 @@ import {
   type NotificationKindValue,
 } from "../constraints";
 import { arCount, getDisplayLocale, type Locale } from "../i18n/locale";
-import { formatDateShort, formatDayLong, formatTime } from "./dates";
+import {
+  formatDateShort,
+  formatDayLong,
+  formatPrice,
+  formatTime,
+} from "./dates";
 
 export interface NotificationView {
   title: string;
@@ -21,6 +26,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     confirmed_by_cabinet: "Rendez-vous confirmé par le cabinet",
     document_added_by_patient: "Nouveau document du patient",
     family_member_added: "Proche ajouté depuis l’application",
+    acts_declared: "Actes à encaisser",
     document_added_by_cabinet: "Nouveau document de votre médecin",
     waitlist_offer: "Une place s’est libérée : réservez-la vite",
     rescheduled_by_patient: "Rendez-vous déplacé par le patient",
@@ -38,6 +44,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     confirmed_by_cabinet: "العيادة أكدات الموعد",
     document_added_by_patient: "وثيقة جديدة من المريض",
     family_member_added: "تزاد فرد من العائلة من التطبيق",
+    acts_declared: "خدمات خاصها تتخلص",
     document_added_by_cabinet: "وثيقة جديدة من الطبيب ديالك",
     waitlist_offer: "تخوات بلاصة: حجزها دابا",
     rescheduled_by_patient: "المريض بدّل الموعد",
@@ -46,6 +53,15 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     visit_summary_written: "ملخص الفحص ديالك",
   },
 };
+
+/** Actes déclarés : « Consultation + ECG · 400,00 MAD », ou « … · Gratuit ». */
+export function chargeSummary(charge: {
+  acts: readonly string[];
+  totalCents: number;
+}): string {
+  const free = getDisplayLocale() === "ar" ? "بلاش" : "Gratuit";
+  return `${charge.acts.join(" + ")} · ${charge.totalCents === 0 ? free : formatPrice(charge.totalCents)}`;
+}
 
 /** « Le 4 décembre à 09:05 », dans la langue d'affichage. */
 export function formatWhen(iso: string, tz: string): string {
@@ -67,11 +83,13 @@ export function describeNotification(
     category?: string;
     doctor?: string;
     forSelf?: boolean;
+    /** Actes déclarés par le médecin : « Consultation + ECG · 400,00 MAD ». */
+    charge?: string;
   },
 ): NotificationView {
   const locale = getDisplayLocale();
   const when = n.startsAt ? formatWhen(n.startsAt, ctx.tz) : "";
-  const detail = [when, ctx.category, ctx.service, ctx.doctor]
+  const detail = [when, ctx.category, ctx.charge, ctx.service, ctx.doctor]
     .filter(Boolean)
     .join(" · ");
   const line = (subject: string) =>

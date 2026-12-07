@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/feedback';
 import { LoadMore } from '@/components/ui/load-more';
+import { useCurrentUser } from '@/features/auth/session';
 import { useDoctorContext } from '@/features/doctors/doctor-context';
 import { useText } from '@/i18n';
 import { useInvoices } from './api';
@@ -17,6 +18,8 @@ export function InvoicesCard({ patient, timezone }: { patient: PatientDto; timez
   const t = useText(billingText);
   const invoices = useInvoices(patient.id);
   const { doctor } = useDoctorContext();
+  // Les actes (et leur tarif) sont décidés par le médecin ; l'accueil encaisse.
+  const isDoctor = useCurrentUser().role === 'doctor';
   const [charging, setCharging] = useState<ChargeTarget | null>(null);
   const items = invoices.data?.pages.flatMap((p) => p.data) ?? [];
   return (
@@ -30,7 +33,8 @@ export function InvoicesCard({ patient, timezone }: { patient: PatientDto; timez
         }
         description={t.cardHint}
         actions={
-          doctor && (
+          doctor &&
+          isDoctor && (
             <Button
               variant="secondary"
               size="sm"
