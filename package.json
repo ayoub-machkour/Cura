@@ -21,7 +21,7 @@
     "backup:test": "node scripts/backup-restore-test.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.5.0",
+    "turbo": "^2.11.13",
     "typescript": "~5.9.3"
   },
   "pnpm": {
