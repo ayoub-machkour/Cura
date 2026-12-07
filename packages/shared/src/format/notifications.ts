@@ -33,6 +33,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     rescheduled_by_cabinet: "Rendez-vous déplacé par le cabinet",
     medical_document_written: "Votre médecin vous a rédigé un document",
     visit_summary_written: "Résumé de votre consultation",
+    payment_received: "Merci pour votre règlement",
   },
   ar: {
     booked_online: "موعد جديد من التطبيق",
@@ -51,6 +52,7 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     rescheduled_by_cabinet: "العيادة بدّلات الموعد",
     medical_document_written: "الطبيب كتب ليك وثيقة",
     visit_summary_written: "ملخص الفحص ديالك",
+    payment_received: "شكرا على الخلاص ديالك",
   },
 };
 
@@ -61,6 +63,22 @@ export function chargeSummary(charge: {
 }): string {
   const free = getDisplayLocale() === "ar" ? "بلاش" : "Gratuit";
   return `${charge.acts.join(" + ")} · ${charge.totalCents === 0 ? free : formatPrice(charge.totalCents)}`;
+}
+
+/** Règlement : « Reçu 200,00 MAD · Reste à régler 100,00 MAD » (ou « Tout est réglé »). */
+export function paymentSummary(payment: {
+  amountCents: number;
+  remainingCents: number;
+}): string {
+  const ar = getDisplayLocale() === "ar";
+  const received = `${ar ? "توصلنا بـ" : "Reçu"} ${formatPrice(payment.amountCents)}`;
+  const rest =
+    payment.remainingCents > 0
+      ? `${ar ? "باقي خاصك تخلص" : "Reste à régler"} ${formatPrice(payment.remainingCents)}`
+      : ar
+        ? "كلشي مخلص"
+        : "Tout est réglé";
+  return `${received} · ${rest}`;
 }
 
 /** « Le 4 décembre à 09:05 », dans la langue d'affichage. */
@@ -85,11 +103,20 @@ export function describeNotification(
     forSelf?: boolean;
     /** Actes déclarés par le médecin : « Consultation + ECG · 400,00 MAD ». */
     charge?: string;
+    /** Règlement reçu : « Reçu 200,00 MAD · Reste à régler 100,00 MAD ». */
+    payment?: string;
   },
 ): NotificationView {
   const locale = getDisplayLocale();
   const when = n.startsAt ? formatWhen(n.startsAt, ctx.tz) : "";
-  const detail = [when, ctx.category, ctx.charge, ctx.service, ctx.doctor]
+  const detail = [
+    when,
+    ctx.category,
+    ctx.charge,
+    ctx.payment,
+    ctx.service,
+    ctx.doctor,
+  ]
     .filter(Boolean)
     .join(" · ");
   const line = (subject: string) =>

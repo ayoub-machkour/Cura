@@ -26,6 +26,8 @@ const notif = (id: number, over: Record<string, unknown> = {}) => ({
   document: null,
   medicalDocument: null,
   consultationId: null,
+  charge: null,
+  payment: null,
   ...over,
 });
 
@@ -191,6 +193,33 @@ describe('notifications', () => {
     expect(screen.getByText('Pour vous · Ordonnance · Dr Benali')).toBeOnTheScreen();
     expect(screen.getByText('Résumé de votre consultation')).toBeOnTheScreen();
     expect(screen.getByText('Pour vous · Dr Benali')).toBeOnTheScreen();
+  });
+
+  it('règlement reçu : merci, montant reçu et reste à régler', async () => {
+    const api = signedIn({ unread: 2, reads: [], readAll: 0 }).on('GET /notifications', {
+      body: page([
+        notif(1, {
+          kind: 'payment_received',
+          appointmentId: null,
+          appointmentTypeId: null,
+          startsAt: null,
+          payment: { amountCents: 10000, remainingCents: 0 },
+        }),
+        notif(2, {
+          kind: 'payment_received',
+          appointmentId: null,
+          appointmentTypeId: null,
+          startsAt: null,
+          payment: { amountCents: 15000, remainingCents: 10000 },
+        }),
+      ]),
+    });
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('button', { name: 'Notifications, 2 non lues' }));
+    expect(await screen.findAllByText('Merci pour votre règlement')).toHaveLength(2);
+    expect(screen.getByText(/^Pour vous · Reçu 150,00\sMAD · Reste à régler 100,00\sMAD · Dr Benali$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Pour vous · Reçu 100,00\sMAD · Tout est réglé · Dr Benali$/)).toBeOnTheScreen();
   });
 
   it('aucune notification : message clair', async () => {

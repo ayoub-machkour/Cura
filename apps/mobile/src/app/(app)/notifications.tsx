@@ -5,6 +5,7 @@ import {
   labelsFor,
   type NotificationDto,
   type NotificationKindValue,
+  paymentSummary,
   unreadBadge,
 } from '@cura/shared';
 import { router, useFocusEffect } from 'expo-router';
@@ -27,6 +28,7 @@ function look(kind: NotificationKindValue, colors: Palette): { icon: IconName; f
   if (kind.startsWith('document') || kind === 'medical_document_written')
     return { icon: 'document-text-outline', fg: colors.info, bg: colors.infoSoft };
   if (kind === 'visit_summary_written') return { icon: 'medkit-outline', fg: colors.info, bg: colors.infoSoft };
+  if (kind === 'payment_received') return { icon: 'cash-outline', fg: colors.success, bg: colors.successSoft };
   return { icon: 'calendar-outline', fg: colors.primary, bg: colors.primarySoft };
 }
 
@@ -103,6 +105,7 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
       : n.medicalDocument
         ? labelsFor(locale).medicalDocumentKind[n.medicalDocument.kind]
         : undefined,
+    payment: n.payment ? paymentSummary(n.payment) : undefined,
   });
   const { icon, fg, bg } = look(n.kind, colors);
 
@@ -115,14 +118,16 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
           ? t.notifications.opensDocuments
           : n.consultationId
             ? t.notifications.opensVisits
-            : t.notifications.opensAppointments
+            : n.payment
+              ? undefined
+              : t.notifications.opensAppointments
       }
       onPress={() => {
         if (!n.read) markRead.mutate(n.id);
         // Document : les documents de la personne concernée ; rendez-vous : l'accueil.
         if (n.document || n.medicalDocument) router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: n.patient.id } });
         else if (n.consultationId) router.navigate({ pathname: '/sante', params: { vue: 'consultations', personne: n.patient.id } });
-        else router.navigate('/');
+        else if (!n.payment) router.navigate('/'); // règlement : le texte dit tout, on reste ici
       }}
       style={({ pressed }) => [s.item, !last && s.separator, !n.read && s.unread, pressed && { backgroundColor: colors.surfaceMuted }]}
     >

@@ -44,7 +44,7 @@ beforeEach(async () => {
   await ctx.c.pool.query(`UPDATE appointment_types SET default_price_cents = 25000 WHERE id = $1`, [typeId]);
 });
 
-const req = (s: Session | null, method: 'GET' | 'POST', url: string, payload?: object) =>
+const req = (s: Session | null, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
   ctx.app.inject({ method, url: `/api/v1${url}`, headers: s ? as(s) : {}, ...(payload ? { payload } : {}) });
 
 const today = () => localDate(new Date(), 'Africa/Casablanca');
@@ -263,6 +263,31 @@ describe('le médecin déclare, l’accueil encaisse', () => {
     // L'accueil encaisse ce que le médecin a déclaré.
     const paid = await req(secretary, 'POST', `/patients/${pid}/invoices/${inv.id}/payments`, { amountCents: 40000, method: 'cash' });
     expect(paid.json()).toMatchObject({ status: 'paid', dueCents: 0 });
+  });
+});
+
+describe('le patient est remercié de son règlement', () => {
+  it('paiement partiel : merci et reste à régler ; puis le reste : tout est réglé (application et téléphone)', async () => {
+    await req(patient, 'PUT', '/me/push-tokens', { token: 'ExponentPushToken[Amina-billing01]', platform: 'android' });
+    const appointmentId = await visit();
+    const inv = (await bill(titular, { appointmentId, items: consultation() })).json();
+    ctx.push.sent.length = 0; // appel et fin de visite déjà notifiés
+    expect((await req(patient, 'GET', '/notifications')).json().data).toEqual([]);
+
+    expect((await req(secretary, 'POST', `/patients/${pid}/invoices/${inv.id}/payments`, { amountCents: 15000, method: 'cash' })).statusCode).toBe(201);
+    expect((await req(secretary, 'POST', `/patients/${pid}/invoices/${inv.id}/payments`, { amountCents: inv.totalCents - 15000, method: 'card' })).statusCode).toBe(201);
+
+    const notes = (await req(patient, 'GET', '/notifications')).json().data;
+    expect(notes).toEqual([
+      expect.objectContaining({ kind: 'payment_received', doctorId, charge: null, payment: { amountCents: inv.totalCents - 15000, remainingCents: 0 } }),
+      expect.objectContaining({ kind: 'payment_received', payment: { amountCents: 15000, remainingCents: inv.totalCents - 15000 } }),
+    ]);
+    expect(ctx.push.sent.map((m) => m.title)).toEqual(['Merci pour votre règlement', 'Merci pour votre règlement']);
+    expect(ctx.push.sent[0]!.body).toMatch(/a bien reçu 150,00\sMAD\. Il reste .+ à régler\. Merci/);
+    expect(ctx.push.sent[1]!.body).toMatch(/Tout est réglé\. Merci/);
+    expect(ctx.push.sent[0]!.data).toEqual({ type: 'payment_notice', patientId: pid });
+    // L'accueil n'est pas notifié de ses propres encaissements.
+    expect((await req(secretary, 'GET', '/notifications')).json().data.map((n: { kind: string }) => n.kind)).toEqual(['acts_declared']);
   });
 });
 

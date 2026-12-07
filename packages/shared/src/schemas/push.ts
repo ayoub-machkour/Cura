@@ -75,6 +75,13 @@ export const CarePushData = z.object({
 });
 export type CarePushData = z.infer<typeof CarePushData>;
 
+/** Règlement reçu : remerciement et reste à régler ; l'appui ouvre les notifications. */
+export const PaymentPushData = z.object({
+  type: z.literal("payment_notice"),
+  patientId: Uuid,
+});
+export type PaymentPushData = z.infer<typeof PaymentPushData>;
+
 /** Liste d'attente : une place s'est libérée, réservée quelques minutes pour ce patient. */
 export const WaitlistPushData = z.object({
   type: z.literal("waitlist_offer"),

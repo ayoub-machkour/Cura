@@ -39,6 +39,13 @@ export const NotificationDto = z.object({
       totalCents: z.number().int(),
     })
     .nullable(),
+  /** Règlement reçu par le cabinet : montant de ce paiement, reste à régler juste après. */
+  payment: z
+    .object({
+      amountCents: z.number().int(),
+      remainingCents: z.number().int(),
+    })
+    .nullable(),
 });
 export type NotificationDto = z.infer<typeof NotificationDto>;
 export const NotificationPage = page(NotificationDto);

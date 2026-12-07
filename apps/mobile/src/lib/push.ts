@@ -6,7 +6,15 @@
  * Expo Go ne reçoit pas les notifications distantes (Android, SDK 53 et suivants) : il faut une
  * version de développement (expo-dev-client). Dans Expo Go, l'enregistrement est simplement ignoré.
  */
-import { CarePushData, type Locale, ReminderPushData, VisitPushData, WaitlistPushData, type RegisterPushTokenRequest } from '@cura/shared';
+import {
+  CarePushData,
+  type Locale,
+  PaymentPushData,
+  ReminderPushData,
+  VisitPushData,
+  WaitlistPushData,
+  type RegisterPushTokenRequest,
+} from '@cura/shared';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -96,7 +104,8 @@ export async function unregisterPushDevice(api: ApiClient): Promise<void> {
   await api.post<void>('/me/push-tokens/unregister', { token }).catch(() => undefined);
 }
 
-export type PushResponseOutcome = { kind: 'open' } | { kind: 'health'; patientId: string } | { kind: 'confirmed' } | { kind: 'ignored' };
+export type PushResponseOutcome =
+  { kind: 'open' } | { kind: 'notifications' } | { kind: 'health'; patientId: string } | { kind: 'confirmed' } | { kind: 'ignored' };
 
 /**
  * Appui sur une notification de rappel : ouvre l'application sur les rendez-vous ;
@@ -109,6 +118,8 @@ export async function handlePushResponse(api: ApiClient, response: Notifications
   // Place libérée (liste d'attente) : l'accueil la montre en premier, avec « Réserver cette place ».
   if (WaitlistPushData.safeParse(content).success) return { kind: 'open' };
   // Document rédigé ou résumé de consultation : la rubrique Santé de la personne concernée.
+  // Règlement reçu (merci, reste à régler) : la liste des notifications.
+  if (PaymentPushData.safeParse(content).success) return { kind: 'notifications' };
   const care = CarePushData.safeParse(content);
   if (care.success) return { kind: 'health', patientId: care.data.patientId };
   const data = ReminderPushData.safeParse(content);

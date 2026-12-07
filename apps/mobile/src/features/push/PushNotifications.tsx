@@ -41,6 +41,10 @@ export function PushNotifications() {
     void handlePushResponse(api, response)
       .then((outcome) => {
         if (outcome.kind === 'ignored') return;
+        if (outcome.kind === 'notifications') {
+          router.navigate('/notifications');
+          return;
+        }
         if (outcome.kind === 'health') {
           router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: outcome.patientId } });
           return;

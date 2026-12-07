@@ -30,9 +30,10 @@ import type { Clock } from '../../common/clock';
 import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from '../../common/errors';
 import { decodeCursor, encodeCursor, TimeIdCursor } from '../../common/pagination';
 import type { AuthPrincipal } from '../../common/security/tokens';
-import type { TransactionManager } from '../../infra/db/transaction';
+import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityRepository } from '../activity/activity.repository';
+import type { CareNotice, CareNotices } from '../notifications/care-notices';
 import type { NotificationsRepository } from '../notifications/notifications.repository';
 import type { BillingRepository, InvoiceItemRecord, InvoiceRecord, PaymentRecord } from './billing.repository';
 
@@ -43,6 +44,8 @@ interface Deps {
   clock: Clock;
   logger: AppLogger;
   notifications: NotificationsRepository;
+  /** Le patient est remercié de chaque règlement (et voit ce qu'il reste à régler). */
+  notices: CareNotices;
 }
 
 /** Code d'acte d'une ligne saisie librement (hors catalogue). */
@@ -210,6 +213,7 @@ export class BillingService {
     const { tx, repo, clock } = this.deps;
     const now = clock.now();
 
+    let thanks: CareNotice | null = null;
     const saved = await tx.run(async (db) => {
       let doctorId: string;
       let appointmentId: string | null = null;
@@ -277,18 +281,22 @@ export class BillingService {
         db,
       );
       if (input.payment) {
-        await repo.insertPayment({ invoiceId: id, ...input.payment, paidAt: now, receivedBy: principal.sub }, db);
+        const paymentId = await repo.insertPayment({ invoiceId: id, ...input.payment, paidAt: now, receivedBy: principal.sub }, db);
         await this.deps.activity.record(principal, 'payment.received', { patientId, subjectId: id }, db);
+        const row = (await repo.findInvoice(patientId, id, db))!;
+        thanks = await this.thank(row, paymentId, input.payment.amountCents, db);
       }
       const row = (await repo.findInvoice(patientId, id, db))!;
       return (await this.toDtos([row], principal, db))[0]!;
     });
     this.log('invoice.issued', saved, principal);
+    if (thanks) await this.deps.notices.push(thanks);
     return saved;
   }
 
   async addPayment(patientId: string, invoiceId: string, input: AddPaymentRequest, principal: AuthPrincipal): Promise<InvoiceDto> {
     await this.patientOrThrow(patientId, principal);
+    let thanks: CareNotice | null = null;
     const saved = await this.deps.tx.run(async (db) => {
       const inv = await this.deps.repo.findInvoice(patientId, invoiceId, db, true);
       if (!inv) throw new NotFoundError('Note d’honoraires');
@@ -297,11 +305,13 @@ export class BillingService {
       const due = inv.totalCents - inv.paidCents;
       if (due <= 0) throw new ConflictError('INVOICE_PAID', 'Cette note est déjà entièrement payée.');
       if (input.amountCents > due) throw new BusinessRuleError('OVERPAYMENT', 'Le montant reçu dépasse le reste à payer.');
-      await this.deps.repo.insertPayment({ invoiceId, ...input, paidAt: this.deps.clock.now(), receivedBy: principal.sub }, db);
+      const paymentId = await this.deps.repo.insertPayment({ invoiceId, ...input, paidAt: this.deps.clock.now(), receivedBy: principal.sub }, db);
       await this.deps.activity.record(principal, 'payment.received', { patientId, subjectId: invoiceId }, db);
+      thanks = await this.thank({ ...inv, paidCents: inv.paidCents + input.amountCents }, paymentId, input.amountCents, db);
       return this.reload(patientId, invoiceId, principal, db);
     });
     this.log('payment.received', saved, principal);
+    if (thanks) await this.deps.notices.push(thanks);
     return saved;
   }
 
@@ -349,6 +359,26 @@ export class BillingService {
     });
     this.log('invoice.voided', saved, principal);
     return saved;
+  }
+
+  /** Merci au patient (et reste à régler), enregistré avec le paiement ; envoyé au téléphone après. */
+  private async thank(
+    inv: { id: string; patientId: string; doctorId: string; totalCents: number; paidCents: number },
+    paymentId: string,
+    amountCents: number,
+    db: Db,
+  ): Promise<CareNotice> {
+    const notice: CareNotice = {
+      kind: 'payment_received',
+      patientId: inv.patientId,
+      doctorId: inv.doctorId,
+      invoiceId: inv.id,
+      paymentId,
+      amountCents,
+      remainingCents: Math.max(0, inv.totalCents - inv.paidCents),
+    };
+    await this.deps.notices.record(notice, db);
+    return notice;
   }
 
   private async reload(patientId: string, invoiceId: string, principal: AuthPrincipal, db: Parameters<BillingRepository['items']>[1]) {

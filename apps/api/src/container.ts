@@ -325,7 +325,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       logger: logger.child({ module: 'medical-documents' }),
       notices: careNotices,
     }),
-    billing: new BillingService({ tx, repo: billingRepo, activity, clock, notifications: notificationsRepo, logger: logger.child({ module: 'billing' }) }),
+    billing: new BillingService({ tx, repo: billingRepo, activity, clock, notifications: notificationsRepo, notices: careNotices, logger: logger.child({ module: 'billing' }) }),
     users: new UsersService({ users: usersRepo }),
     team: new TeamService({
       tx,

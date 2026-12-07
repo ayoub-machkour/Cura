@@ -1,13 +1,14 @@
 /**
  * Le patient est prévenu de ce que son médecin lui a rédigé : un document envoyé dans l'application
- * (ordonnance, arrêt, certificat, lettre) ou le résumé de sa consultation.
+ * (ordonnance, arrêt, certificat, lettre), le résumé de sa consultation, ou un règlement reçu par le
+ * cabinet (merci, et le reste à régler).
  *  - dans la transaction de l'écriture : la notification (cloche de l'application) et l'événement
  *    temps réel, enregistrés ou annulés avec elle ;
  *  - après l'enregistrement : une notification sur ses téléphones (et ceux des proches qui gèrent son
  *    dossier). Simple information : un échec n'empêche jamais le médecin d'écrire.
  * Aucune donnée médicale dans le texte : le type de document au plus, jamais son contenu.
  */
-import { type CarePushData, labelsFor, type Locale, type MedicalDocumentKind } from '@cura/shared';
+import { type CarePushData, formatPrice, labelsFor, type Locale, type MedicalDocumentKind, type PaymentPushData } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { PushSender } from '../../infra/push';
@@ -16,7 +17,17 @@ import type { NotificationsRepository } from './notifications.repository';
 
 export type CareNotice =
   | { kind: 'medical_document_written'; patientId: string; doctorId: string; medicalDocumentId: string; documentKind: MedicalDocumentKind }
-  | { kind: 'visit_summary_written'; patientId: string; doctorId: string; consultationId: string };
+  | { kind: 'visit_summary_written'; patientId: string; doctorId: string; consultationId: string }
+  | {
+      kind: 'payment_received';
+      patientId: string;
+      doctorId: string;
+      invoiceId: string;
+      paymentId: string;
+      amountCents: number;
+      /** Reste à régler juste après ce paiement (0 : tout est réglé). */
+      remainingCents: number;
+    };
 
 interface Deps {
   notifications: NotificationsRepository;
@@ -33,6 +44,26 @@ export function careNoticeText(notice: CareNotice, names: { patientFirstName: st
     return locale === 'ar'
       ? { title: `${label} من الدكتور ${dr}`, body: `${who}، الدكتور ${dr} كتب ليك: ${label}. تلقاها فالتطبيق، فـ«الصحة».` }
       : { title: `${label} du Dr ${dr}`, body: `${who}, le Dr ${dr} vous a rédigé : ${label}. À retrouver dans l’application, rubrique Santé.` };
+  }
+  if (notice.kind === 'payment_received') {
+    const paid = formatPrice(notice.amountCents);
+    const rest = formatPrice(notice.remainingCents);
+    if (locale === 'ar') {
+      return {
+        title: 'شكرا على الخلاص ديالك',
+        body:
+          notice.remainingCents > 0
+            ? `${who}، العيادة ديال الدكتور ${dr} توصلات بـ ${paid}. باقي ليك ${rest} خاصك تخلصهم. شكرا على الثقة ديالك!`
+            : `${who}، العيادة ديال الدكتور ${dr} توصلات بـ ${paid}. كلشي مخلص. شكرا على الثقة ديالك، الله يعطيك الصحة!`,
+      };
+    }
+    return {
+      title: 'Merci pour votre règlement',
+      body:
+        notice.remainingCents > 0
+          ? `${who}, le cabinet du Dr ${dr} a bien reçu ${paid}. Il reste ${rest} à régler. Merci pour votre confiance !`
+          : `${who}, le cabinet du Dr ${dr} a bien reçu ${paid}. Tout est réglé. Merci pour votre confiance et bonne santé !`,
+    };
   }
   return locale === 'ar'
     ? { title: 'ملخص الفحص ديالك', body: `${who}، الدكتور ${dr} كتب ليك ملخص الفحص. تلقاه فالتطبيق، فـ«الصحة».` }
@@ -60,6 +91,8 @@ export class CareNotices {
         startsAt: null,
         medicalDocumentId: notice.kind === 'medical_document_written' ? notice.medicalDocumentId : null,
         consultationId: notice.kind === 'visit_summary_written' ? notice.consultationId : null,
+        invoiceId: notice.kind === 'payment_received' ? notice.invoiceId : null,
+        paymentId: notice.kind === 'payment_received' ? notice.paymentId : null,
         sourceEventId,
       },
       db,
@@ -75,7 +108,10 @@ export class CareNotices {
       if (devices.length === 0) return;
       const names = await notifications.noticeNames(notice.patientId, notice.doctorId);
       if (!names) return;
-      const data: CarePushData = { type: 'care_notice', patientId: notice.patientId };
+      const data: CarePushData | PaymentPushData =
+        notice.kind === 'payment_received'
+          ? { type: 'payment_notice', patientId: notice.patientId }
+          : { type: 'care_notice', patientId: notice.patientId };
       const tickets = await push.send(
         devices.map((d) => ({ to: d.token, ...careNoticeText(notice, names, d.locale), data, channelId: 'reminders' as const })),
       );
