@@ -25,6 +25,8 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     waitlist_offer: "Une place s’est libérée : réservez-la vite",
     rescheduled_by_patient: "Rendez-vous déplacé par le patient",
     rescheduled_by_cabinet: "Rendez-vous déplacé par le cabinet",
+    medical_document_written: "Votre médecin vous a rédigé un document",
+    visit_summary_written: "Résumé de votre consultation",
   },
   ar: {
     booked_online: "موعد جديد من التطبيق",
@@ -40,6 +42,8 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
     waitlist_offer: "تخوات بلاصة: حجزها دابا",
     rescheduled_by_patient: "المريض بدّل الموعد",
     rescheduled_by_cabinet: "العيادة بدّلات الموعد",
+    medical_document_written: "الطبيب كتب ليك وثيقة",
+    visit_summary_written: "ملخص الفحص ديالك",
   },
 };
 

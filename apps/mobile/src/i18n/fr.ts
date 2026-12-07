@@ -358,6 +358,7 @@ export const fr = {
     closeAlert: 'Fermer l’alerte',
     opensAppointments: 'Ouvre vos rendez-vous',
     opensDocuments: 'Ouvre les documents du dossier',
+    opensVisits: 'Ouvre le suivi des consultations',
   },
   profile: {
     title: 'Profil',

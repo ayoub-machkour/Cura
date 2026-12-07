@@ -9,6 +9,8 @@ import {
   AVAILABILITY_EVENT,
   type AvailabilityEvent,
   DOCUMENT_ADDED_EVENT,
+  NOTICE_EVENT,
+  type NoticeEvent,
   WAITLIST_OFFERED_EVENT,
   type DocumentAddedEvent,
   REALTIME_EVENTS,
@@ -143,6 +145,16 @@ export function useWaitlistOffers(onOffer: () => void): void {
     socket.on(WAITLIST_OFFERED_EVENT, onOffer);
     return () => void socket.off(WAITLIST_OFFERED_EVENT, onOffer);
   }, [socket, onOffer]);
+}
+
+/** Nouvelle notification sans autre événement (document rédigé, résumé de consultation). */
+export function useMyNotices(onNotice: (event: NoticeEvent) => void): void {
+  const socket = useContext(Ctx);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on(NOTICE_EVENT, onNotice);
+    return () => void socket.off(NOTICE_EVENT, onNotice);
+  }, [socket, onNotice]);
 }
 
 /** Le médecin vient d'ajouter un document au dossier (le mien ou celui d'un proche que je gère). */

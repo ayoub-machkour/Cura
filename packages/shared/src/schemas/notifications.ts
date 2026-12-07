@@ -3,7 +3,7 @@
  * Une notification ne contient aucune donnée médicale : qui, quand, quel rendez-vous.
  */
 import { z } from "zod";
-import { NOTIFICATION_KINDS } from "../constraints";
+import { MEDICAL_DOCUMENT_KINDS, NOTIFICATION_KINDS } from "../constraints";
 import { IsoDateTime, page, PaginationQuery, Uuid } from "../primitives";
 import { DocumentCategory } from "./documents";
 
@@ -25,6 +25,12 @@ export const NotificationDto = z.object({
   startsAt: IsoDateTime.nullable(),
   /** Document ajouté au dossier (notifications de documents) ; jamais son titre ni son fichier. */
   document: z.object({ id: Uuid, category: DocumentCategory }).nullable(),
+  /** Document rédigé par le médecin (ordonnance, arrêt…) ; jamais son contenu. */
+  medicalDocument: z
+    .object({ id: Uuid, kind: z.enum(MEDICAL_DOCUMENT_KINDS) })
+    .nullable(),
+  /** Compte rendu dont le résumé pour le patient vient d'être écrit. */
+  consultationId: Uuid.nullable(),
 });
 export type NotificationDto = z.infer<typeof NotificationDto>;
 export const NotificationPage = page(NotificationDto);

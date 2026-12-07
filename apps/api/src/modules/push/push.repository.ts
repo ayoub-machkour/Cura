@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { MAX_PUSH_DEVICES } from '@cura/shared';
+import { type Locale, MAX_PUSH_DEVICES } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 
 export interface PushTokenRecord {
@@ -50,6 +50,21 @@ export class PushRepository {
          FROM push_tokens WHERE user_id = $1 AND disabled_at IS NULL
         ORDER BY last_seen_at DESC LIMIT $2`,
       [userId, MAX_PUSH_DEVICES],
+    );
+    return rows;
+  }
+
+  /** Téléphones actifs d'un patient et des proches qui gèrent son dossier, les plus récents d'abord. */
+  async devicesForPatient(patientId: string, limit = 20): Promise<(DeliverableToken & { locale: Locale })[]> {
+    const { rows } = await this.pool.query<DeliverableToken & { locale: Locale }>(
+      `SELECT t.id, t.token, u.locale
+         FROM push_tokens t
+         JOIN users u ON u.id = t.user_id AND u.is_active
+        WHERE t.disabled_at IS NULL
+          AND (u.patient_id = $1 OR u.id IN (SELECT g.user_id FROM patient_guardians g WHERE g.patient_id = $1))
+        ORDER BY t.last_seen_at DESC
+        LIMIT $2`,
+      [patientId, limit],
     );
     return rows;
   }

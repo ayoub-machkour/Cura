@@ -5,6 +5,7 @@ import {
   DOCTOR_LANGUAGE_LABELS,
   DOCUMENT_CATEGORY_LABELS,
   INSURANCE_LABELS,
+  MEDICAL_DOCUMENT_KIND_LABELS,
   COVERAGE_LABELS,
   FAMILY_RELATIVE_LABELS,
   HEALTH_ENTRY_LABELS,
@@ -26,6 +27,7 @@ const fr = {
   activity: ACTIVITY_LABELS,
   relationship: RELATIONSHIP_LABELS,
   documentCategory: DOCUMENT_CATEGORY_LABELS,
+  medicalDocumentKind: MEDICAL_DOCUMENT_KIND_LABELS,
   language: DOCTOR_LANGUAGE_LABELS,
   insurance: INSURANCE_LABELS,
   coverage: COVERAGE_LABELS,
@@ -102,6 +104,12 @@ const ar: SharedLabels = {
     report: "تقرير طبي",
     certificate: "شهادة طبية",
     other: "آخر",
+  },
+  medicalDocumentKind: {
+    prescription: "وصفة طبية",
+    sick_leave: "شهادة التوقف عن العمل",
+    certificate: "شهادة طبية",
+    referral: "رسالة توجيه",
   },
   language: {
     ar: "العربية / الدارجة",

@@ -24,6 +24,8 @@ const notif = (id: number, over: Record<string, unknown> = {}) => ({
   appointmentTypeId: '33333333-3333-4333-8333-333333333333',
   startsAt: '2030-06-20T09:00:00.000Z',
   document: null,
+  medicalDocument: null,
+  consultationId: null,
   ...over,
 });
 
@@ -161,6 +163,34 @@ describe('notifications', () => {
     expect(alert).toHaveTextContent(/Nouveau document de votre médecin/);
     expect(alert).toHaveTextContent(/Pour vous · Ordonnance/);
     expect(await screen.findByRole('button', { name: 'Notifications, 1 non lue' })).toBeOnTheScreen();
+  });
+
+  it('le médecin a rédigé une ordonnance ou le résumé de la consultation : notification claire, sans contenu médical', async () => {
+    const api = signedIn({ unread: 2, reads: [], readAll: 0 }).on('GET /notifications', {
+      body: page([
+        notif(1, {
+          kind: 'medical_document_written',
+          appointmentId: null,
+          appointmentTypeId: null,
+          startsAt: null,
+          medicalDocument: { id: 'dddddddd-0000-4000-8000-000000000001', kind: 'prescription' },
+        }),
+        notif(2, {
+          kind: 'visit_summary_written',
+          appointmentId: null,
+          appointmentTypeId: null,
+          startsAt: null,
+          consultationId: 'eeeeeeee-0000-4000-8000-000000000001',
+        }),
+      ]),
+    });
+    const user = userEvent.setup();
+    await renderApp({ api, refreshToken: 'saved-refresh-token-0001' });
+    await user.press(await screen.findByRole('button', { name: 'Notifications, 2 non lues' }));
+    expect(await screen.findByText('Votre médecin vous a rédigé un document')).toBeOnTheScreen();
+    expect(screen.getByText('Pour vous · Ordonnance · Dr Benali')).toBeOnTheScreen();
+    expect(screen.getByText('Résumé de votre consultation')).toBeOnTheScreen();
+    expect(screen.getByText('Pour vous · Dr Benali')).toBeOnTheScreen();
   });
 
   it('aucune notification : message clair', async () => {

@@ -41,6 +41,10 @@ export function PushNotifications() {
     void handlePushResponse(api, response)
       .then((outcome) => {
         if (outcome.kind === 'ignored') return;
+        if (outcome.kind === 'health') {
+          router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: outcome.patientId } });
+          return;
+        }
         if (outcome.kind === 'confirmed') Alert.alert(t.push.confirmedTitle, t.push.confirmedMessage);
         void qc.invalidateQueries({ queryKey: bookingKeys.myAppointments });
         router.navigate('/');

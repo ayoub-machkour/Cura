@@ -24,7 +24,9 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 function look(kind: NotificationKindValue, colors: Palette): { icon: IconName; fg: string; bg: string } {
   if (kind.startsWith('cancelled')) return { icon: 'close-circle-outline', fg: colors.warning, bg: colors.warningSoft };
   if (kind.startsWith('confirmed')) return { icon: 'checkmark-circle-outline', fg: colors.success, bg: colors.successSoft };
-  if (kind.startsWith('document')) return { icon: 'document-text-outline', fg: colors.info, bg: colors.infoSoft };
+  if (kind.startsWith('document') || kind === 'medical_document_written')
+    return { icon: 'document-text-outline', fg: colors.info, bg: colors.infoSoft };
+  if (kind === 'visit_summary_written') return { icon: 'medkit-outline', fg: colors.info, bg: colors.infoSoft };
   return { icon: 'calendar-outline', fg: colors.primary, bg: colors.primarySoft };
 }
 
@@ -96,7 +98,11 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
     forSelf: n.patient.id === user.patientId,
     tz,
     doctor: doctor ? t.common.doctor(doctor.lastName) : undefined,
-    category: n.document ? labelsFor(locale).documentCategory[n.document.category] : undefined,
+    category: n.document
+      ? labelsFor(locale).documentCategory[n.document.category]
+      : n.medicalDocument
+        ? labelsFor(locale).medicalDocumentKind[n.medicalDocument.kind]
+        : undefined,
   });
   const { icon, fg, bg } = look(n.kind, colors);
 
@@ -104,11 +110,18 @@ function Item({ n, last }: { n: NotificationDto; last: boolean }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${n.read ? '' : 'Non lue. '}${title}. ${body}`}
-      accessibilityHint={n.document ? t.notifications.opensDocuments : t.notifications.opensAppointments}
+      accessibilityHint={
+        n.document || n.medicalDocument
+          ? t.notifications.opensDocuments
+          : n.consultationId
+            ? t.notifications.opensVisits
+            : t.notifications.opensAppointments
+      }
       onPress={() => {
         if (!n.read) markRead.mutate(n.id);
         // Document : les documents de la personne concernée ; rendez-vous : l'accueil.
-        if (n.document) router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: n.patient.id } });
+        if (n.document || n.medicalDocument) router.navigate({ pathname: '/sante', params: { vue: 'documents', personne: n.patient.id } });
+        else if (n.consultationId) router.navigate({ pathname: '/sante', params: { vue: 'consultations', personne: n.patient.id } });
         else router.navigate('/');
       }}
       style={({ pressed }) => [s.item, !last && s.separator, !n.read && s.unread, pressed && { backgroundColor: colors.surfaceMuted }]}

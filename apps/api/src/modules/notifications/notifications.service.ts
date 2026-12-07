@@ -20,6 +20,8 @@ export function toNotificationDto(r: NotificationRow): NotificationDto {
     appointmentTypeId: r.appointmentTypeId,
     startsAt: r.startsAt ? r.startsAt.toISOString() : null,
     document: r.documentId && r.documentCategory ? { id: r.documentId, category: r.documentCategory } : null,
+    medicalDocument: r.medicalDocumentId && r.medicalDocumentKind ? { id: r.medicalDocumentId, kind: r.medicalDocumentKind } : null,
+    consultationId: r.consultationId,
   };
 }
 

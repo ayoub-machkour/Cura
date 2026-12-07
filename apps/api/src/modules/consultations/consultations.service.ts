@@ -30,6 +30,7 @@ import type { MedicalDocumentsRepository } from '../medical-documents/medical-do
 import { toMedicalDocumentDto } from '../medical-documents/medical-documents.service';
 import { assertHealthDataAccess } from '../medical/health-data-access';
 import type { MedicalRepository } from '../medical/medical.repository';
+import type { CareNotice, CareNotices } from '../notifications/care-notices';
 import type { ConsultationRecord, ConsultationsRepository } from './consultations.repository';
 
 const FIELDS = ['reason', 'examination', 'diagnosis', 'plan', 'patientSummary'] as const satisfies readonly (keyof UpdateConsultationRequest)[];
@@ -47,7 +48,15 @@ interface Deps {
   access: PatientAccess;
   logger: AppLogger;
   clock: Clock;
+  notices: CareNotices;
 }
+
+const summaryNotice = (patientId: string, doctorId: string, consultationId: string): CareNotice => ({
+  kind: 'visit_summary_written',
+  patientId,
+  doctorId,
+  consultationId,
+});
 
 export class ConsultationsService {
   constructor(private readonly deps: Deps) {}
@@ -151,9 +160,11 @@ export class ConsultationsService {
         throw new ConflictError('CONSULTATION_EXISTS', 'Un compte rendu existe déjà pour ce rendez-vous : corrigez-le plutôt.');
       }
       await this.trace(patientId, id, ['consultation'], 'consultation.created', principal, db);
+      if (fields.patientSummary !== null) await this.deps.notices.record(summaryNotice(patientId, doctorId, id), db);
       return (await repo.find(patientId, id, db))!;
     });
     this.log('consultation.created', saved, principal, FIELDS.filter((f) => fields[f] !== null));
+    if (saved.patientSummary !== null) await this.deps.notices.push(summaryNotice(patientId, saved.doctorId, saved.id));
     return this.toDto(saved, principal);
   }
 
@@ -162,7 +173,7 @@ export class ConsultationsService {
     const { tx, repo } = this.deps;
     const fields = pick(input);
 
-    const { saved, changed } = await tx.run(async (db) => {
+    const { saved, changed, summaryAdded } = await tx.run(async (db) => {
       const current = await repo.find(patientId, consultationId, db, true);
       if (!current) throw new NotFoundError('Consultation');
       if (current.authorUserId !== principal.sub) {
@@ -171,12 +182,16 @@ export class ConsultationsService {
         );
       }
       const changedFields = FIELDS.filter((f) => !isDeepStrictEqual(current[f], fields[f]));
-      if (changedFields.length === 0) return { saved: current, changed: changedFields };
+      if (changedFields.length === 0) return { saved: current, changed: changedFields, summaryAdded: false };
       await repo.update(consultationId, fields, db);
       await this.trace(patientId, consultationId, changedFields.map((f) => `consultation.${f}`), 'consultation.updated', principal, db);
-      return { saved: (await repo.find(patientId, consultationId, db))!, changed: changedFields };
+      // Prévenu une seule fois : quand le résumé pour le patient apparaît (pas à chaque correction).
+      const summaryAdded = current.patientSummary === null && fields.patientSummary !== null;
+      if (summaryAdded) await this.deps.notices.record(summaryNotice(patientId, current.doctorId, consultationId), db);
+      return { saved: (await repo.find(patientId, consultationId, db))!, changed: changedFields, summaryAdded };
     });
     if (changed.length > 0) this.log('consultation.updated', saved, principal, changed);
+    if (summaryAdded) await this.deps.notices.push(summaryNotice(patientId, saved.doctorId, saved.id));
     return this.toDto(saved, principal);
   }
 

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { DocumentCategory, NotificationKindValue } from '@cura/shared';
+import type { DocumentCategory, MedicalDocumentKind, NotificationKindValue } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
 
 export interface NewNotification {
@@ -12,6 +12,8 @@ export interface NewNotification {
   startsAt: string | null;
   documentId?: string | null;
   documentCategory?: DocumentCategory | null;
+  medicalDocumentId?: string | null;
+  consultationId?: string | null;
   sourceEventId: string;
 }
 
@@ -29,6 +31,9 @@ export interface NotificationRow {
   startsAt: Date | null;
   documentId: string | null;
   documentCategory: DocumentCategory | null;
+  medicalDocumentId: string | null;
+  medicalDocumentKind: MedicalDocumentKind | null;
+  consultationId: string | null;
 }
 
 /**
@@ -54,8 +59,8 @@ export class NotificationsRepository {
   async insert(n: NewNotification, db: Db): Promise<void> {
     await db.query(
       `INSERT INTO notifications (audience, kind, doctor_id, patient_id, appointment_id, appointment_type_id, starts_at,
-                                  document_id, document_category, source_event_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                                  document_id, document_category, medical_document_id, consultation_id, source_event_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT ON CONSTRAINT uq_notifications_event DO NOTHING`,
       [
         n.audience,
@@ -67,9 +72,31 @@ export class NotificationsRepository {
         n.startsAt,
         n.documentId ?? null,
         n.documentCategory ?? null,
+        n.medicalDocumentId ?? null,
+        n.consultationId ?? null,
         n.sourceEventId,
       ],
     );
+  }
+
+  /** Événement « nouvelle notification » (temps réel), source de la notification enregistrée avec lui. */
+  async insertNoticeEvent(data: { audience: 'cabinet' | 'patient'; kind: NotificationKindValue; patientId: string; doctorId: string | null }, db: Db): Promise<string> {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
+       VALUES ('notice', $1, 'notice.created', $2) RETURNING id::text AS id`,
+      [data.patientId, JSON.stringify(data)],
+    );
+    return rows[0]!.id;
+  }
+
+  /** Prénom du patient et nom du médecin, pour le texte d'une notification sur le téléphone. */
+  async noticeNames(patientId: string, doctorId: string): Promise<{ patientFirstName: string; doctorLastName: string } | null> {
+    const { rows } = await this.pool.query<{ patientFirstName: string; doctorLastName: string }>(
+      `SELECT p.first_name AS "patientFirstName", d.last_name AS "doctorLastName"
+         FROM patients p, doctors d WHERE p.id = $1 AND d.id = $2`,
+      [patientId, doctorId],
+    );
+    return rows[0] ?? null;
   }
 
   /** Plus récentes d'abord (keyset sur id). */
@@ -86,10 +113,12 @@ export class NotificationsRepository {
               n.patient_id AS "patientId", p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
               n.doctor_id AS "doctorId", n.appointment_id AS "appointmentId",
               n.appointment_type_id AS "appointmentTypeId", n.starts_at AS "startsAt",
-              n.document_id AS "documentId", n.document_category AS "documentCategory"
+              n.document_id AS "documentId", n.document_category AS "documentCategory",
+              n.medical_document_id AS "medicalDocumentId", md.kind AS "medicalDocumentKind", n.consultation_id AS "consultationId"
          FROM notifications n
          JOIN users u ON u.id = $1
          JOIN patients p ON p.id = n.patient_id
+         LEFT JOIN medical_documents md ON md.id = n.medical_document_id
         WHERE ${conditions.join(' AND ')}
         ORDER BY n.id DESC
         LIMIT $2`,

@@ -335,6 +335,7 @@ export const ar: Messages = {
     closeAlert: 'سد التنبيه',
     opensAppointments: 'كيحل المواعيد ديالك',
     opensDocuments: 'كيحل الوثائق ديال الملف',
+    opensVisits: 'كيحل تتبع الفحوصات',
   },
   profile: {
     title: 'حسابي',

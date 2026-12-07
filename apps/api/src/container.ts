@@ -77,6 +77,7 @@ import { UsersRepository } from './modules/users/users.repository';
 import { UsersService } from './modules/users/users.service';
 import { VisitsService } from './modules/visits/visits.service';
 import { VisitNotifier } from './modules/reminders/visit-push';
+import { CareNotices } from './modules/notifications/care-notices';
 import { DelayNotices } from './modules/visits/delay-notices';
 import { ClosuresService } from './modules/closures/closures.service';
 import { NotificationsRepository } from './modules/notifications/notifications.repository';
@@ -182,6 +183,8 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
 
   // Notifications du parcours de visite (appel, fin, excuses pour le retard).
   const visitNotifier = new VisitNotifier({ reminders: remindersRepo, push, pushDevices: pushRepo, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'visits' }) });
+  // Document rédigé ou résumé de consultation : le patient est prévenu (cloche et téléphone).
+  const careNotices = new CareNotices({ notifications: notificationsRepo, pushDevices: pushRepo, push, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'care-notices' }) });
 
   // Services (logique métier)
   const coreServices = {
@@ -310,6 +313,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       access,
       clock,
       logger: logger.child({ module: 'consultations' }),
+      notices: careNotices,
     }),
     medicalDocuments: new MedicalDocumentsService({
       tx,
@@ -319,6 +323,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       access,
       clock,
       logger: logger.child({ module: 'medical-documents' }),
+      notices: careNotices,
     }),
     billing: new BillingService({ tx, repo: billingRepo, activity, clock, logger: logger.child({ module: 'billing' }) }),
     users: new UsersService({ users: usersRepo }),

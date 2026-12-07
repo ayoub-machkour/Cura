@@ -18,6 +18,7 @@ import {
   type ListMedicalDocumentsQuery,
   localDate,
   type MedicalDocumentDto,
+  type MedicalDocumentKind,
   type Page,
   type UpdateLetterheadRequest,
 } from '@cura/shared';
@@ -28,6 +29,7 @@ import type { AuthPrincipal } from '../../common/security/tokens';
 import type { TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
 import type { ActivityRepository } from '../activity/activity.repository';
+import type { CareNotice, CareNotices } from '../notifications/care-notices';
 import { detectMime, stripMetadata, UnreadableFileError } from '../documents/file-sanitizer';
 import type { PatientAccess } from '../family/patient-access';
 import { assertHealthDataAccess } from '../medical/health-data-access';
@@ -53,6 +55,7 @@ interface Deps {
   access: PatientAccess;
   clock: Clock;
   logger: AppLogger;
+  notices: CareNotices;
 }
 
 /** Vue d'un document pour le compte connecté (le contenu a été validé à l'écriture par les schémas partagés). */
@@ -120,10 +123,17 @@ export class MedicalDocumentsService {
       );
       await this.deps.medical.recordChange({ patientId, fields: [`medical_document.${input.kind}`], actor: principal }, db);
       await this.deps.activity.record(principal, 'medical_document.issued', { patientId, subjectId: id }, db);
+      // Copie envoyée dans l'application : le patient est prévenu (gardé au cabinet : rien).
+      if (input.sharedWithPatient) await this.deps.notices.record(this.notice(patientId, doctorId, id, input.kind), db);
       return (await repo.find(patientId, id, db))!;
     });
     this.log('medical_document.issued', saved, principal);
+    if (saved.sharedWithPatient) await this.deps.notices.push(this.notice(patientId, saved.doctorId, saved.id, saved.kind));
     return toMedicalDocumentDto(saved, principal);
+  }
+
+  private notice(patientId: string, doctorId: string, medicalDocumentId: string, documentKind: MedicalDocumentKind): CareNotice {
+    return { kind: 'medical_document_written', patientId, doctorId, medicalDocumentId, documentKind };
   }
 
   async cancel(patientId: string, documentId: string, input: CancelMedicalDocumentRequest, principal: AuthPrincipal): Promise<MedicalDocumentDto> {

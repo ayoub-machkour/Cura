@@ -68,6 +68,13 @@ export const VisitPushData = z.object({
 });
 export type VisitPushData = z.infer<typeof VisitPushData>;
 
+/** Document rédigé ou résumé de consultation : l'appui ouvre la rubrique Santé. */
+export const CarePushData = z.object({
+  type: z.literal("care_notice"),
+  patientId: Uuid,
+});
+export type CarePushData = z.infer<typeof CarePushData>;
+
 /** Liste d'attente : une place s'est libérée, réservée quelques minutes pour ce patient. */
 export const WaitlistPushData = z.object({
   type: z.literal("waitlist_offer"),

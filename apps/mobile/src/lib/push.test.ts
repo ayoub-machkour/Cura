@@ -86,4 +86,13 @@ describe('réponse à une notification de rappel', () => {
     expect(await handlePushResponse(api, response('confirm', { type: 'autre' }))).toEqual({ kind: 'ignored' });
     expect(fake.calls.some((c) => c.route.includes('confirm'))).toBe(false);
   });
+
+  it('document rédigé ou résumé de consultation : ouvre la rubrique Santé de la personne concernée', async () => {
+    const { api } = await client();
+    const patientId = 'bbbbbbbb-0000-4000-8000-000000000001';
+    expect(await handlePushResponse(api, response(Notifications.DEFAULT_ACTION_IDENTIFIER, { type: 'care_notice', patientId }))).toEqual({
+      kind: 'health',
+      patientId,
+    });
+  });
 });

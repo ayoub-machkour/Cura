@@ -78,6 +78,24 @@ export const DocumentAddedEvent = z.object({
 export type DocumentAddedEvent = z.infer<typeof DocumentAddedEvent>;
 
 /**
+ * Nouvelle notification sans autre événement temps réel (document rédigé, résumé de consultation…) :
+ * les écrans concernés rechargent la cloche et les listes. Aucune donnée de santé.
+ */
+export const NOTICE_EVENT = "notice.created";
+export const NoticeEvent = z.object({
+  id: z.string(),
+  type: z.literal(NOTICE_EVENT),
+  occurredAt: IsoDateTime,
+  data: z.object({
+    audience: z.enum(["cabinet", "patient"]),
+    kind: z.string(),
+    patientId: Uuid,
+    doctorId: Uuid.nullable(),
+  }),
+});
+export type NoticeEvent = z.infer<typeof NoticeEvent>;
+
+/**
  * Un patient a ajouté un proche depuis l'application : nouveau dossier, ou dossier déjà suivi
  * rattaché avec le code du guichet. Envoyé à tout le cabinet (aucune donnée de santé).
  */

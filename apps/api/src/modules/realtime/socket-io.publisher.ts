@@ -4,6 +4,8 @@ import {
   DocumentAddedEvent,
   FAMILY_MEMBER_ADDED_EVENT,
   FamilyMemberAddedEvent,
+  NOTICE_EVENT,
+  NoticeEvent,
   RealtimeEnvelope,
   WAITLIST_OFFERED_EVENT,
   WaitlistOfferedEvent,
@@ -28,6 +30,7 @@ export class SocketIoPublisher implements EventPublisher {
     if (event.eventType === DOCUMENT_ADDED_EVENT) return this.publishDocument(event);
     if (event.eventType === FAMILY_MEMBER_ADDED_EVENT) return this.publishFamily(event);
     if (event.eventType === WAITLIST_OFFERED_EVENT) return this.publishWaitlistOffer(event);
+    if (event.eventType === NOTICE_EVENT) return this.publishNotice(event);
     const parsed = RealtimeEnvelope.safeParse({
       id: event.id,
       type: event.eventType,
@@ -69,6 +72,23 @@ export class SocketIoPublisher implements EventPublisher {
     const { data } = parsed.data;
     const room = data.uploadedByRole === 'patient' ? rooms.clinicians : rooms.patient(data.patientId);
     this.io.to(room).emit(DOCUMENT_ADDED_EVENT, parsed.data);
+    return true;
+  }
+
+  /** Nouvelle notification : le patient (et ses proches) ou tout le cabinet rechargent leur cloche. */
+  private publishNotice(event: OutboxRecord): boolean {
+    const parsed = NoticeEvent.safeParse({
+      id: event.id,
+      type: event.eventType,
+      occurredAt: event.createdAt.toISOString(),
+      data: event.payload,
+    });
+    if (!parsed.success) {
+      this.logger.error({ eventId: event.id, eventType: event.eventType, issues: parsed.error.issues }, 'invalid outbox event');
+      return false;
+    }
+    const { audience, patientId } = parsed.data.data;
+    this.io.to(audience === 'patient' ? rooms.patient(patientId) : rooms.cabinet).emit(NOTICE_EVENT, parsed.data);
     return true;
   }
 
