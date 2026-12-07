@@ -172,6 +172,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
       'Dossiers à rapprocher',
       'Soins et tarifs',
       'Profil et cabinet',
+      'Papier à en-tête',
       'Créneaux',
       'Jours fériés et congés',
       'Équipe',

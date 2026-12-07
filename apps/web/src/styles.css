@@ -111,3 +111,16 @@
     @apply outline-2 outline-offset-2 outline-primary;
   }
 }
+
+/* Impression d'un document médical : seule la feuille est imprimée, à la taille du papier. */
+.print-root {
+  display: none;
+}
+@media print {
+  body > *:not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block !important;
+  }
+}

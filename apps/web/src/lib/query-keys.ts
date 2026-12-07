@@ -14,6 +14,10 @@ export const keys = {
   documents: (id: string) => ['patients', 'detail', id, 'documents'] as const,
   /** Suivi des consultations (comptes rendus et leurs documents). */
   consultations: (id: string) => ['patients', 'detail', id, 'consultations'] as const,
+  /** Ordonnances, arrêts, certificats et lettres rédigés dans Cura. */
+  medicalDocuments: (id: string) => ['patients', 'detail', id, 'medical-documents'] as const,
+  /** Papier à en-tête d'un médecin (textes ; les images suivent son `updatedAt`). */
+  letterhead: (doctorId: string) => ['doctor-letterhead', doctorId] as const,
   /** Liens famille d'un dossier (un rattachement change aussi la fiche du titulaire : invalider tous les « family »). */
   patientFamily: (id: string) => ['patients', 'detail', id, 'family'] as const,
   appAccess: (id: string) => ['patients', 'detail', id, 'app-access'] as const,

@@ -87,7 +87,7 @@ describe('suivi des consultations', () => {
     expect(within(visitItem).getByText('Sibilants bilatéraux')).toBeInTheDocument();
     expect(within(visitItem).getByText('Visible par le patient dans son application')).toBeInTheDocument();
     expect(within(visitItem).getByRole('button', { name: 'Corriger le compte rendu' })).toBeInTheDocument();
-    expect(within(visitItem).getByRole('button', { name: 'Joindre un document (ordonnance, bilan…)' })).toBeInTheDocument();
+    expect(within(visitItem).getByRole('button', { name: 'Joindre un fichier (bilan, scan…)' })).toBeInTheDocument();
   });
 
   it('visite sans compte rendu : le médecin l’écrit ; rubriques vides envoyées comme absentes', async () => {

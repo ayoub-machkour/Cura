@@ -19,8 +19,12 @@ import {
 export const MedicalDocumentKind = z.enum(MEDICAL_DOCUMENT_KINDS);
 export type MedicalDocumentKind = z.infer<typeof MedicalDocumentKind>;
 
+/** Vide : le formulaire envoie undefined ; « Obligatoire » plutôt que l'erreur de type de Zod. */
 const required = (max: number) =>
-  safeText(max).pipe(z.string().min(1, "Obligatoire"));
+  z
+    .string({ error: "Obligatoire" })
+    .pipe(safeText(max))
+    .pipe(z.string().min(1, "Obligatoire"));
 const optional = (max: number) =>
   safeText(max)
     .nullable()

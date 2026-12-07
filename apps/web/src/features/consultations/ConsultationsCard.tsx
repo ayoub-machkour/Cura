@@ -7,11 +7,12 @@ import {
   formatTime,
   LIMITS,
   localDate,
+  type PatientDto,
   startOfLocalDay,
   UpdateConsultationRequest,
   type VisitRecordDto,
 } from '@cura/shared';
-import { ClipboardPen, Eye, FileText, Paperclip, Pencil, Stethoscope } from 'lucide-react';
+import { ClipboardPen, Eye, FilePen, FileText, Paperclip, Pencil, Stethoscope } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Form, FormError, TextareaField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
@@ -24,6 +25,8 @@ import { Input } from '@/components/ui/input';
 import { LoadMore } from '@/components/ui/load-more';
 import { openDocument } from '@/features/documents/api';
 import { UploadForm } from '@/features/documents/DocumentsCard';
+import { MedicalDocumentsList } from '@/features/medical-documents/MedicalDocumentsList';
+import { WriteDocumentDialog } from '@/features/medical-documents/WriteDocumentDialog';
 import { useApi } from '@/lib/api/provider';
 import { cn } from '@/lib/cn';
 import { useCreateConsultation, useUpdateConsultation, useVisitRecords } from './api';
@@ -39,8 +42,10 @@ type Editing =
  * datées (rendez-vous pris, arrivée, appel, fin), le compte rendu du médecin et les documents
  * joints ce jour-là. Médecin (écrit et corrige ses comptes rendus) et stagiaire (lecture).
  */
-export function ConsultationsCard({ patientId, timezone, readOnly }: { patientId: string; timezone: string; readOnly: boolean }) {
+export function ConsultationsCard({ patient, timezone, readOnly }: { patient: PatientDto; timezone: string; readOnly: boolean }) {
+  const patientId = patient.id;
   const records = useVisitRecords(patientId);
+  const [writeFor, setWriteFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [attachTo, setAttachTo] = useState<string | null>(null);
   const items = records.data?.pages.flatMap((p) => p.data) ?? [];
@@ -59,7 +64,7 @@ export function ConsultationsCard({ patientId, timezone, readOnly }: { patientId
             Suivi des consultations
           </span>
         }
-        description="Chaque visite, de la plus récente à la plus ancienne, avec son compte rendu et ses documents. Le motif et le résumé pour le patient sont visibles dans son application ; l’examen, le diagnostic et la conduite à tenir restent au cabinet."
+        description="Chaque visite, de la plus récente à la plus ancienne, avec son compte rendu, ses ordonnances et ses documents. Le motif et le résumé pour le patient sont visibles dans son application ; l’examen, le diagnostic et la conduite à tenir restent au cabinet."
         actions={
           !readOnly && (
             <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: 'free' })}>
@@ -91,6 +96,8 @@ export function ConsultationsCard({ patientId, timezone, readOnly }: { patientId
                   onWrite={(title) => item.appointment && setEditing({ kind: 'visit', appointmentId: item.appointment.id, title })}
                   onEdit={(title) => item.consultation && setEditing({ kind: 'edit', consultation: item.consultation, title })}
                   onAttach={() => item.consultation && setAttachTo(item.consultation.id)}
+                  onWriteDocument={() => item.consultation && setWriteFor(item.consultation.id)}
+                  patientId={patientId}
                 />
               ))}
             </ol>
@@ -112,7 +119,15 @@ export function ConsultationsCard({ patientId, timezone, readOnly }: { patientId
       >
         {editing && <ReportForm patientId={patientId} timezone={timezone} editing={editing} onDone={() => setEditing(null)} />}
       </Dialog>
-      <Dialog open={attachTo !== null} onOpenChange={(open) => !open && setAttachTo(null)} title="Joindre un document au compte rendu">
+      {!readOnly && (
+        <WriteDocumentDialog
+          patient={patient}
+          consultationId={writeFor ?? undefined}
+          open={writeFor !== null}
+          onClose={() => setWriteFor(null)}
+        />
+      )}
+      <Dialog open={attachTo !== null} onOpenChange={(open) => !open && setAttachTo(null)} title="Joindre un fichier au compte rendu">
         {attachTo && (
           <UploadForm patientId={patientId} consultationId={attachTo} defaultCategory="prescription" onDone={() => setAttachTo(null)} />
         )}
@@ -129,6 +144,8 @@ function VisitItem(props: {
   onWrite: (title: string) => void;
   onEdit: (title: string) => void;
   onAttach: () => void;
+  onWriteDocument: () => void;
+  patientId: string;
 }) {
   const { item, timezone: tz, readOnly } = props;
   const { appointment, consultation } = item;
@@ -167,6 +184,12 @@ function VisitItem(props: {
           <p className="text-sm text-ink-muted">Pas encore de compte rendu pour cette visite.</p>
         )}
 
+        {item.medicalDocuments.length > 0 && (
+          <section aria-label="Ordonnances et certificats de la consultation">
+            <MedicalDocumentsList documents={item.medicalDocuments} patientId={props.patientId} timezone={tz} readOnly={readOnly} />
+          </section>
+        )}
+
         {item.documents.length > 0 && <AttachedDocuments documents={item.documents} />}
 
         {!readOnly && (
@@ -184,9 +207,15 @@ function VisitItem(props: {
               </Button>
             )}
             {consultation && (
+              <Button size="sm" variant="secondary" onClick={props.onWriteDocument}>
+                <FilePen className="size-3.5" aria-hidden />
+                Rédiger une ordonnance ou un certificat
+              </Button>
+            )}
+            {consultation && (
               <Button size="sm" variant="secondary" onClick={props.onAttach}>
                 <Paperclip className="size-3.5" aria-hidden />
-                Joindre un document (ordonnance, bilan…)
+                Joindre un fichier (bilan, scan…)
               </Button>
             )}
           </div>

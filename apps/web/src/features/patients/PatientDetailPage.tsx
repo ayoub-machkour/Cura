@@ -40,6 +40,7 @@ import { FamilyCard } from './FamilyCard';
 import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/ScheduleDialog';
 import { DocumentsCard } from '@/features/documents/DocumentsCard';
 import { ConsultationsCard } from '@/features/consultations/ConsultationsCard';
+import { MedicalDocumentsCard } from '@/features/medical-documents/MedicalDocumentsList';
 import { HealthProfileCard } from './HealthProfileCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
@@ -113,7 +114,8 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
         <>
           <MedicalProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
           <HealthProfileCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
-          <ConsultationsCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
+          <ConsultationsCard patient={patient} timezone={tz} readOnly={user.role === 'intern'} />
+          <MedicalDocumentsCard patient={patient} timezone={tz} readOnly={user.role === 'intern'} />
           <DocumentsCard patientId={patient.id} timezone={tz} readOnly={user.role === 'intern'} />
         </>
       )}

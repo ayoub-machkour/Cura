@@ -21,6 +21,7 @@ export * from "./schemas/records";
 export * from "./schemas/reminders";
 export * from "./schemas/push";
 export * from "./format/dates";
+export * from "./format/medical-documents";
 export * from "./format/phone";
 export * from "./format/directions";
 export * from "./forms";
