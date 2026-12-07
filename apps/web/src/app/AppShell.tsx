@@ -1,7 +1,9 @@
 import { formatBirthDate } from '@cura/shared';
 import { KeyRound, LogOut } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { X } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
 import { Select } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { ChangePasswordForm } from '@/features/auth/ChangePassword';
@@ -64,6 +66,11 @@ function Shell() {
   const auth = useText(authText);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const nav = navigationFor(user);
+  // Juste après la connexion : bienvenue et merci, jusqu'à ce que la personne ferme le message.
+  const location = useLocation();
+  const [welcome, setWelcome] = useState(() => Boolean((location.state as { welcome?: boolean } | null)?.welcome));
+  const evening = new Date().getHours() >= 18;
+  const greetName = user.role === 'doctor' && user.lastName ? `Dr ${user.lastName}` : (user.firstName ?? staffName(user) ?? user.email);
   return (
     <DoctorProvider>
       <RealtimeProvider>
@@ -138,6 +145,21 @@ function Shell() {
                 <NotificationsMenu />
               </header>
               <main className="flex-1 p-6">
+                {welcome && (
+                  <Alert tone="success" title={t.welcomeTitle(greetName, evening)} className="mx-auto mb-6 max-w-6xl">
+                    <div className="flex items-start justify-between gap-3">
+                      <p>{t.welcomeThanks(evening)}</p>
+                      <button
+                        type="button"
+                        onClick={() => setWelcome(false)}
+                        className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-surface-muted"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                        {t.welcomeClose}
+                      </button>
+                    </div>
+                  </Alert>
+                )}
                 <Outlet />
               </main>
             </div>

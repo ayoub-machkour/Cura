@@ -53,6 +53,18 @@ export const canSee = (item: NavItem, user: StaffUser) =>
 
 export const navigationFor = (user: StaffUser) => NAVIGATION.filter((item) => canSee(item, user));
 
+/**
+ * Page ouverte après la connexion : celle demandée avant (lien, session expirée), si la personne
+ * qui se connecte a le droit de l'ouvrir. Sinon la file d'attente : sur un poste partagé, la page
+ * laissée par le médecin (« Équipe ») ne doit pas accueillir la secrétaire par « Accès réservé ».
+ */
+export function landingFor(user: StaffUser, from: string): string {
+  const path = from.split(/[?#]/)[0]!;
+  if (path === '/' || path === '') return '/file';
+  const item = NAVIGATION.find((i) => path === i.path || path.startsWith(`${i.path}/`));
+  return item && canSee(item, user) ? from : '/file';
+}
+
 export const ROLE_LABELS: Record<StaffRole, string> = {
   doctor: 'Médecin',
   secretary: 'Secrétariat',

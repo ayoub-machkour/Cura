@@ -44,6 +44,33 @@ describe('connexion du personnel', () => {
     expect(router.state.location.pathname).toBe('/patients');
   });
 
+  it('poste partagé : page du médecin interdite à la secrétaire → file d’attente, avec bienvenue et merci', async () => {
+    let loggedIn = false;
+    const salma = { ...USERS.secretary, firstName: 'Salma', lastName: 'Idrissi' };
+    // Le médecin a quitté le poste sur « Équipe » : la session expirée a mémorisé cette page.
+    const { user, router } = renderApp('/equipe', {
+      handlers: [
+        http.get(api('/auth/me'), () =>
+          loggedIn ? HttpResponse.json(salma) : HttpResponse.json({ code: 'UNAUTHENTICATED', message: '' }, { status: 401 }),
+        ),
+        http.post(api('/auth/login'), () => {
+          loggedIn = true;
+          return HttpResponse.json({ user: salma, csrfToken: 'csrf' });
+        }),
+      ],
+    });
+    await user.type(await screen.findByLabelText(/^Email/), 'accueil@cabinet.ma');
+    await user.type(screen.getByLabelText(/^Mot de passe/), 'mot-de-passe-solide');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    expect(await screen.findByText(/^(Bonjour|Bonsoir) Salma, bienvenue sur Cura !$/)).toBeInTheDocument();
+    expect(screen.getByText(/Merci pour tout ce que vous faites pour les patients du cabinet/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/file');
+    expect(screen.queryByText('Accès réservé')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fermer ce message' }));
+    expect(screen.queryByText(/bienvenue sur Cura/)).not.toBeInTheDocument();
+  });
+
   it('identifiants refusés → message de l’API, rien d’autre', async () => {
     const { user } = renderApp('/connexion', {
       handlers: [

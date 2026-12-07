@@ -25,6 +25,10 @@ export const commonText = localized(
     staleVersion: 'Ce rendez-vous vient d’être modifié par un collègue. La liste a été actualisée : vérifiez puis recommencez.',
     actionFailed: 'Action impossible',
     restricted: 'Accès réservé',
+    welcomeTitle: (name: string, evening: boolean) => `${evening ? 'Bonsoir' : 'Bonjour'} ${name}, bienvenue sur Cura !`,
+    welcomeThanks: (evening: boolean) =>
+      `Merci pour tout ce que vous faites pour les patients du cabinet. ${evening ? 'Bonne soirée !' : 'Bonne journée !'}`,
+    welcomeClose: 'Fermer ce message',
     restrictedDetail: 'Votre rôle ou votre accès ne permet pas d’ouvrir cette page.',
     // Cadre
     mainNavigation: 'Navigation principale',
@@ -74,6 +78,9 @@ export const commonText = localized(
     staleVersion: 'شي حد من الزملاء يالاه بدّل هاد الموعد. اللائحة تحدّثات: شوف وعاود.',
     actionFailed: 'ماقدرناش ندير هاد العملية',
     restricted: 'الدخول ممنوع',
+    welcomeTitle: (name, evening) => `${evening ? 'مساء الخير' : 'صباح الخير'} \u2068${name}\u2069، مرحبا بيك ف \u2068Cura\u2069!`,
+    welcomeThanks: (evening) => `شكرا على كلشي اللي كدير للمرضى ديال العيادة. ${evening ? 'مساء سعيد!' : 'نهارك مبروك!'}`,
+    welcomeClose: 'سد هاد الميساج',
     restrictedDetail: 'الدور ديالك ماكيسمحش ليك تحل هاد الصفحة.',
     mainNavigation: 'القائمة الرئيسية',
     signOut: 'خروج',

@@ -4,7 +4,8 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { CheckboxField, Form, PasswordField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { isStaff, useLogin, useResendLoginCode, useSession, useVerifyLoginCode } from './session';
+import { isStaff, type StaffUser, useLogin, useResendLoginCode, useSession, useVerifyLoginCode } from './session';
+import { landingFor } from '@/app/navigation';
 import { LocaleProvider, useText } from '@/i18n';
 import { Alert } from '@/components/ui/alert';
 import { errorMessage } from '@/components/ui/feedback';
@@ -32,9 +33,11 @@ function Login() {
   const setup = useSetupStatus();
   const form = useZodForm(LoginRequest, { defaultValues: { email: installedEmail ?? '', password: '' } });
   const [challenge, setChallenge] = useState<LoginCodeChallenge | null>(null);
-  const done = () => void navigate(from, { replace: true });
+  // Message de bienvenue sur la première page (voir AppShell).
+  const done = (user: StaffUser) => void navigate(landingFor(user, from), { replace: true, state: { welcome: true } });
 
-  if (isStaff(session.data) && !challenge) return <Navigate to={from} replace />;
+  // La session s'ouvre pendant la connexion : ce renvoi part souvent avant `done`, il porte donc aussi la bienvenue.
+  if (isStaff(session.data) && !challenge) return <Navigate to={landingFor(session.data, from)} replace state={{ welcome: true }} />;
   // Premier lancement : rien n'est installé, aucun compte n'existe encore.
   if (setup.data?.installed === false) return <Navigate to="/installation" replace />;
 
@@ -63,7 +66,7 @@ function Login() {
             onSubmit={async (values) => {
               const result = await login.mutateAsync(values);
               if ('challenge' in result) setChallenge(result.challenge);
-              else done();
+              else done(result.user);
             }}
           >
             <TextField name="email" label={t.email} type="email" autoComplete="username" autoFocus={!installedEmail} required />
@@ -89,7 +92,15 @@ function Login() {
 }
 
 /** Étape 2 : le code envoyé par email (personnel), et l'option « ordinateur de confiance ». */
-function CodeStep({ challenge, onDone, onRestart }: { challenge: LoginCodeChallenge; onDone: () => void; onRestart: () => void }) {
+function CodeStep({
+  challenge,
+  onDone,
+  onRestart,
+}: {
+  challenge: LoginCodeChallenge;
+  onDone: (user: StaffUser) => void;
+  onRestart: () => void;
+}) {
   const t = useText(authText);
   const verify = useVerifyLoginCode();
   const resend = useResendLoginCode();
@@ -108,8 +119,7 @@ function CodeStep({ challenge, onDone, onRestart }: { challenge: LoginCodeChalle
       <Form
         form={form}
         onSubmit={async (values) => {
-          await verify.mutateAsync(values);
-          onDone();
+          onDone(await verify.mutateAsync(values));
         }}
       >
         <TextField
