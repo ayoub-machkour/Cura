@@ -285,7 +285,8 @@ export function NumberField(props: BoundProps & Omit<ComponentProps<typeof Input
       {...props}
       type="number"
       inputMode="numeric"
-      rules={{ ...props.rules, setValueAs: (v: string) => (v === '' ? undefined : Number(v)) }}
+      // Valeur par défaut null (champ facultatif vide) : elle reste null, jamais Number(null) = 0.
+      rules={{ ...props.rules, setValueAs: (v: string | number | null | undefined) => (v === '' ? undefined : v == null ? v : Number(v)) }}
     />
   );
 }
