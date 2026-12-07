@@ -4,9 +4,10 @@ import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
 import { loadMedicationCatalog } from './catalog';
 
-/** Liste des médicaments (chargée une fois, gardée pour la session). */
-export function useMedicationCatalog() {
+/** Liste des médicaments (chargée une fois, gardée pour la session ; `enabled` : seulement si utile). */
+export function useMedicationCatalog(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['medications', 'catalog'],
     queryFn: loadMedicationCatalog,
     staleTime: Infinity,

@@ -145,6 +145,8 @@ const STOP = new Set([
   'PRODUIT',
   'PRODUITS',
   'ACIDE',
+  // « Anti-inflammatoires » : la famille est reconnue par son nom entier (CLASSES), pas par « anti ».
+  'ANTI',
 ]);
 
 export interface AllergyAlert {

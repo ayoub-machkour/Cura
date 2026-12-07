@@ -138,6 +138,54 @@ describe('profil médical', () => {
     await waitFor(() => expect(removed).toHaveBeenCalledOnce());
   });
 
+  it('médecin : suggestions pour écrire (abréviation, flèche du bas), texte libre toujours possible', async () => {
+    const added: Record<string, unknown>[] = [];
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.doctor,
+      handlers: handlers(
+        vi.fn(() => HttpResponse.json(PROFILE)),
+        [
+          http.post(api(`/patients/${AMINA.id}/health/entries`), async ({ request }) => {
+            const body = (await request.json()) as Record<string, unknown>;
+            added.push(body);
+            return HttpResponse.json(entry({ ...body, id: `cccccccc-0000-4000-8000-00000000001${added.length}` }), { status: 201 });
+          }),
+        ],
+      ),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un antécédent' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('combobox', { name: /^Intitulé/ }), 'hta');
+    expect(within(dialog).getByRole('option', { name: /Hypertension artérielle/ })).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(within(dialog).getByRole('combobox', { name: /^Intitulé/ })).toHaveValue('Hypertension artérielle');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // Sans mois ni année : « non précisé », accepté.
+    expect(added[0]).toEqual({
+      kind: 'condition',
+      label: 'Hypertension artérielle',
+      year: null,
+      month: null,
+      status: 'active',
+      relative: null,
+      detail: null,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un vaccin' }));
+    dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('combobox', { name: /^Intitulé/ });
+    await user.click(field);
+    await user.keyboard('{ArrowDown}');
+    expect(within(dialog).getByRole('option', { name: /BCG/ })).toBeInTheDocument();
+    await user.type(field, 'vaccin du cabinet');
+    // Rien dans la liste ne correspond : elle se ferme, le texte tapé reste.
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(added[1]).toMatchObject({ kind: 'vaccine', label: 'vaccin du cabinet' });
+  });
+
   it('profil vide : les rubriques à remplir sont affichées, avec un bouton qui dit quoi saisir', async () => {
     const empty = { ...PROFILE, bloodType: null, emergencyContactName: null, emergencyContactPhone: null, notes: null, updatedAt: null };
     const { user } = renderApp(`/patients/${AMINA.id}`, { user: USERS.doctor, handlers: handlers(vi.fn(() => HttpResponse.json(empty))) });

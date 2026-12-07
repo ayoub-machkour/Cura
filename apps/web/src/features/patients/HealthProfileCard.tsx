@@ -18,7 +18,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Lock, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Form, FormError, NumberField, SelectField, TextareaField, TextField, useZodForm } from '@/components/form/form';
+import { Form, FormError, NumberField, SelectField, TextareaField, useZodForm } from '@/components/form/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -26,6 +26,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { ErrorState, Spinner } from '@/components/ui/feedback';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
+import { HealthLabelField } from './HealthLabelField';
 
 /** Ordre de lecture pour le médecin : ce qui peut mettre en danger d'abord. */
 const SECTIONS: readonly HealthEntryKind[] = ['allergy', 'condition', 'medication', 'surgery', 'family_history', 'vaccine'];
@@ -36,8 +37,9 @@ const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
   value: String(i + 1),
   label: new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, i, 15))),
 }));
-const emptyToNull = { setValueAs: (v: string) => (v === '' ? null : v) };
-const monthOrNull = { setValueAs: (v: string) => (v === '' ? null : Number(v)) };
+// Le formulaire part de null (non précisé) : '' comme null restent null, jamais Number(null) = 0.
+const emptyToNull = { setValueAs: (v: string | null) => (v === '' || v == null ? null : v) };
+const monthOrNull = { setValueAs: (v: string | number | null) => (v === '' || v == null ? null : Number(v)) };
 
 /**
  * Profil santé renseigné par le patient (application) ou le médecin : antécédents, traitements,
@@ -227,7 +229,7 @@ function EntryForm({ patientId, kind, onDone }: { patientId: string; kind: Healt
       }}
     >
       <FormError />
-      <TextField name="label" label="Intitulé" required autoComplete="off" />
+      <HealthLabelField kind={kind} />
       {kind === 'condition' && <SelectField name="status" label="État actuel" options={STATUS_OPTIONS} rules={emptyToNull} />}
       {kind === 'family_history' && (
         <SelectField name="relative" label="Membre de la famille" options={RELATIVE_OPTIONS} placeholder="Choisir" rules={emptyToNull} />
