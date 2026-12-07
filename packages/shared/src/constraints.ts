@@ -346,6 +346,7 @@ export const CABINET_NOTIFICATION_KINDS = [
   "confirmed_by_patient",
   "document_added_by_patient",
   "family_member_added",
+  "rescheduled_by_patient",
 ] as const;
 export const PATIENT_NOTIFICATION_KINDS = [
   "booked_by_cabinet",
@@ -354,6 +355,7 @@ export const PATIENT_NOTIFICATION_KINDS = [
   "confirmed_by_cabinet",
   "document_added_by_cabinet",
   "waitlist_offer",
+  "rescheduled_by_cabinet",
 ] as const;
 /**
  * Notifications de documents : une donnée de SANTÉ (la catégorie du document). Au cabinet, seuls
@@ -457,6 +459,7 @@ export const ACTIVITY_ACTIONS = [
   "appointment.no_show",
   "appointment.confirmed",
   "appointment.walk_in",
+  "appointment.rescheduled",
   "care.created",
   "care.updated",
   "invitation.created",
@@ -491,6 +494,7 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "appointment.no_show": "Patient déclaré absent",
   "appointment.confirmed": "Présence confirmée",
   "appointment.walk_in": "Patient sans rendez-vous enregistré",
+  "appointment.rescheduled": "Rendez-vous déplacé",
   "care.created": "Soin ajouté",
   "care.updated": "Soin ou tarif modifié",
   "invitation.created": "Code d’application généré",

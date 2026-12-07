@@ -19,6 +19,7 @@ export type VisitPushEvent =
   | 'announced_delay'
   | 'cancelled_by_patient'
   | 'cancelled_by_cabinet'
+  | 'rescheduled_by_cabinet'
   | 'missed';
 
 interface VisitPushInput {
@@ -71,6 +72,10 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       title: 'Rendez-vous annulé',
       body: `${i.patientFirstName}, votre rendez-vous ${when(i, 'fr')} chez Dr ${i.doctorLastName} est bien annulé. Prenez soin de vous ; nous restons là si besoin.`,
     }),
+    rescheduled_by_cabinet: (i) => ({
+      title: 'Rendez-vous déplacé par le cabinet',
+      body: `${i.patientFirstName}, le cabinet a déplacé votre rendez-vous : nouveau rendez-vous ${when(i, 'fr')} chez le Dr ${i.doctorLastName}. Merci de confirmer votre présence dans l’application, ou d’appeler le cabinet si l’heure ne vous convient pas.`,
+    }),
     cancelled_by_cabinet: (i) => ({
       title: 'Rendez-vous annulé par le cabinet',
       body: `${i.patientFirstName}, le cabinet du Dr ${i.doctorLastName} a dû annuler votre rendez-vous ${when(i, 'fr')}. Toutes nos excuses. Vous pouvez reprendre rendez-vous dans l’application. Bonne santé !`,
@@ -102,6 +107,10 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       title: 'الموعد تلغى',
       body: `${i.patientFirstName}، الموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName} تلغى. الله يعطيك الصحة، وحنا ديما هنا إلا احتاجيتي.`,
     }),
+    rescheduled_by_cabinet: (i) => ({
+      title: 'العيادة بدّلات الموعد',
+      body: `${i.patientFirstName}، العيادة بدّلات الموعد ديالك: الموعد الجديد ${when(i, 'ar')} عند الدكتور ${i.doctorLastName}. أكّد الحضور ديالك فالتطبيق، ولا عيّط للعيادة إلا الوقت ما ناسبكش.`,
+    }),
     cancelled_by_cabinet: (i) => ({
       title: 'العيادة لغات الموعد',
       body: `${i.patientFirstName}، العيادة ديال الدكتور ${i.doctorLastName} اضطرات تلغي الموعد ديالك ${when(i, 'ar')}. سمح لينا. تقدر تاخد موعد جديد من التطبيق. الله يعطيك الصحة!`,
@@ -121,6 +130,7 @@ const DATA_TYPE = {
   announced_delay: 'doctor_late',
   cancelled_by_patient: 'appointment_cancelled',
   cancelled_by_cabinet: 'appointment_cancelled',
+  rescheduled_by_cabinet: 'appointment_rescheduled',
   missed: 'visit_missed',
 } as const;
 

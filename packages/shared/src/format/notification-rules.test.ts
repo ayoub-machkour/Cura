@@ -82,4 +82,26 @@ describe("deriveNotification : qui est prévenu de quoi", () => {
     ).toBeNull();
     expect(deriveNotification("appointment.booked", ev({}))).toBeNull();
   });
+
+  it("déplacement : « déplacé » à l'autre partie, jamais « annulé » pour l'ancien", () => {
+    const from = "00000000-0000-4000-8000-000000000009";
+    expect(
+      deriveNotification(
+        "appointment.booked",
+        ev({ actor: "patient", rescheduledFromId: from }),
+      ),
+    ).toEqual({ audience: "cabinet", kind: "rescheduled_by_patient" });
+    expect(
+      deriveNotification(
+        "appointment.booked",
+        ev({ actor: "cabinet", rescheduledFromId: from }),
+      ),
+    ).toEqual({ audience: "patient", kind: "rescheduled_by_cabinet" });
+    expect(
+      deriveNotification(
+        "appointment.cancelled",
+        ev({ actor: "cabinet", rescheduledToId: from }),
+      ),
+    ).toBeNull();
+  });
 });

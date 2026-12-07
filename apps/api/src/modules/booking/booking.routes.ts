@@ -11,6 +11,7 @@ import {
   ListAgendaQuery,
   ListMyAppointmentsQuery,
   ListPatientAppointmentsQuery,
+  RescheduleAppointmentRequest,
   SlotHoldResponse,
   SlotParams,
   SlotUnavailableResponse,
@@ -58,6 +59,17 @@ export const bookingRoutes =
         response: { 200: AppointmentDto, ...errors },
       },
     }, async (req) => service.cancel(req.params.id, principalOf(req), req.body?.reason));
+
+    app.post('/appointments/:id/reschedule', {
+      onRequest: [app.authenticate, app.authorize('patient', 'secretary', 'doctor')],
+      schema: {
+        tags: ['appointments'],
+        summary: 'Déplacer un rendez-vous vers un autre créneau du même médecin (nouveau pris et ancien libéré ensemble ; 409 + alternatives)',
+        params: IdParams,
+        body: RescheduleAppointmentRequest,
+        response: { 200: AppointmentDto, 409: SlotUnavailableResponse.or(ErrorResponse), ...errors },
+      },
+    }, async (req) => (await service.reschedule(req.params.id, principalOf(req), req.body)).appointment);
 
     app.get('/appointments/me', {
       onRequest: [app.authenticate, app.authorize('patient')],

@@ -19,6 +19,15 @@ export function deriveNotification(
 ): DerivedNotification | null {
   const confirmed =
     eventType === "appointment.status_changed" && data.status === "confirmed";
+  // Déplacement : l'ancien rendez-vous s'annule sans prévenir, le nouveau dit « déplacé ».
+  if (eventType === "appointment.cancelled" && data.rescheduledToId)
+    return null;
+  if (eventType === "appointment.booked" && data.rescheduledFromId) {
+    if (data.actor === "patient")
+      return { audience: "cabinet", kind: "rescheduled_by_patient" };
+    if (data.actor === "cabinet")
+      return { audience: "patient", kind: "rescheduled_by_cabinet" };
+  }
   if (data.actor === "patient") {
     if (eventType === "appointment.booked")
       return { audience: "cabinet", kind: "booked_online" };

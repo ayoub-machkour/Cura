@@ -31,6 +31,19 @@ export const BookAppointmentRequest = z.object({
 });
 export type BookAppointmentRequest = z.infer<typeof BookAppointmentRequest>;
 
+/**
+ * Déplacer un rendez-vous vers un autre créneau du même médecin, en un seul geste : le nouveau
+ * est pris et l'ancien libéré ensemble (jamais l'un sans l'autre). Même soin, même note.
+ */
+export const RescheduleAppointmentRequest = z.object({
+  slotId: Uuid,
+  idempotencyKey: Uuid,
+  holdToken: z.string().min(16).max(128).optional(),
+});
+export type RescheduleAppointmentRequest = z.infer<
+  typeof RescheduleAppointmentRequest
+>;
+
 export const HoldSlotRequest = z.object({ appointmentTypeId: Uuid });
 export const SlotParams = z.object({ slotId: Uuid });
 

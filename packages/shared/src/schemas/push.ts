@@ -60,6 +60,7 @@ export const VisitPushData = z.object({
     "visit_completed",
     "doctor_delayed",
     "appointment_cancelled",
+    "appointment_rescheduled",
     "visit_missed",
     "doctor_late",
   ]),

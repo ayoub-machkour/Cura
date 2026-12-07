@@ -44,6 +44,9 @@ export type EventActor = z.infer<typeof EventActor>;
 export const AppointmentEventData = AppointmentDto.extend({
   previousStatus: AppointmentStatus.nullable().optional(),
   actor: EventActor.optional(),
+  /** Déplacement : rendez-vous remplacé (sur le nouveau) / remplaçant (sur l'ancien). */
+  rescheduledFromId: z.uuid().optional(),
+  rescheduledToId: z.uuid().optional(),
 });
 export type AppointmentEventData = z.infer<typeof AppointmentEventData>;
 

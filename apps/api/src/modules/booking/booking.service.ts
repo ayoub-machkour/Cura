@@ -148,7 +148,7 @@ export class BookingService {
   }
 
   async book(cmd: BookCommand): Promise<BookingResult> {
-    const { tx, appointments, slots, types, config } = this.deps;
+    const { tx, appointments, config } = this.deps;
 
     // 0. Idempotence : le client a peut-être déjà réussi puis perdu la réponse.
     const previous = await appointments.findByIdempotencyKey(cmd.patientId, cmd.idempotencyKey);
@@ -161,38 +161,7 @@ export class BookingService {
     try {
       const created = await tx.run(
         async (db) => {
-          const slot = await slots.lockForBooking(cmd.slotId, db); // ⟵ point de sérialisation
-          // Retiré à l'instant par le cabinet : même réponse qu'une place prise (alternatives proposées).
-          if (!slot) throw new SlotUnavailableError(cmd.slotId, 'REMOVED');
-          if (slot.status !== 'open') throw new SlotUnavailableError(slot.id, 'BLOCKED');
-          if (cmd.source === 'mobile') {
-            if (!slot.onlineBookable) throw new SlotUnavailableError(slot.id, 'NOT_ONLINE_BOOKABLE');
-            if (slot.startsAt < this.earliestOnlineStart()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
-          }
-          if (slot.startsAt <= this.deps.clock.now()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
-          if (await this.deps.closures?.isClosed(slot.doctorId, slot.startsAt, db)) {
-            throw new BusinessRuleError('PRACTICE_CLOSED', 'Le cabinet est fermé ce jour-là (jour férié ou congé). Choisissez un autre jour.');
-          }
-
-          const type = await types.findById(cmd.appointmentTypeId, db);
-          if (!type || !type.isActive) throw new NotFoundError('Motif');
-          if (type.doctorId !== null && type.doctorId !== slot.doctorId) {
-            throw new BusinessRuleError('TYPE_NOT_OFFERED', 'Ce soin n’est pas proposé par ce médecin. Choisissez un soin de sa liste.');
-          }
-          if (cmd.source === 'mobile' && !type.bookableOnline) {
-            throw new BusinessRuleError('TYPE_NOT_BOOKABLE_ONLINE', 'Ce motif ne peut pas être réservé en ligne.');
-          }
-          const slotMinutes = (slot.endsAt.getTime() - slot.startsAt.getTime()) / 60_000;
-          if (type.durationMinutes > slotMinutes) {
-            throw new BusinessRuleError('TYPE_TOO_LONG', 'La durée de ce motif dépasse celle du créneau.');
-          }
-
-          // Verrou acquis : ce contrôle voit l'état réellement commité.
-          if (await slots.hasActiveAppointment(slot.id, db)) throw new SlotUnavailableError(slot.id, 'ALREADY_BOOKED');
-          // Place proposée à un inscrit de la liste d'attente : à lui seul en ligne (le cabinet garde la main).
-          if (cmd.source === 'mobile' && (await this.deps.waitlist.isOfferedToOthers(slot.id, cmd.patientId, db))) {
-            throw new SlotUnavailableError(slot.id, 'HELD_BY_OTHER');
-          }
+          const { slot, type } = await this.checkSlot(cmd, db);
 
           const patient = await appointments.lockPatient(cmd.patientId, db);
           if (!patient) throw new NotFoundError('Patient');
@@ -265,6 +234,47 @@ export class BookingService {
     }
   }
 
+  /**
+   * Créneau et soin vérifiés sous verrou (le créneau reste verrouillé jusqu'à la fin de la
+   * transaction) : ouvert, à venir, hors fermeture, soin proposé, durée suffisante, libre.
+   */
+  private async checkSlot(cmd: BookCommand, db: Db) {
+    const { slots, types } = this.deps;
+    const slot = await slots.lockForBooking(cmd.slotId, db); // ⟵ point de sérialisation
+    // Retiré à l'instant par le cabinet : même réponse qu'une place prise (alternatives proposées).
+    if (!slot) throw new SlotUnavailableError(cmd.slotId, 'REMOVED');
+    if (slot.status !== 'open') throw new SlotUnavailableError(slot.id, 'BLOCKED');
+    if (cmd.source === 'mobile') {
+      if (!slot.onlineBookable) throw new SlotUnavailableError(slot.id, 'NOT_ONLINE_BOOKABLE');
+      if (slot.startsAt < this.earliestOnlineStart()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
+    }
+    if (slot.startsAt <= this.deps.clock.now()) throw new SlotUnavailableError(slot.id, 'TOO_LATE');
+    if (await this.deps.closures?.isClosed(slot.doctorId, slot.startsAt, db)) {
+      throw new BusinessRuleError('PRACTICE_CLOSED', 'Le cabinet est fermé ce jour-là (jour férié ou congé). Choisissez un autre jour.');
+    }
+
+    const type = await types.findById(cmd.appointmentTypeId, db);
+    if (!type || !type.isActive) throw new NotFoundError('Motif');
+    if (type.doctorId !== null && type.doctorId !== slot.doctorId) {
+      throw new BusinessRuleError('TYPE_NOT_OFFERED', 'Ce soin n’est pas proposé par ce médecin. Choisissez un soin de sa liste.');
+    }
+    if (cmd.source === 'mobile' && !type.bookableOnline) {
+      throw new BusinessRuleError('TYPE_NOT_BOOKABLE_ONLINE', 'Ce motif ne peut pas être réservé en ligne.');
+    }
+    const slotMinutes = (slot.endsAt.getTime() - slot.startsAt.getTime()) / 60_000;
+    if (type.durationMinutes > slotMinutes) {
+      throw new BusinessRuleError('TYPE_TOO_LONG', 'La durée de ce motif dépasse celle du créneau.');
+    }
+
+    // Verrou acquis : ce contrôle voit l'état réellement commité.
+    if (await slots.hasActiveAppointment(slot.id, db)) throw new SlotUnavailableError(slot.id, 'ALREADY_BOOKED');
+    // Place proposée à un inscrit de la liste d'attente : à lui seul en ligne (le cabinet garde la main).
+    if (cmd.source === 'mobile' && (await this.deps.waitlist.isOfferedToOthers(slot.id, cmd.patientId, db))) {
+      throw new SlotUnavailableError(slot.id, 'HELD_BY_OTHER');
+    }
+    return { slot, type };
+  }
+
   /** Pré-réservation posée quand le patient touche un créneau dans l'app. */
   async hold(slotId: string, appointmentTypeId: string, ownerUserId: string): Promise<SlotHoldResponse> {
     const slot = await this.deps.slots.findById(slotId);
@@ -326,6 +336,122 @@ export class BookingService {
     }
     logger.info({ event: 'appointment.cancelled', appointmentId, actorId: principal.sub, role: principal.role }, 'appointment cancelled');
     return toAppointmentDto(cancelled);
+  }
+
+  /**
+   * Déplacer un rendez-vous vers un autre créneau du MÊME médecin, en une transaction : l'ancien
+   * est annulé (« déplacé ») et le nouveau pris, jamais l'un sans l'autre. Même soin, même note,
+   * même suite de consultation. Le patient le fait depuis l'application (créneaux ouverts en
+   * ligne), le cabinet depuis l'agenda ou le dossier. Rejouable (clé d'idempotence).
+   */
+  async reschedule(
+    appointmentId: string,
+    principal: AuthPrincipal,
+    body: { slotId: string; idempotencyKey: string; holdToken?: string },
+  ): Promise<BookingResult> {
+    const { tx, appointments, clock, config } = this.deps;
+    const current = await appointments.findById(appointmentId);
+    if (!current || !(await this.deps.access.canActOnAppointment(principal, current))) throw new NotFoundError('Rendez-vous');
+    const isPatient = principal.role === 'patient';
+    const cmd: BookCommand = {
+      patientId: current.patientId,
+      slotId: body.slotId,
+      appointmentTypeId: current.appointmentTypeId,
+      idempotencyKey: body.idempotencyKey,
+      holdToken: body.holdToken,
+      source: isPatient ? 'mobile' : 'desk',
+      actorUserId: principal.sub,
+      actor: { sub: principal.sub, role: principal.role, rep: principal.rep },
+    };
+    const previous = await appointments.findByIdempotencyKey(cmd.patientId, cmd.idempotencyKey);
+    if (previous) return { appointment: toAppointmentDto(previous), replayed: true };
+    await this.assertNotHeldByAnotherPatient(cmd);
+
+    try {
+      const moved = await tx.run(
+        async (db) => {
+          const old = await appointments.lockById(appointmentId, db);
+          if (!old) throw new NotFoundError('Rendez-vous');
+          if (!CANCELLABLE_BY_PATIENT.has(old.status)) {
+            throw new BusinessRuleError('NOT_RESCHEDULABLE', 'Seul un rendez-vous à venir, où le patient n’est pas encore arrivé, peut être déplacé.');
+          }
+          if (old.startsAt <= clock.now()) throw new BusinessRuleError('NOT_RESCHEDULABLE', 'Un rendez-vous passé ne peut pas être déplacé.');
+          if (old.slotId === cmd.slotId) throw new BusinessRuleError('SAME_SLOT', 'Choisissez un autre créneau que celui du rendez-vous actuel.');
+
+          const { slot, type } = await this.checkSlot(cmd, db);
+          if (slot.doctorId !== old.doctorId) {
+            throw new BusinessRuleError('OTHER_DOCTOR', 'Un rendez-vous se déplace chez le même médecin. Pour un autre médecin, annulez puis réservez.');
+          }
+
+          // 1. L'ancien est libéré d'abord (le patient ne peut pas avoir deux rendez-vous qui se chevauchent).
+          const cancelled = await appointments.markCancelled(old.id, 'Rendez-vous déplacé', db);
+          await appointments.insertStatusChange({ appointmentId: old.id, from: old.status, to: 'cancelled', actorUserId: principal.sub }, db);
+          await this.deps.reminders.cancelPending(old.id, db);
+
+          // 2. Le nouveau, avec le même soin et la même note.
+          const created = await appointments.insert(
+            {
+              doctorId: slot.doctorId,
+              patientId: old.patientId,
+              appointmentTypeId: type.id,
+              slotId: slot.id,
+              startsAt: slot.startsAt,
+              endsAt: slot.endsAt,
+              source: cmd.source,
+              idempotencyKey: cmd.idempotencyKey,
+              note: (await appointments.noteOf(old.id, db)) ?? undefined,
+              followUpOfId: old.followUpOfId ?? undefined,
+              rescheduledFromId: old.id,
+              // Choisi par le patient : confirmé. Déplacé par le cabinet : le patient reconfirme la nouvelle heure.
+              status: isPatient ? 'confirmed' : 'scheduled',
+            },
+            db,
+          );
+          await appointments.insertStatusChange({ appointmentId: created.id, from: null, to: created.status, actorUserId: principal.sub }, db);
+          await this.deps.activity.record(principal, 'appointment.rescheduled', { patientId: old.patientId, subjectId: created.id }, db);
+          await this.deps.reminders.schedule(created.id, created.startsAt, clock.now(), db);
+          await this.deps.waitlist.onBooked(old.patientId, slot.doctorId, slot.id, slot.startsAt, db);
+
+          const actor = isPatient ? 'patient' : 'cabinet';
+          await appointments.insertOutboxEvent(
+            {
+              aggregateType: 'appointment',
+              aggregateId: old.id,
+              eventType: 'appointment.cancelled',
+              payload: { ...toAppointmentDto(cancelled), previousStatus: old.status, actor, rescheduledToId: created.id },
+            },
+            db,
+          );
+          await appointments.insertOutboxEvent(
+            {
+              aggregateType: 'appointment',
+              aggregateId: created.id,
+              eventType: 'appointment.booked',
+              payload: { ...toAppointmentDto(created), actor, rescheduledFromId: old.id },
+            },
+            db,
+          );
+          // Place libérée : proposée au prochain inscrit de la liste d'attente.
+          const offer =
+            cancelled.slotId && !(await this.deps.closures?.isClosed(cancelled.doctorId, cancelled.startsAt, db))
+              ? await this.deps.waitlist.onSlotFreed(cancelled.slotId, db)
+              : null;
+          return { created, offer };
+        },
+        { lockTimeoutMs: config.lockTimeoutMs },
+      );
+
+      if (moved.offer) await this.deps.waitlist.notify(moved.offer);
+      await this.releaseHoldQuietly(cmd);
+      if (!isPatient) void this.deps.notifier?.notify(moved.created.id, 'rescheduled_by_cabinet');
+      this.deps.logger.info(
+        { event: 'appointment.rescheduled', fromId: appointmentId, appointmentId: moved.created.id, actorId: principal.sub, role: principal.role },
+        'appointment rescheduled',
+      );
+      return { appointment: toAppointmentDto(moved.created), replayed: false };
+    } catch (err) {
+      return this.recover(err, cmd);
+    }
   }
 
   /** RDV du titulaire ET de ses proches (ou d'un seul membre avec ?patientId=). */

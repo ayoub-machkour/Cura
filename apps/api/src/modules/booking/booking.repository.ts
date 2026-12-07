@@ -51,6 +51,8 @@ export interface NewAppointment {
   idempotencyKey: string;
   note?: string;
   followUpOfId?: string;
+  /** Déplacement : rendez-vous remplacé. */
+  rescheduledFromId?: string;
   /** « confirmed » quand le patient a choisi lui-même son créneau : rien à reconfirmer. */
   status: 'scheduled' | 'confirmed';
 }
@@ -108,9 +110,9 @@ export class BookingRepository {
       const { rows } = await tx.query<AppointmentRecord>(
         `INSERT INTO appointments
            (doctor_id, patient_id, appointment_type_id, slot_id, starts_at, ends_at, source, idempotency_key, note, follow_up_of,
-            status, confirmed_at)
+            status, confirmed_at, rescheduled_from)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::appointment_status,
-                 CASE WHEN $11::appointment_status = 'confirmed' THEN now() END)
+                 CASE WHEN $11::appointment_status = 'confirmed' THEN now() END, $12)
          RETURNING ${COLUMNS}`,
         [
           input.doctorId,
@@ -124,6 +126,7 @@ export class BookingRepository {
           input.note ?? null,
           input.followUpOfId ?? null,
           input.status,
+          input.rescheduledFromId ?? null,
         ],
       );
       return rows[0]!;
@@ -185,6 +188,17 @@ export class BookingRepository {
       `SELECT ${COLUMNS} FROM appointments WHERE patient_id = $1 AND idempotency_key = $2`,
       [patientId, key],
     );
+    return rows[0] ?? null;
+  }
+
+  /** Note du cabinet d'un rendez-vous (reprise sur le rendez-vous déplacé). */
+  async noteOf(id: string, tx: Db): Promise<string | null> {
+    const { rows } = await tx.query<{ note: string | null }>(`SELECT note FROM appointments WHERE id = $1`, [id]);
+    return rows[0]?.note ?? null;
+  }
+
+  async findById(id: string): Promise<AppointmentRecord | null> {
+    const { rows } = await this.pool.query<AppointmentRecord>(`SELECT ${COLUMNS} FROM appointments WHERE id = $1`, [id]);
     return rows[0] ?? null;
   }
 
