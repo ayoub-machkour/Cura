@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { mergeAgenda, useDayAgenda } from './api';
 import { BookingDialog } from './BookingDialog';
 import { CancelDialog } from './CancelDialog';
+import { RescheduleDialog } from './RescheduleDialog';
 import { StatusFilterBar } from './StatusFilterBar';
 import { useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
@@ -37,6 +38,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
   const confirm = useVisitTransition(doctor.id);
   const [booking, setBooking] = useState<SlotDto | null>(null);
   const [cancelling, setCancelling] = useState<AgendaEntryDto | null>(null);
+  const [moving, setMoving] = useState<AgendaEntryDto | null>(null);
   const isPast = date < today;
 
   const error = appointments.error ?? slots.error;
@@ -97,6 +99,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
                   confirming={confirm.isPending && confirm.variables?.id === item.appointment.id}
                   onConfirm={() => confirm.mutate({ id: item.appointment.id, action: 'confirm', version: item.appointment.version })}
                   onCancel={() => setCancelling(item.appointment)}
+                  onMove={() => setMoving(item.appointment)}
                 />
               ),
             )}
@@ -106,6 +109,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
 
       <BookingDialog doctor={doctor} slot={booking} onClose={() => setBooking(null)} />
       <CancelDialog doctor={doctor} appointment={cancelling} onClose={() => setCancelling(null)} />
+      <RescheduleDialog doctor={doctor} appointment={moving} onClose={() => setMoving(null)} />
     </>
   );
 }
@@ -120,6 +124,7 @@ function AppointmentRow({
   confirming,
   onConfirm,
   onCancel,
+  onMove,
 }: {
   appointment: AgendaEntryDto;
   tz: string;
@@ -130,6 +135,7 @@ function AppointmentRow({
   confirming: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  onMove: () => void;
 }) {
   const t = useText(agendaText);
   const ta = useText(appointmentText);
@@ -168,6 +174,11 @@ function AppointmentRow({
         {canConfirm && (
           <Button size="sm" variant="secondary" loading={confirming} onClick={onConfirm}>
             {t.confirm}
+          </Button>
+        )}
+        {canCancel && a.slotId && (
+          <Button size="sm" variant="secondary" onClick={onMove} aria-label={t.moveOf(`${a.patientFirstName} ${a.patientLastName}`)}>
+            {t.move}
           </Button>
         )}
         {canCancel && (

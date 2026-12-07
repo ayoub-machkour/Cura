@@ -1,4 +1,12 @@
-import type { AgendaEntryDto, AppointmentDto, BookAppointmentRequest, DoctorDto, SlotDto, SlotUnavailableResponse } from '@cura/shared';
+import type {
+  AgendaEntryDto,
+  AppointmentDto,
+  BookAppointmentRequest,
+  RescheduleAppointmentRequest,
+  DoctorDto,
+  SlotDto,
+  SlotUnavailableResponse,
+} from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/client';
 import { fetchAllPages } from '@/lib/api/paginate';
@@ -90,6 +98,17 @@ export function useBookAppointment(doctorId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: BookAppointmentRequest) => api.post<AppointmentDto>('/appointments', body),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.doctor(doctorId) }),
+  });
+}
+
+/** Déplacer un rendez-vous vers un autre créneau du même médecin (ancien libéré dans la même transaction). */
+export function useRescheduleAppointment(doctorId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: RescheduleAppointmentRequest }) =>
+      api.post<AppointmentDto>(`/appointments/${id}/reschedule`, body),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.doctor(doctorId) }),
   });
 }

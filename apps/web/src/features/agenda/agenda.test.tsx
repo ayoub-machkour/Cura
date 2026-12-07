@@ -243,6 +243,43 @@ describe('agenda du jour', () => {
     await waitFor(() => expect(calls).toContainEqual({ path: `${BOOKED.id}/cancel`, body: { reason: 'Empêchement' } }));
   });
 
+  it('déplacer : un créneau libre du même médecin ; pris entre-temps, on en choisit un autre', async () => {
+    const bodies: { slotId: string; idempotencyKey: string }[] = [];
+    const { handlers } = agendaHandlers();
+    const { user } = renderApp(`/agenda?jour=${DAY}`, {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api(`/appointments/${BOOKED.id}/reschedule`), async ({ request }) => {
+          const body = (await request.json()) as { slotId: string; idempotencyKey: string };
+          bodies.push(body);
+          if (body.slotId === FREE_10.id)
+            return HttpResponse.json({ code: 'SLOT_UNAVAILABLE', message: 'Pris', alternatives: [] }, { status: 409 });
+          return HttpResponse.json({ ...BOOKED, id: 'c0000000-0000-4000-8000-000000000002', slotId: body.slotId });
+        }),
+        ...handlers,
+      ],
+    });
+    const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
+    await user.click(within(youssef).getByRole('button', { name: 'Déplacer le rendez-vous de Youssef Haddad' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Déplacer le rendez-vous' });
+    expect(within(dialog).getByText(/^Actuellement :/)).toHaveTextContent('09:00');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Déplacer à ce créneau' }));
+    expect(within(dialog).getByText('Choisissez un créneau.')).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+
+    const slots = await within(dialog).findByRole('region', { name: 'Créneaux libres' });
+    await user.click(within(slots).getByRole('button', { name: /10:00/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Déplacer à ce créneau' }));
+    expect(await within(dialog).findByText(/vient d’être pris/)).toBeInTheDocument();
+
+    await user.click(within(slots).getByRole('button', { name: /11:00/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Déplacer à ce créneau' }));
+    expect(await within(dialog).findByText('Rendez-vous déplacé')).toBeInTheDocument();
+    expect(bodies.map((b) => b.slotId)).toEqual([FREE_10.id, FREE_11.id]);
+    expect(bodies[1]!.idempotencyKey).not.toBe(bodies[0]!.idempotencyKey);
+  });
+
   it('médecin : consulte, réserve et confirme (sans secrétaire, il fait l’accueil)', async () => {
     const { handlers } = agendaHandlers();
     renderApp(`/agenda?jour=${DAY}`, { user: USERS.doctor, handlers });
@@ -257,6 +294,7 @@ describe('agenda du jour', () => {
     renderApp(`/agenda?jour=${past}`, { user: USERS.secretary, handlers });
     const youssef = await screen.findByRole('listitem', { name: 'Youssef Haddad' });
     expect(within(youssef).queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
+    expect(within(youssef).queryByRole('button', { name: /^Déplacer/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Réserver' })).not.toBeInTheDocument();
   });
 });

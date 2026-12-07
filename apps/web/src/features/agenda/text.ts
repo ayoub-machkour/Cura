@@ -65,6 +65,17 @@ export const agendaText = localized(
     reason: 'Motif',
     reasonHint: 'Facultatif, ex. « Empêchement, rappellera »',
     back: 'Retour',
+    // Déplacement
+    move: 'Déplacer',
+    moveOf: (name: string) => `Déplacer le rendez-vous de ${name}`,
+    moveTitle: 'Déplacer le rendez-vous',
+    moveCurrent: (when: string) => `Actuellement : ${when}`,
+    moveHint:
+      'Même médecin, même soin, même note. L’ancien créneau est libéré au même moment ; le patient est prévenu que son rendez-vous a été déplacé et confirme la nouvelle heure dans l’application.',
+    moveFrom: 'Créneaux libres à partir du',
+    moveSubmit: 'Déplacer à ce créneau',
+    moved: 'Rendez-vous déplacé',
+    movedDetail: (name: string, when: string) => `${name} est maintenant attendu(e) ${when}.`,
   },
   {
     title: 'الأجندة',
@@ -121,5 +132,15 @@ export const agendaText = localized(
     reason: 'السبب',
     reasonHint: 'ماشي ضروري، مثلا «عندو شغل، غادي يعاود يتصل»',
     back: 'رجوع',
+    move: 'بدّل الوقت',
+    moveOf: (name: string) => `بدّل وقت الموعد ديال ${name}`,
+    moveTitle: 'بدّل وقت الموعد',
+    moveCurrent: (when: string) => `دابا: ${when}`,
+    moveHint:
+      'نفس الطبيب، نفس الخدمة، نفس الملاحظة. الوقت القديم كيتحرر فنفس اللحظة؛ المريض كيتعلم بلي الموعد ديالو تبدل وكيأكد الوقت الجديد فالتطبيق.',
+    moveFrom: 'الأوقات الخاوية من نهار',
+    moveSubmit: 'بدّل لهاد الوقت',
+    moved: 'الموعد تبدل',
+    movedDetail: (name: string, when: string) => `${name} دابا عندو الموعد ${when}.`,
   },
 );
