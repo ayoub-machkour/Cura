@@ -1,4 +1,5 @@
 import {
+  Banknote,
   ChartColumn,
   CalendarClock,
   CalendarDays,
@@ -34,6 +35,7 @@ export const NAVIGATION = [
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },
+  { path: '/caisse', label: 'Caisse', icon: Banknote, roles: STAFF },
   { path: '/rapprochements', label: 'Dossiers à rapprocher', icon: GitMerge, roles: STAFF },
   { path: '/soins', label: 'Soins et tarifs', icon: Stethoscope, roles: ['doctor'] },
   { path: '/profil-medecin', label: 'Profil et cabinet', icon: IdCard, roles: ['doctor'], notForReplacement: true },

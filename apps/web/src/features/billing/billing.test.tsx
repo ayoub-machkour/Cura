@@ -1,0 +1,221 @@
+import type { CashDayDto, InvoiceDto, PatientDto } from '@cura/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { api, DOCTOR, page, USERS } from '@/test/fixtures';
+import { renderApp } from '@/test/render';
+
+const AMINA: PatientDto = {
+  id: 'bbbbbbbb-0000-4000-8000-000000000001',
+  firstName: 'Amina',
+  lastName: 'Amrani',
+  birthDate: '1990-04-12',
+  sex: 'F',
+  phone: '+212612345678',
+  email: null,
+  nationalId: null,
+  coverage: null,
+  createdAt: '2030-01-01T00:00:00Z',
+};
+const TYPE_ID = 'ffffffff-0000-4000-8000-000000000001';
+const APPT_ID = 'eeeeeeee-0000-4000-8000-000000000001';
+
+const DAY: CashDayDto = {
+  doctorId: DOCTOR.id,
+  date: '2030-03-12',
+  timezone: 'UTC',
+  currency: 'MAD',
+  collected: { totalCents: 45000, count: 2, byMethod: { cash: 30000, card: 15000, check: 0, transfer: 0 } },
+  billed: { count: 3, totalCents: 70000, dueCents: 25000, free: 1 },
+  toBill: [
+    {
+      appointmentId: APPT_ID,
+      patient: { id: AMINA.id, firstName: 'Amina', lastName: 'Amrani' },
+      startsAt: '2030-03-12T09:00:00Z',
+      status: 'completed',
+      appointmentTypeId: TYPE_ID,
+      typeLabel: 'Consultation',
+      priceCents: 25000,
+    },
+  ],
+  payments: [],
+};
+
+const INVOICE: InvoiceDto = {
+  id: 'abababab-0000-4000-8000-000000000001',
+  number: '2030-000007',
+  patient: { id: AMINA.id, firstName: 'Amina', lastName: 'Amrani' },
+  doctor: { id: DOCTOR.id, name: 'Karim Alaoui' },
+  appointment: null,
+  status: 'partially_paid',
+  currency: 'MAD',
+  totalCents: 40000,
+  paidCents: 10000,
+  dueCents: 30000,
+  isFree: false,
+  note: null,
+  issuedAt: '2030-03-10T10:00:00Z',
+  createdBy: 'Salma Idrissi',
+  items: [
+    { label: 'Consultation', quantity: 1, unitPriceCents: 25000, lineTotalCents: 25000 },
+    { label: 'ECG', quantity: 1, unitPriceCents: 15000, lineTotalCents: 15000 },
+  ],
+  payments: [
+    {
+      id: 'cdcdcdcd-0000-4000-8000-000000000001',
+      amountCents: 10000,
+      method: 'cash',
+      paidAt: '2030-03-10T10:05:00Z',
+      receivedBy: 'Salma Idrissi',
+      cancelled: null,
+      canCancel: true,
+    },
+  ],
+  voided: null,
+  canVoid: false,
+};
+
+const cashHandlers = (day: CashDayDto = DAY, outstanding: InvoiceDto[] = []) => [
+  http.get(api('/billing/day'), () => HttpResponse.json(day)),
+  http.get(api('/billing/outstanding'), () => HttpResponse.json(page(outstanding))),
+];
+const money = (s: string) => s.replace(/\s/g, ' ');
+
+describe('caisse du jour', () => {
+  it('résumé du jour, puis encaisser une visite payée en partie (reste suivi)', async () => {
+    let sent: unknown;
+    const { user } = renderApp('/caisse', {
+      user: USERS.secretary,
+      handlers: [
+        ...cashHandlers(),
+        http.post(api(`/patients/${AMINA.id}/invoices`), async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json({ ...INVOICE, appointment: { id: APPT_ID, startsAt: '2030-03-12T09:00:00Z' } }, { status: 201 });
+        }),
+      ],
+    });
+    expect(await screen.findByRole('heading', { name: 'Caisse', level: 1 })).toBeInTheDocument();
+    const tiles = await screen.findByRole('region', { name: 'Encaissé ce jour' });
+    expect(money(tiles.textContent!)).toContain('450,00 MAD');
+    expect(tiles.textContent).toContain('2 paiements');
+    expect(money(screen.getByText(/^Par moyen de paiement/).textContent!)).toContain('Espèces 300,00 MAD · Carte 150,00 MAD');
+
+    await user.click(screen.getByRole('button', { name: 'Encaisser la visite de Amina Amrani' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/^Acte ou soin 1/)).toHaveValue('Consultation');
+    expect(within(dialog).getByLabelText(/^Prix/)).toHaveValue('250,00');
+    await user.click(within(dialog).getByRole('radio', { name: 'Une partie' }));
+    await user.type(within(dialog).getByLabelText(/^Montant reçu/), '100');
+    expect(money(within(dialog).getByText(/^Restera à payer/).textContent!)).toBe('Restera à payer : 150,00 MAD');
+    await user.selectOptions(within(dialog).getByLabelText('Moyen de paiement'), 'Carte');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toEqual({
+      appointmentId: APPT_ID,
+      items: [{ label: 'Consultation', quantity: 1, unitPriceCents: 25000, appointmentTypeId: TYPE_ID }],
+      payment: { amountCents: 10000, method: 'card' },
+    });
+  });
+
+  it('visite gratuite : motif obligatoire, prix à 0, aucun paiement envoyé', async () => {
+    let sent: unknown;
+    const { user } = renderApp('/caisse', {
+      user: USERS.doctor,
+      handlers: [
+        ...cashHandlers(),
+        http.post(api(`/patients/${AMINA.id}/invoices`), async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json({ ...INVOICE, status: 'paid', totalCents: 0, paidCents: 0, dueCents: 0, isFree: true }, { status: 201 });
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Encaisser la visite de Amina Amrani' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Visite gratuite/ }));
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+    expect(await within(dialog).findByText('Obligatoire')).toBeInTheDocument();
+    expect(sent).toBeUndefined();
+
+    await user.type(within(dialog).getByLabelText(/^Motif de la gratuité/), 'Contrôle après traitement');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
+    await waitFor(() => expect(sent).toBeDefined());
+    expect(sent).toEqual({
+      appointmentId: APPT_ID,
+      items: [{ label: 'Consultation', quantity: 1, unitPriceCents: 0, appointmentTypeId: TYPE_ID }],
+      note: 'Contrôle après traitement',
+    });
+  });
+
+  it('restes à payer : « Encaisser le reste », montant proposé = ce qui reste dû', async () => {
+    let sent: unknown;
+    const { user } = renderApp('/caisse', {
+      user: USERS.secretary,
+      handlers: [
+        ...cashHandlers({ ...DAY, toBill: [] }, [INVOICE]),
+        http.post(api(`/patients/${AMINA.id}/invoices/${INVOICE.id}/payments`), async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json({ ...INVOICE, status: 'paid', paidCents: 40000, dueCents: 0 }, { status: 201 });
+        }),
+      ],
+    });
+    expect(await screen.findByText('Toutes les visites de ce jour sont encaissées.')).toBeInTheDocument();
+    const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
+    expect(money(note.textContent!)).toContain('Reste à payer 300,00 MAD');
+    await user.click(within(note).getByRole('button', { name: 'Encaisser le reste de Amina Amrani' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Encaisser un paiement' });
+    expect(within(dialog).getByLabelText(/^Montant reçu/)).toHaveValue('300,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(sent).toEqual({ amountCents: 30000, method: 'cash' }));
+  });
+});
+
+describe('paiements dans le dossier', () => {
+  const patientHandlers = (invoices: InvoiceDto[]) => [
+    http.get(api(`/patients/${AMINA.id}`), () => HttpResponse.json(AMINA)),
+    http.get(api(`/patients/${AMINA.id}/appointments`), () => HttpResponse.json(page([]))),
+    http.get(api(`/patients/${AMINA.id}/invoices`), () => HttpResponse.json(page(invoices))),
+    http.get(api(`/patients/${AMINA.id}/medical-profile`), () =>
+      HttpResponse.json({
+        patientId: AMINA.id,
+        bloodType: null,
+        emergencyContactName: null,
+        emergencyContactPhone: null,
+        notes: null,
+        updatedAt: null,
+      }),
+    ),
+  ];
+
+  it('secrétariat : la note, ses paiements ; annuler un paiement avec un motif', async () => {
+    let reason: unknown;
+    const { user } = renderApp(`/patients/${AMINA.id}`, {
+      user: USERS.secretary,
+      handlers: [
+        ...patientHandlers([INVOICE]),
+        http.post(api(`/patients/${AMINA.id}/invoices/${INVOICE.id}/payments/:paymentId/cancel`), async ({ request }) => {
+          reason = await request.json();
+          return HttpResponse.json({ ...INVOICE, status: 'issued', paidCents: 0, dueCents: 40000 });
+        }),
+      ],
+    });
+    const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
+    expect(within(note).getByText('Payée en partie')).toBeInTheDocument();
+    expect(within(note).getByText('Consultation · ECG')).toBeInTheDocument();
+    expect(money(within(note).getByText(/reçu par Salma Idrissi/).textContent!)).toContain('100,00 MAD · Espèces');
+
+    await user.click(within(note).getByRole('button', { name: /^Annuler le paiement de 100,00/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Annuler un paiement' });
+    await user.type(within(dialog).getByLabelText(/^Motif/), 'Erreur de saisie');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler le paiement' }));
+    await waitFor(() => expect(reason).toEqual({ reason: 'Erreur de saisie' }));
+  });
+
+  it('stagiaire : aucune information de paiement', async () => {
+    renderApp(`/patients/${AMINA.id}`, { user: USERS.intern, handlers: patientHandlers([INVOICE]) });
+    expect(await screen.findByText('Amina Amrani')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Paiements' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Note n° 2030-000007')).not.toBeInTheDocument();
+  });
+});

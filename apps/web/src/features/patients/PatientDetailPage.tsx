@@ -41,6 +41,7 @@ import { ScheduleDialog, type ScheduleTarget } from '@/features/followups/Schedu
 import { DocumentsCard } from '@/features/documents/DocumentsCard';
 import { ConsultationsCard } from '@/features/consultations/ConsultationsCard';
 import { MedicalDocumentsCard } from '@/features/medical-documents/MedicalDocumentsList';
+import { InvoicesCard } from '@/features/billing/InvoicesCard';
 import { HealthProfileCard } from './HealthProfileCard';
 import { MedicalProfileCard } from './MedicalProfileCard';
 import { PatientFields } from './PatientForm';
@@ -121,6 +122,9 @@ function PatientRecord({ patient }: { patient: PatientDto }) {
       )}
 
       <Visits patient={patient} canPlan={canDo(user.role, 'book')} />
+
+      {/* Encaissement : secrétariat et médecin (pas le stagiaire). */}
+      {user.role !== 'intern' && <InvoicesCard patient={patient} timezone={tz} />}
 
       {/* Stagiaire : consultation seulement (l'API refuse aussi ces actions). */}
       {readOnly ? (

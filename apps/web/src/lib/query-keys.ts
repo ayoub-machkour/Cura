@@ -18,6 +18,11 @@ export const keys = {
   medicalDocuments: (id: string) => ['patients', 'detail', id, 'medical-documents'] as const,
   /** Papier à en-tête d'un médecin (textes ; les images suivent son `updatedAt`). */
   letterhead: (doctorId: string) => ['doctor-letterhead', doctorId] as const,
+  invoices: (patientId: string) => ['patients', 'detail', patientId, 'invoices'] as const,
+  /** Caisse : jour et restes à payer d'un médecin (tout est rechargé après un encaissement). */
+  billing: ['billing'] as const,
+  cashDay: (doctorId: string, date: string) => ['billing', 'day', doctorId, date] as const,
+  outstanding: (doctorId: string) => ['billing', 'outstanding', doctorId] as const,
   /** Liens famille d'un dossier (un rattachement change aussi la fiche du titulaire : invalider tous les « family »). */
   patientFamily: (id: string) => ['patients', 'detail', id, 'family'] as const,
   appAccess: (id: string) => ['patients', 'detail', id, 'app-access'] as const,

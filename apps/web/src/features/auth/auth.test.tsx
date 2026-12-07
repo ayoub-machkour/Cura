@@ -158,7 +158,15 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
   it('secrétariat : pas de gestion des soins ni du personnel', async () => {
     renderApp('/file', { user: USERS.secretary });
     await screen.findByText('accueil@cabinet.ma');
-    expect(navLinks()).toEqual(['File d’attente', 'Agenda', 'Patients', 'Dossiers à rapprocher', 'Créneaux', 'Jours fériés et congés']);
+    expect(navLinks()).toEqual([
+      'File d’attente',
+      'Agenda',
+      'Patients',
+      'Caisse',
+      'Dossiers à rapprocher',
+      'Créneaux',
+      'Jours fériés et congés',
+    ]);
   });
 
   it('médecin titulaire (il administre le cabinet) : premiers pas, créneaux, soins et tarifs, équipe, tableau de bord', async () => {
@@ -169,6 +177,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
       'File d’attente',
       'Agenda',
       'Patients',
+      'Caisse',
       'Dossiers à rapprocher',
       'Soins et tarifs',
       'Profil et cabinet',
@@ -189,6 +198,7 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
       'File d’attente',
       'Agenda',
       'Patients',
+      'Caisse',
       'Dossiers à rapprocher',
       'Soins et tarifs',
       'Jours fériés et congés',

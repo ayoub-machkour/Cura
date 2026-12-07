@@ -117,6 +117,7 @@ export function sessionHandlers(user: UserDto | null) {
     http.get(api('/patients/:id/consultations'), () => HttpResponse.json(page([]))),
     // Ordonnances et certificats rédigés (médecin) : aucun sauf si le test en déclare.
     http.get(api('/patients/:id/medical-documents'), () => HttpResponse.json(page([]))),
+    http.get(api('/patients/:id/invoices'), () => HttpResponse.json(page([]))),
     // Centre de notifications (cloche de l'en-tête) : vide sauf si le test en déclare.
     http.get(api('/notifications/unread-count'), () => HttpResponse.json({ count: 0 })),
     http.get(api('/notifications'), () => HttpResponse.json(page([]))),
