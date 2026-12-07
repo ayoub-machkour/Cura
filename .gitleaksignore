@@ -4,3 +4,6 @@ f68c6b9e70b633dfb80d36948190e7bdd28c9394:apps/api/test/integration/medical.test.
 # Jeton FACTICE d'un test de la page des liens d'email (forme de JWT, aucune signature réelle) ;
 # remplacé depuis par une valeur visiblement factice.
 d0e2d6ca472b3e343ba3fcfa32fe845a10e8dbfe:apps/web/src/features/appointment-actions/appointment-action.test.tsx:generic-api-key:8
+# Mot de passe FACTICE saisi dans un test de la page « nouveau mot de passe » (jamais un vrai compte) ;
+# remplacé depuis par une valeur visiblement factice.
+7ef7b5bc885d7b996849128904b0883f90ba9c30:apps/web/src/features/auth/password-reset.test.tsx:generic-api-key:52

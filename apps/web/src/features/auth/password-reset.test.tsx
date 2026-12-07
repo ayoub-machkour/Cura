@@ -39,17 +39,17 @@ describe('mot de passe oublié', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Choisir un nouveau mot de passe' })).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.hash).toBe(''));
-    await user.type(screen.getByLabelText(/^Nouveau mot de passe/), 'Une-phrase-facile-2030');
+    await user.type(screen.getByLabelText(/^Nouveau mot de passe/), 'mot de passe factice de test');
     await user.type(screen.getByLabelText(/^Confirmez/), 'Une-phrase-differente');
     await user.click(screen.getByRole('button', { name: 'Enregistrer mon mot de passe' }));
     expect(await screen.findByText('Les deux mots de passe ne sont pas identiques')).toBeInTheDocument();
     expect(sent).toBeUndefined();
 
     await user.clear(screen.getByLabelText(/^Confirmez/));
-    await user.type(screen.getByLabelText(/^Confirmez/), 'Une-phrase-facile-2030');
+    await user.type(screen.getByLabelText(/^Confirmez/), 'mot de passe factice de test');
     await user.click(screen.getByRole('button', { name: 'Enregistrer mon mot de passe' }));
     expect(await screen.findByText(/Mot de passe changé/)).toBeInTheDocument();
-    expect(sent).toEqual({ token: TOKEN, newPassword: 'Une-phrase-facile-2030' });
+    expect(sent).toEqual({ token: TOKEN, newPassword: 'mot de passe factice de test' });
     expect(screen.getByText(/Patient : ouvrez l’application Cura/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByRole('heading', { name: 'Bon retour au cabinet' })).toBeInTheDocument();
@@ -64,8 +64,8 @@ describe('mot de passe oublié', () => {
       ],
     });
     expect(await screen.findByRole('heading', { name: 'اختار كلمة سر جديدة' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/^كلمة السر الجديدة/), 'Une-phrase-facile-2030');
-    await user.type(screen.getByLabelText(/^عاود كتب/), 'Une-phrase-facile-2030');
+    await user.type(screen.getByLabelText(/^كلمة السر الجديدة/), 'mot de passe factice de test');
+    await user.type(screen.getByLabelText(/^عاود كتب/), 'mot de passe factice de test');
     await user.click(screen.getByRole('button', { name: 'سجل كلمة السر ديالي' }));
     expect(await screen.findByText(/هاد الرابط ما بقاش صالح/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'طلب رابط جديد' }));
