@@ -73,6 +73,8 @@ export class AuthRepository {
         WHERE id = $1`,
       [userId, passwordHash, temporary],
     );
+    // Nouveau mot de passe : aucun ordinateur ne reste « de confiance » (code redemandé partout).
+    await db.query(`DELETE FROM trusted_devices WHERE user_id = $1`, [userId]);
   }
 
   /** Ferme toutes les sessions d'un compte (tous appareils). */

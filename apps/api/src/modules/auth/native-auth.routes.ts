@@ -46,7 +46,12 @@ export const nativeAuthRoutes =
     app.post('/auth/native/login', {
       config: strict,
       schema: { tags, summary: 'Connexion depuis l’application (jetons dans la réponse)', security: [], body: LoginRequest, response: { 200: NativeSessionResponse, ...errors } },
-    }, async (req) => toNativeSession(await auth.login(req.body.email, req.body.password, clientContext(req))));
+    }, async (req) => {
+      const outcome = await auth.login(req.body.email, req.body.password, clientContext(req), 'native');
+      // Personnel sans double vérification (désactivée) : session comme avant.
+      if (outcome.kind === 'code') throw new Error('code de connexion inattendu sur l’application mobile');
+      return toNativeSession(outcome.session);
+    });
 
     app.post('/auth/native/claim', {
       config: strict,

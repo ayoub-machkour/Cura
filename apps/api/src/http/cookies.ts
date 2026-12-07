@@ -14,6 +14,8 @@ export const COOKIE = {
   access: 'cura_at',
   refresh: 'cura_rt',
   csrf: 'cura_csrf',
+  /** Ordinateur de confiance (code de connexion plus demandé), limité aux routes de connexion. */
+  device: 'cura_device',
 } as const;
 
 export const CSRF_HEADER = 'x-csrf-token';
@@ -52,6 +54,10 @@ export function setSessionCookies(reply: FastifyReply, session: Session, cfg: Co
       path: '/',
       expires: session.refreshExpiresAt,
     });
+}
+
+export function setTrustedDeviceCookie(reply: FastifyReply, device: { token: string; expiresAt: Date }, cfg: CookieConfig): void {
+  reply.setCookie(COOKIE.device, device.token, { ...base(cfg), httpOnly: true, path: REFRESH_COOKIE_PATH, expires: device.expiresAt });
 }
 
 export function clearSessionCookies(reply: FastifyReply, cfg: CookieConfig): void {

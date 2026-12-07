@@ -72,6 +72,8 @@ import { WaitlistService } from './modules/waitlist/waitlist.service';
 import { PrivacyRepository } from './modules/privacy/privacy.repository';
 import { PrivacyService } from './modules/privacy/privacy.service';
 import { PasswordResetService } from './modules/auth/password-reset.service';
+import { LoginCodeRepository } from './modules/auth/login-code.repository';
+import { LoginCodeService } from './modules/auth/login-code.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
@@ -197,6 +199,17 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   // Document rédigé ou résumé de consultation : le patient est prévenu (cloche et téléphone).
   const careNotices = new CareNotices({ notifications: notificationsRepo, pushDevices: pushRepo, push, enabled: env.PUSH_ENABLED, logger: logger.child({ module: 'care-notices' }) });
 
+  // Double vérification du personnel (code par email après le mot de passe).
+  const loginCodes: LoginCodeService | null = env.LOGIN_CODE_REQUIRED
+    ? new LoginCodeService({
+        tx,
+        repo: new LoginCodeRepository(pool),
+        email,
+        clinicName: (): Promise<string> => coreServices.practice.name(),
+        logger: logger.child({ module: 'auth' }),
+      })
+    : null;
+
   // Services (logique métier)
   const coreServices = {
     auth: new AuthService({
@@ -208,6 +221,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       accessTokens,
       access: practiceAccess,
       revocations,
+      loginCodes,
       refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,
       logger: logger.child({ module: 'auth' }),
     }),

@@ -79,6 +79,8 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.21
+    # API lue par les tests (code de connexion du personnel), sur cette machine seulement.
+    ports: ["127.0.0.1:18025:8025"]
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 2s

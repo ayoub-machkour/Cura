@@ -1,4 +1,12 @@
-import type { AuthSessionResponse, LoginRequest, Role, UserDto } from '@cura/shared';
+import type {
+  AuthSessionResponse,
+  LoginCodeChallenge,
+  LoginRequest,
+  LoginResponse,
+  Role,
+  UserDto,
+  VerifyLoginCodeInput,
+} from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { ApiError } from '@/lib/api/client';
@@ -52,24 +60,49 @@ export function useCurrentUser(): StaffUser {
   return user;
 }
 
-export function useLogin() {
+/** Session ouverte : rien d'une session précédente (autre personne du même poste) ne survit. */
+function useOpenSession() {
   const api = useApi();
   const qc = useQueryClient();
+  return async (user: UserDto): Promise<StaffUser> => {
+    if (!isStaff(user)) {
+      await api.post('/auth/logout').catch(() => undefined);
+      throw new PatientAccountError();
+    }
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+    qc.setQueryData(SESSION_KEY, user);
+    return user;
+  };
+}
+
+/**
+ * Connexion, étape 1 (email et mot de passe). Personnel : un code est ensuite demandé (envoyé
+ * par email), sauf sur un ordinateur gardé de confiance où la session s'ouvre aussitôt.
+ */
+export function useLogin() {
+  const api = useApi();
+  const open = useOpenSession();
   return useMutation({
-    mutationFn: async (body: LoginRequest) => {
-      const { user } = await api.post<AuthSessionResponse>('/auth/login', body);
-      if (!isStaff(user)) {
-        await api.post('/auth/logout').catch(() => undefined);
-        throw new PatientAccountError();
-      }
-      return user;
-    },
-    onSuccess: (user) => {
-      // Aucune donnée d'une session précédente (autre utilisateur du même poste) ne survit.
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
-      qc.setQueryData(SESSION_KEY, user);
+    mutationFn: async (body: LoginRequest): Promise<{ user: StaffUser } | { challenge: LoginCodeChallenge }> => {
+      const res = await api.post<LoginResponse>('/auth/login', body);
+      if ('codeRequired' in res) return { challenge: res };
+      return { user: await open(res.user) };
     },
   });
+}
+
+/** Connexion, étape 2 : le code reçu par email. */
+export function useVerifyLoginCode() {
+  const api = useApi();
+  const open = useOpenSession();
+  return useMutation({
+    mutationFn: async (body: VerifyLoginCodeInput) => open((await api.post<AuthSessionResponse>('/auth/login/verify', body)).user),
+  });
+}
+
+export function useResendLoginCode() {
+  const api = useApi();
+  return useMutation({ mutationFn: (challengeId: string) => api.post<void>('/auth/login/resend', { challengeId }) });
 }
 
 export function useLogout() {

@@ -50,6 +50,11 @@ export const EnvObject = z
     RATE_LIMIT_PUBLIC_MAX: z.coerce.number().int().min(1).default(120),
 
     SWAGGER_ENABLED: booleanString.default(false),
+    /**
+     * Double vérification du personnel : code à 6 chiffres envoyé par email après le mot de passe.
+     * Activée par défaut ; ne la couper que pour une démonstration locale sans email.
+     */
+    LOGIN_CODE_REQUIRED: booleanString.default(true),
 
     BOOKING_HOLD_TTL_SECONDS: z.coerce.number().int().min(30).max(1800).default(300),
     BOOKING_MIN_LEAD_MINUTES: z.coerce.number().int().min(0).max(10_080).default(60),

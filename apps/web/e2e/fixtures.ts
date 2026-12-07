@@ -31,6 +31,25 @@ export const test = base.extend<{ pageErrors: string[] }>({
 });
 export { expect };
 
+const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? 'http://localhost:18025';
+
+/**
+ * Code de connexion envoyé à `email` (double vérification du personnel), lu dans Mailpit, la
+ * boîte email de la pile de test. Seulement les codes envoyés depuis `since`.
+ */
+export async function loginCodeFor(email: string, since: Date): Promise<string> {
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
+    const { messages } = (await res.json()) as { messages: { Subject: string; Created: string }[] };
+    const found = messages.find(
+      (m) => /^\d{6} est votre code de connexion/.test(m.Subject) && new Date(m.Created).getTime() >= since.getTime() - 5000,
+    );
+    if (found) return found.Subject.slice(0, 6);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`aucun code de connexion reçu pour ${email}`);
+}
+
 /** Le secrétariat choisit le médecin de démonstration (le choix est mémorisé sur le poste). */
 export async function chooseDemoDoctor(page: Page) {
   // Un seul médecin actif (base neuve, CI) : pas de sélecteur, son nom est affiché directement.

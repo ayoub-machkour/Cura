@@ -21,6 +21,9 @@ const PUBLIC = new Set([
   'GET /api/v1/',
   'POST /api/v1/auth/register',
   'POST /api/v1/auth/login',
+  // Code de connexion : identifiant de défi aléatoire, 5 essais, débit limité.
+  'POST /api/v1/auth/login/verify',
+  'POST /api/v1/auth/login/resend',
   'POST /api/v1/auth/refresh',
   'POST /api/v1/auth/logout',
   'POST /api/v1/auth/native/register',

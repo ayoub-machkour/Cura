@@ -303,11 +303,8 @@ describe('le médecin gère son secrétariat', () => {
     password: TEMP,
     ...over,
   });
-  const loginAs = async (email: string, password: string) => {
-    const res = await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password } });
-    expect(res.statusCode).toBe(200);
-    return { user: res.json().user, csrf: res.json().csrfToken as string, cookies: Object.fromEntries(res.cookies.map((c) => [c.name, c.value])) } as Session;
-  };
+  // Connexion complète (code de connexion compris).
+  const loginAs = (email: string, password: string) => login(ctx.app, email, password);
   const changePassword = (s: Session, currentPassword: string, newPassword: string) => post('/me/password', s, { currentPassword, newPassword });
 
   it('création par le titulaire : son nom, un mot de passe temporaire qu’elle remplace avant toute autre action', async () => {

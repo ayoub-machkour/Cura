@@ -1,17 +1,28 @@
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { AuthSessionResponse, ChangePasswordRequest, ErrorResponse, LoginRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import {
+  AuthSessionResponse,
+  ChangePasswordRequest,
+  ErrorResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterPatientRequest,
+  ResendLoginCodeRequest,
+  UserDto,
+  VerifyLoginCodeRequest,
+} from '@cura/shared';
 import { UnauthorizedError } from '../../common/errors';
 import { assertCsrf, principalOf } from '../../http/auth-guard';
-import { clearSessionCookies, COOKIE, type CookieConfig, setSessionCookies } from '../../http/cookies';
+import { clearSessionCookies, COOKIE, type CookieConfig, setSessionCookies, setTrustedDeviceCookie } from '../../http/cookies';
 import type { AuthService, ClientContext } from './auth.service';
 
-const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 409: ErrorResponse, 429: ErrorResponse };
+const errors = { 400: ErrorResponse, 401: ErrorResponse, 403: ErrorResponse, 409: ErrorResponse, 429: ErrorResponse, 503: ErrorResponse };
 
 const clientContext = (req: FastifyRequest): ClientContext => ({
   ip: req.ip,
   userAgent: req.headers['user-agent'],
+  deviceToken: req.cookies[COOKIE.device],
 });
 
 export const authRoutes =
@@ -31,11 +42,48 @@ export const authRoutes =
 
     app.post('/auth/login', {
       config: strict,
-      schema: { tags: ['auth'], summary: 'Connexion · pose les cookies de session', security: [], body: LoginRequest, response: { 200: AuthSessionResponse, ...errors } },
+      schema: {
+        tags: ['auth'],
+        summary: 'Connexion · pose les cookies de session, ou demande le code envoyé par email (personnel)',
+        security: [],
+        body: LoginRequest,
+        response: { 200: LoginResponse, ...errors },
+      },
     }, async (req, reply) => {
-      const session = await service.login(req.body.email, req.body.password, clientContext(req));
+      const outcome = await service.login(req.body.email, req.body.password, clientContext(req));
+      if (outcome.kind === 'code') return outcome.challenge;
+      setSessionCookies(reply, outcome.session, cookies);
+      return { user: outcome.session.user, csrfToken: outcome.session.csrfToken };
+    });
+
+    app.post('/auth/login/verify', {
+      config: strict,
+      schema: {
+        tags: ['auth'],
+        summary: 'Code de connexion reçu par email · ouvre la session (et garde l’ordinateur de confiance si demandé)',
+        security: [],
+        body: VerifyLoginCodeRequest,
+        response: { 200: AuthSessionResponse, ...errors },
+      },
+    }, async (req, reply) => {
+      const { session, trustedDevice } = await service.verifyLoginCode(req.body, clientContext(req));
       setSessionCookies(reply, session, cookies);
+      if (trustedDevice) setTrustedDeviceCookie(reply, trustedDevice, cookies);
       return { user: session.user, csrfToken: session.csrfToken };
+    });
+
+    app.post('/auth/login/resend', {
+      config: strict,
+      schema: {
+        tags: ['auth'],
+        summary: 'Renvoyer le code de connexion (30 s au moins entre deux envois)',
+        security: [],
+        body: ResendLoginCodeRequest,
+        response: { 204: z.null(), ...errors },
+      },
+    }, async (req, reply) => {
+      await service.resendLoginCode(req.body.challengeId);
+      return reply.code(204).send(null);
     });
 
     app.post('/auth/refresh', {

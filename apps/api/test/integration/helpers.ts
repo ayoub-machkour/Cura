@@ -70,6 +70,23 @@ export class CapturingPushSender implements PushSender {
   }
 }
 
+/** Boîte email de chaque application de test (pour lire le code de connexion du personnel). */
+const MAILBOXES = new WeakMap<App, CapturingEmailSender>();
+
+/**
+ * Code de connexion envoyé à `to` : lu puis RETIRÉ des emails capturés (les tests qui comptent
+ * les emails ne voient que les leurs).
+ */
+export function takeLoginCode(mailbox: CapturingEmailSender, to: string): string {
+  let index = -1;
+  mailbox.sent.forEach((m, i) => {
+    if (m.to === to && /^\d{6} est votre code de connexion/.test(m.subject)) index = i;
+  });
+  if (index < 0) throw new Error(`aucun code de connexion envoyé à ${to}`);
+  const [message] = mailbox.sent.splice(index, 1);
+  return message!.subject.slice(0, 6);
+}
+
 export interface TestContext {
   app: App;
   c: Container;
@@ -94,6 +111,7 @@ export async function createTestContext(
   const c = createContainer(env, pino({ level: 'silent' }), { hasher: FAST_HASHER, email, push, mapsLinks: NO_NETWORK_MAPS, ...overrides });
   const app = await buildApp(c);
   await app.ready();
+  MAILBOXES.set(app, email);
   return {
     app,
     c,
@@ -143,11 +161,19 @@ export function as(session: Session): Record<string, string> {
   };
 }
 
+/** Connexion complète ; personnel : le code reçu par email est saisi automatiquement. */
 export async function login(app: App, email: string, password = PASSWORD): Promise<Session> {
   const res = await app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password } });
   if (res.statusCode !== 200) throw new Error(`login ${email} → ${res.statusCode} ${res.body}`);
-  const body = res.json<{ user: UserDto; csrfToken: string }>();
-  return { user: body.user, csrf: body.csrfToken, cookies: cookiesOf(res) };
+  const first = res.json<{ user: UserDto; csrfToken: string } | { codeRequired: true; challengeId: string }>();
+  if (!('codeRequired' in first)) return { user: first.user, csrf: first.csrfToken, cookies: cookiesOf(res) };
+  const mailbox = MAILBOXES.get(app);
+  if (!mailbox) throw new Error('boîte email de test introuvable');
+  const code = takeLoginCode(mailbox, email.trim().toLowerCase());
+  const verified = await app.inject({ method: 'POST', url: '/api/v1/auth/login/verify', payload: { challengeId: first.challengeId, code } });
+  if (verified.statusCode !== 200) throw new Error(`login code ${email} → ${verified.statusCode} ${verified.body}`);
+  const body = verified.json<{ user: UserDto; csrfToken: string }>();
+  return { user: body.user, csrf: body.csrfToken, cookies: cookiesOf(verified) };
 }
 
 /** Crée un compte du personnel directement en base, puis ouvre une session. */

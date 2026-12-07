@@ -3,7 +3,7 @@
  * Ne connaît ni HTTP (cookies posés par les routes) ni SQL (délégué aux repositories).
  */
 import { randomUUID } from 'node:crypto';
-import type { ChangePasswordRequest, RegisterPatientRequest, UserDto } from '@cura/shared';
+import type { ChangePasswordRequest, LoginCodeChallenge, RegisterPatientRequest, UserDto, VerifyLoginCodeRequest } from '@cura/shared';
 import { BusinessRuleError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../common/errors';
 import type { SessionRevocationStore } from '../../common/security/session-revocation';
 import type { PasswordHasher } from '../../common/security/password-hasher';
@@ -14,6 +14,7 @@ import type { PatientsRepository } from '../patients/patients.repository';
 import type { RecordsRepository } from '../records/records.repository';
 import { AccessNotActiveError, type PracticeAccessResolver } from '../team/practice-access';
 import type { AuthRepository, UserRecord } from './auth.repository';
+import type { LoginCodeService } from './login-code.service';
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
@@ -23,7 +24,12 @@ const ROTATION_GRACE_MS = 30_000;
 export interface ClientContext {
   ip?: string;
   userAgent?: string;
+  /** Cookie « ordinateur de confiance » (navigateur du cabinet). */
+  deviceToken?: string;
 }
+
+/** Connexion : session ouverte, ou code à saisir (personnel). */
+export type LoginOutcome = { kind: 'session'; session: Session } | { kind: 'code'; challenge: LoginCodeChallenge };
 
 export interface Session {
   user: UserDto;
@@ -44,6 +50,8 @@ interface AuthServiceDeps {
   /** Droits effectifs (titulaire, remplaçant, stagiaire et leurs périodes). */
   access: PracticeAccessResolver;
   revocations: SessionRevocationStore;
+  /** Double vérification du personnel (null : désactivée par configuration). */
+  loginCodes: LoginCodeService | null;
   refreshTtlDays: number;
   logger: AppLogger;
 }
@@ -99,7 +107,12 @@ export class AuthService {
     return this.startSession(user, ctx);
   }
 
-  async login(email: string, password: string, ctx: ClientContext): Promise<Session> {
+  /**
+   * Connexion par email et mot de passe. Personnel : un code par email est ensuite demandé, sauf
+   * sur un ordinateur de confiance. Application mobile (`native`) : réservée aux patients quand
+   * la double vérification est active (le personnel passe par l'application cabinet).
+   */
+  async login(email: string, password: string, ctx: ClientContext, channel: 'web' | 'native' = 'web'): Promise<LoginOutcome> {
     const { auth, hasher, logger } = this.deps;
     const user = await auth.findUserByEmail(email);
 
@@ -133,8 +146,49 @@ export class AuthService {
     // Paramètres de hachage durcis depuis l'inscription ? On re-hache de façon transparente.
     const rehash = hasher.needsRehash(user.passwordHash) ? await hasher.hash(password) : undefined;
     await auth.recordLoginSuccess(user.id, rehash);
+
+    const codes = this.deps.loginCodes;
+    if (codes && user.role !== 'patient') {
+      if (channel === 'native') {
+        throw new ForbiddenError(
+          'Compte du personnel : connectez-vous depuis l’application cabinet, dans le navigateur.',
+          'STAFF_USE_CABINET_APP',
+        );
+      }
+      // Remplaçant ou stagiaire hors période : refusé tout de suite, sans envoyer de code inutile.
+      await this.deps.access.resolve(user);
+      if (!(await codes.isTrusted(user.id, ctx.deviceToken))) {
+        logger.info({ event: 'auth.login_password_ok', userId: user.id, role: user.role, ip: ctx.ip }, 'password ok, code required');
+        return { kind: 'code', challenge: await codes.start(user, ctx.ip) };
+      }
+    }
     logger.info({ event: 'auth.login', userId: user.id, role: user.role, ip: ctx.ip }, 'login succeeded');
-    return this.startSession(user, ctx);
+    return { kind: 'session', session: await this.startSession(user, ctx) };
+  }
+
+  /** Code reçu par email : ouvre la session ; garde l'ordinateur de confiance si demandé. */
+  async verifyLoginCode(
+    input: VerifyLoginCodeRequest,
+    ctx: ClientContext,
+  ): Promise<{ session: Session; trustedDevice: { token: string; expiresAt: Date } | null }> {
+    const codes = this.deps.loginCodes;
+    if (!codes) throw new UnauthorizedError('LOGIN_CODE_EXPIRED', 'Aucun code n’est attendu : reconnectez-vous.');
+    const userId = await codes.verify(input.challengeId, input.code, ctx.ip);
+    const user = await this.deps.auth.findUserById(userId);
+    if (!user || !user.isActive || user.blockedAt) throw invalidCredentials();
+    const trustedDevice = input.trustDevice ? await codes.trust(user.id, ctx.deviceToken, ctx.userAgent) : null;
+    this.deps.logger.info({ event: 'auth.login', userId: user.id, role: user.role, ip: ctx.ip, trusted: Boolean(trustedDevice) }, 'login succeeded');
+    return { session: await this.startSession(user, ctx), trustedDevice };
+  }
+
+  /** Renvoie un code pour la même connexion. */
+  async resendLoginCode(challengeId: string): Promise<void> {
+    const codes = this.deps.loginCodes;
+    if (!codes) throw new UnauthorizedError('LOGIN_CODE_EXPIRED', 'Aucun code n’est attendu : reconnectez-vous.');
+    await codes.resend(challengeId, async (userId) => {
+      const user = await this.deps.auth.findUserById(userId);
+      return user && user.isActive && !user.blockedAt ? user.email : null;
+    });
   }
 
   /**

@@ -16,6 +16,16 @@ const API_ERRORS_AR: Record<string, string> = {
   PASSWORD_CHANGE_REQUIRED: "ختار كلمة السر ديالك قبل ما تكمل.",
   SECRETARY_LIMIT: `${LIMITS.maxSecretaries} ديال الحسابات ديال السكرتارية على الأكثر. وقّف شي حساب قبل.`,
   ACCOUNT_LOCKED: "الحساب تبلوكا شوية. عاود جرب من بعد 15 دقيقة.",
+  INVALID_LOGIN_CODE: "الكود غالط. عاود جرب.",
+  LOGIN_CODE_EXPIRED:
+    "هاد الكود ما بقاش صالح. عاود دخل بكلمة السر باش يوصلك كود جديد.",
+  LOGIN_CODE_RESEND_TOO_SOON: "تسنا شوية قبل ما تطلب كود جديد.",
+  TOO_MANY_LOGIN_CODES:
+    "طلبتي بزاف ديال الكودات لهاد الحساب. عاود جرب من بعد ساعة، ولا علّم الطبيب الرئيسي إلا ماشي نتا.",
+  LOGIN_CODE_EMAIL_FAILED:
+    "الكود ما قدرش يتصيفط فالإيميل. عاود جرب من بعد شي دقايق.",
+  STAFF_USE_CABINET_APP: "حساب الموظفين: دخل من تطبيق العيادة فالمتصفح.",
+  RESET_LINK_INVALID: "هاد الرابط ما بقاش صالح. طلب رابط جديد.",
   INVALID_REFRESH_TOKEN: "سالات الجلسة ديالك، عاود دخل.",
   SESSION_INVALID: "سالات الجلسة ديالك، عاود دخل.",
   SESSION_REVOKED: "تسدات الجلسة ديالك. عاود دخل.",
@@ -131,6 +141,7 @@ export function apiErrorText(
  */
 const VALIDATION_AR: Record<string, string> = {
   "Adresse email invalide": "الإيميل ماشي صحيح",
+  "Le code a 6 chiffres": "الكود فيه 6 ديال الأرقام",
   "Année invalide": "العام ماشي صحيح",
   "Précisez le motif (3 caractères au moins)": "كتب السبب (3 حروف على الأقل)",
   "Choisissez un mot de passe différent de l’actuel":

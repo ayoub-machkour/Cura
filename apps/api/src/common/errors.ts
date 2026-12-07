@@ -71,3 +71,19 @@ export class BadRequestError extends DomainError {
     super(message);
   }
 }
+
+/** Trop de demandes en peu de temps (ex. codes de connexion). */
+export class TooManyRequestsError extends DomainError {
+  readonly httpStatus = 429;
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+/** Un service extérieur indispensable ne répond pas (ex. envoi d'email). */
+export class ServiceUnavailableError extends DomainError {
+  readonly httpStatus = 503;
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
