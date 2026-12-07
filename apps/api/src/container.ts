@@ -39,6 +39,8 @@ import { FamilyService } from './modules/family/family.service';
 import { PatientAccess } from './modules/family/patient-access';
 import { ConsultationsRepository } from './modules/consultations/consultations.repository';
 import { ConsultationsService } from './modules/consultations/consultations.service';
+import { MedicalDocumentsRepository } from './modules/medical-documents/medical-documents.repository';
+import { MedicalDocumentsService } from './modules/medical-documents/medical-documents.service';
 import { DocumentsRepository } from './modules/documents/documents.repository';
 import { DocumentsService } from './modules/documents/documents.service';
 import { HealthProfileRepository } from './modules/health-profile/health-profile.repository';
@@ -114,6 +116,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const healthProfileRepo = new HealthProfileRepository(pool);
   const documentsRepo = new DocumentsRepository(pool);
   const consultationsRepo = new ConsultationsRepository(pool);
+  const medicalDocumentsRepo = new MedicalDocumentsRepository(pool);
   const documentStorage = new DiskDocumentStorage(env.DOCUMENTS_DIR);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
@@ -274,6 +277,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       healthProfile: healthProfileRepo,
       documents: documentsRepo,
       consultations: consultationsRepo,
+      medicalDocuments: medicalDocumentsRepo,
       patients: patientsRepo,
       revocations,
       clock,
@@ -296,11 +300,21 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       tx,
       repo: consultationsRepo,
       documents: documentsRepo,
+      medicalDocuments: medicalDocumentsRepo,
       medical: medicalRepo,
       activity,
       access,
       clock,
       logger: logger.child({ module: 'consultations' }),
+    }),
+    medicalDocuments: new MedicalDocumentsService({
+      tx,
+      repo: medicalDocumentsRepo,
+      medical: medicalRepo,
+      activity,
+      access,
+      clock,
+      logger: logger.child({ module: 'medical-documents' }),
     }),
     users: new UsersService({ users: usersRepo }),
     team: new TeamService({

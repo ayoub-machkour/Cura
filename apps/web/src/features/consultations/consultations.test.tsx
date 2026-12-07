@@ -46,6 +46,7 @@ const visit = (over: Partial<VisitRecordDto> = {}): VisitRecordDto => ({
   },
   consultation: REPORT,
   documents: [],
+  medicalDocuments: [],
   ...over,
 });
 

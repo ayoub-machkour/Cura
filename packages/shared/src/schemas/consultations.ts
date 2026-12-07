@@ -12,6 +12,7 @@ import { z } from "zod";
 import { LIMITS } from "../constraints";
 import { IsoDateTime, PaginationQuery, safeText, Uuid } from "../primitives";
 import { DocumentDto } from "./documents";
+import { MedicalDocumentDto } from "./medical-documents";
 
 /** Texte facultatif : vide ou espaces = absent (null). */
 const optionalText = (max: number) =>
@@ -113,7 +114,9 @@ export const VisitRecordDto = z.object({
     })
     .nullable(),
   consultation: ConsultationDto.nullable(),
-  /** Documents rattachés au compte rendu (ordonnance, bilan demandé…). */
+  /** Fichiers rattachés au compte rendu (bilan, résultat, scan…). */
   documents: z.array(DocumentDto),
+  /** Ordonnances, arrêts, certificats et lettres rédigés lors de cette consultation. */
+  medicalDocuments: z.array(MedicalDocumentDto),
 });
 export type VisitRecordDto = z.infer<typeof VisitRecordDto>;

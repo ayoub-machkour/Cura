@@ -63,6 +63,7 @@ const VISIT: VisitRecordDto = {
     canEdit: false,
   },
   documents: [PRESCRIPTION],
+  medicalDocuments: [],
 };
 
 async function openVisits(visits: VisitRecordDto[]) {

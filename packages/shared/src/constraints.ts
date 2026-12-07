@@ -381,6 +381,23 @@ export const SEX_OPTIONS = SEXES.map((value) => ({
  * Documents du dossier (ordonnances, analyses, imagerie…). Miroir de ck_patient_documents_* en SQL.
  * Formats : PDF, JPEG, PNG uniquement, vérifiés sur le CONTENU du fichier (pas seulement l'extension).
  */
+/** Documents rédigés dans Cura (imprimés au cabinet, copie dans l'application du patient). */
+export const MEDICAL_DOCUMENT_KINDS = [
+  "prescription",
+  "sick_leave",
+  "certificate",
+  "referral",
+] as const;
+export const MEDICAL_DOCUMENT_KIND_LABELS: Record<
+  (typeof MEDICAL_DOCUMENT_KINDS)[number],
+  string
+> = {
+  prescription: "Ordonnance",
+  sick_leave: "Arrêt de travail",
+  certificate: "Certificat médical",
+  referral: "Lettre d’orientation",
+};
+
 export const DOCUMENT_CATEGORIES = [
   "prescription",
   "lab_result",
@@ -434,6 +451,8 @@ export const ACTIVITY_ACTIONS = [
   "app_access.unblocked",
   "consultation.created",
   "consultation.updated",
+  "medical_document.issued",
+  "medical_document.cancelled",
 ] as const;
 export const ACTIVITY_ACTION_LABELS: Record<
   (typeof ACTIVITY_ACTIONS)[number],
@@ -462,4 +481,6 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "app_access.unblocked": "Compte de l’application débloqué",
   "consultation.created": "Compte rendu de consultation écrit",
   "consultation.updated": "Compte rendu de consultation corrigé",
+  "medical_document.issued": "Ordonnance ou certificat rédigé",
+  "medical_document.cancelled": "Ordonnance ou certificat annulé",
 };

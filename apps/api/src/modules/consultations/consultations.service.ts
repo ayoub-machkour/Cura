@@ -26,6 +26,8 @@ import type { ActivityRepository } from '../activity/activity.repository';
 import { toDocumentDto } from '../documents/documents.service';
 import type { DocumentsRepository } from '../documents/documents.repository';
 import type { PatientAccess } from '../family/patient-access';
+import type { MedicalDocumentsRepository } from '../medical-documents/medical-documents.repository';
+import { toMedicalDocumentDto } from '../medical-documents/medical-documents.service';
 import { assertHealthDataAccess } from '../medical/health-data-access';
 import type { MedicalRepository } from '../medical/medical.repository';
 import type { ConsultationRecord, ConsultationsRepository } from './consultations.repository';
@@ -39,6 +41,7 @@ interface Deps {
   tx: TransactionManager;
   repo: ConsultationsRepository;
   documents: DocumentsRepository;
+  medicalDocuments: MedicalDocumentsRepository;
   medical: MedicalRepository;
   activity: ActivityRepository;
   access: PatientAccess;
@@ -60,7 +63,11 @@ export class ConsultationsService {
     const rows = await repo.timeline(patientId, { limit: query.limit, after: after && { at: after[0], key: after[1] } });
     const visible = rows.slice(0, query.limit);
     const ids = visible.flatMap((r) => (r.consultationId ? [r.consultationId] : []));
-    const [consultations, docs] = await Promise.all([repo.findMany(patientId, ids), documents.listForConsultations(patientId, ids)]);
+    const [consultations, docs, written] = await Promise.all([
+      repo.findMany(patientId, ids),
+      documents.listForConsultations(patientId, ids),
+      this.deps.medicalDocuments.listForConsultations(patientId, ids, principal.role === 'patient'),
+    ]);
     const byId = new Map(consultations.map((c) => [c.id, c]));
 
     return toPage(
@@ -88,6 +95,9 @@ export class ConsultationsService {
               : null,
           consultation: consultation ? this.toDto(consultation, principal) : null,
           documents: docs.filter((d) => d.consultationId === r.consultationId && r.consultationId !== null).map(toDocumentDto),
+          medicalDocuments: written
+            .filter((d) => d.consultationId === r.consultationId && r.consultationId !== null)
+            .map((d) => toMedicalDocumentDto(d, principal)),
         };
       },
       (r) => [r.at.toISOString(), r.key],
