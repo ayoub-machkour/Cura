@@ -1,4 +1,0 @@
-$kind: collection
-name: Health
-description: 'Liveness and readiness probes — no authentication required.'
-order: 1000

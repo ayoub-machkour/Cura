@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'List my registered devices'
-method: GET
-url: '{{base_url}}/me/push-tokens'
-order: 2000

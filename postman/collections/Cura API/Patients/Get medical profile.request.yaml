@@ -1,6 +1,0 @@
-$kind: http-request
-name: 'Get medical profile'
-description: 'Doctor, and the patient (own record and relatives). Secretary: 403.'
-method: GET
-url: '{{base_url}}/patients/{{patient_id}}/medical-profile'
-order: 8000

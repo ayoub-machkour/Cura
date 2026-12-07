@@ -1,7 +1,0 @@
-$kind: collection
-name: Slots
-description: |-
-  Doctor availability slot management.
-  - Listing available slots requires authentication (any role).
-  - Generating slots: `secretary`, or the titular doctor for their own agenda.
-order: 6000

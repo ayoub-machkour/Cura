@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'Reject: different people (staff)'
-method: POST
-url: '{{base_url}}/patient-link-requests/{{link_request_id}}/reject'
-order: 6000

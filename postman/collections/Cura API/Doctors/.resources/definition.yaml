@@ -1,6 +1,0 @@
-$kind: collection
-name: Doctors
-description: |-
-  Manage doctors. Listing and fetching require authentication.
-  Doctors are created by the practice installation (titular) and by the titular doctor's team (replacements).
-order: 3000

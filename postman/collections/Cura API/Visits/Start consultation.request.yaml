@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'Start consultation (doctor)'
-method: POST
-url: '{{base_url}}/appointments/{{appointment_id}}/start'
-order: 3000

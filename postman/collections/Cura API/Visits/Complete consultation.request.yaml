@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'Complete consultation (doctor)'
-method: POST
-url: '{{base_url}}/appointments/{{appointment_id}}/complete'
-order: 4000

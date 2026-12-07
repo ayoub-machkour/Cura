@@ -1,6 +1,0 @@
-$kind: collection
-name: Appointment Types
-description: |-
-  Consultation type (motif) management.
-  Listing requires authentication. Creating and updating require the `doctor` role (own services; the titular doctor also edits the practice-wide ones).
-order: 5000

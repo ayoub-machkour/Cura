@@ -1,8 +1,0 @@
-$kind: collection
-name: Auth
-description: |-
-  Authentication endpoints — register, login, refresh, logout, and user info.
-  Sessions use httpOnly cookies handled by Postman's cookie jar; `csrf_token` is saved
-  automatically from the `csrfToken` field of Login / Register / Refresh responses.
-  The first account is the titular doctor, created by the practice installation (`/installation`).
-order: 2000

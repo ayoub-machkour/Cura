@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'API info'
-method: GET
-url: '{{base_url}}'
-order: 3000

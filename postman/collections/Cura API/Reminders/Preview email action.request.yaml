@@ -1,7 +1,0 @@
-$kind: http-request
-name: 'Preview email action (no account, read-only)'
-method: GET
-url: '{{base_url}}/appointment-actions?token={{action_token}}'
-order: 1000
-auth:
-  type: noauth

@@ -1,5 +1,0 @@
-$kind: http-request
-name: 'Visit history of a patient (staff)'
-method: GET
-url: '{{base_url}}/patients/{{patient_id}}/appointments?scope=past&limit=20'
-order: 10000
