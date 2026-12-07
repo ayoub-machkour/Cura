@@ -120,6 +120,25 @@ test.describe('secrétariat', () => {
     // Données de santé : jamais affichées au secrétariat.
     await expect(page.getByText('Profil médical')).toHaveCount(0);
   });
+
+  test('dossiers à rapprocher : inscription dans l’application ↔ dossier du cabinet, fusion confirmée', async ({ page }) => {
+    // seed:demo : Omar Tazi et Khadija Alami, suivis au cabinet, se sont inscrits eux-mêmes dans l'application.
+    await page.goto('/rapprochements');
+    const omar = page.getByRole('list', { name: 'Demandes en attente' }).getByRole('listitem', { name: 'Omar Tazi' });
+    await expect(omar).toBeVisible();
+    await expect(page.getByRole('listitem', { name: 'Khadija Alami' })).toBeVisible();
+    await expect(omar.getByText('Inscription dans l’application')).toBeVisible();
+    await expect(omar.getByText('Dossier du cabinet (conservé)')).toBeVisible();
+    await omar.getByRole('button', { name: 'Rapprocher' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirmer le rapprochement' });
+    await dialog.getByRole('button', { name: 'Rapprocher définitivement' }).click();
+    await expect(page.getByText(/Dossiers rapprochés : Omar Tazi retrouve son historique dans l’application/)).toBeVisible();
+    await expect(omar).toHaveCount(0);
+    // Un seul dossier Omar Tazi reste au cabinet.
+    await page.goto('/patients');
+    await page.getByRole('textbox', { name: 'Rechercher un patient' }).fill('Tazi');
+    await expect(page.getByRole('link', { name: 'Omar Tazi' })).toHaveCount(1);
+  });
 });
 
 test.describe('médecin', () => {

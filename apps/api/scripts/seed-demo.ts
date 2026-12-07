@@ -263,9 +263,30 @@ async function main() {
     );
   }
 
+  // Dossiers à rapprocher : deux patients déjà suivis au cabinet s'inscrivent eux-mêmes dans
+  // l'application (mêmes nom, prénom et date de naissance) ; le secrétariat voit les deux
+  // dossiers côte à côte et les fusionne. Chaque inscription se fait dans une session à part.
+  console.log('Inscriptions dans l’application (dossiers à rapprocher)');
+  const APP_SIGNUPS = [
+    { email: 'khadija.alami@demo.cura.ma', firstName: 'Khadija', lastName: 'Alami', birthDate: '1955-09-12', sex: 'F', phone: '+212661000205' },
+    { email: 'omar.tazi@demo.cura.ma', firstName: 'Omar', lastName: 'Tazi', birthDate: '1960-01-30', sex: 'M', phone: '+212661000204' },
+  ];
+  const staffCookies = new Map(cookies);
+  for (const signup of APP_SIGNUPS) {
+    cookies.clear();
+    await createOrSkip(`${signup.firstName} ${signup.lastName} (${signup.email})`, () =>
+      post('/auth/register', { ...signup, password: DEMO_PASSWORD }),
+    );
+  }
+  cookies.clear();
+  for (const [k, v] of staffCookies) cookies.set(k, v);
+  const pending = (await get<Page<unknown>>('/patient-link-requests?limit=50')).data.length;
+  console.log(`  = ${pending} dossier(s) à rapprocher (menu « Dossiers à rapprocher »)`);
+
   console.log('\nTerminé. Application cabinet : http://localhost:8080');
   console.log(`  Médecin     : ${DOCTOR_EMAIL}`);
   console.log(`  Secrétariat : accueil@demo.cura.ma / ${DEMO_PASSWORD}`);
+  console.log(`  Patients (application) : khadija.alami@demo.cura.ma, omar.tazi@demo.cura.ma / ${DEMO_PASSWORD}`);
 }
 
 main().catch((err: unknown) => {
