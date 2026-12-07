@@ -16,6 +16,7 @@ export * from "./schemas/health";
 export * from "./schemas/documents";
 export * from "./schemas/consultations";
 export * from "./schemas/medical-documents";
+export * from "./schemas/billing";
 export * from "./schemas/public";
 export * from "./schemas/records";
 export * from "./schemas/reminders";

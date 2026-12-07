@@ -19,6 +19,7 @@ import type { AppLogger } from '../../infra/logger';
 import type { ConsultationsRepository } from '../consultations/consultations.repository';
 import type { DocumentsRepository } from '../documents/documents.repository';
 import type { MedicalDocumentsRepository } from '../medical-documents/medical-documents.repository';
+import type { BillingRepository } from '../billing/billing.repository';
 import type { HealthProfileRepository } from '../health-profile/health-profile.repository';
 import type { MedicalProfileRecord, MedicalRepository } from '../medical/medical.repository';
 import { type MedicalFields, mergeMedicalProfiles } from '../medical/merge-profiles';
@@ -50,6 +51,7 @@ interface Deps {
   documents: DocumentsRepository;
   consultations: ConsultationsRepository;
   medicalDocuments: MedicalDocumentsRepository;
+  billing: BillingRepository;
   patients: PatientsRepository;
   revocations: SessionRevocationStore;
   clock: Clock;
@@ -135,6 +137,8 @@ export class RecordsService {
       if ((await this.deps.medicalDocuments.mergeInto(source, target, db)) > 0) {
         await this.deps.medical.recordChange({ patientId: target, fields: ['medical_documents.merged'], actor: actor }, db);
       }
+      // Notes d'honoraires et paiements : ils suivent le dossier conservé.
+      await this.deps.billing.mergeInto(source, target, db);
       await records.moveGuardianships(source, target, db);
       const movedAccounts = await records.moveAccounts(source, target, db);
       await records.removeSelfGuardianships(target, db);

@@ -25,6 +25,7 @@ import { patientsRoutes } from './modules/patients/patients.routes';
 import { familyRoutes } from './modules/family/family.routes';
 import { consultationsRoutes } from './modules/consultations/consultations.routes';
 import { medicalDocumentsRoutes } from './modules/medical-documents/medical-documents.routes';
+import { billingRoutes } from './modules/billing/billing.routes';
 import { documentsRoutes } from './modules/documents/documents.routes';
 import { healthProfileRoutes } from './modules/health-profile/health-profile.routes';
 import { medicalRoutes } from './modules/medical/medical.routes';
@@ -143,6 +144,7 @@ export async function buildApp(c: Container) {
       await v1.register(documentsRoutes(c.services.documents));
       await v1.register(consultationsRoutes(c.services.consultations));
       await v1.register(medicalDocumentsRoutes(c.services.medicalDocuments));
+      await v1.register(billingRoutes(c.services.billing));
       await v1.register(usersRoutes(c.services.users));
       await v1.register(pushRoutes(c.services.push));
       await v1.register(notificationsRoutes(c.services.notifications));

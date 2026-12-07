@@ -388,6 +388,20 @@ export const MEDICAL_DOCUMENT_KINDS = [
   "certificate",
   "referral",
 ] as const;
+/** Moyens de paiement proposés à l'accueil (« insurance » reste réservé au tiers payant). */
+export const PAYMENT_METHODS = ["cash", "card", "check", "transfer"] as const;
+export const PAYMENT_METHOD_LABELS: Record<
+  (typeof PAYMENT_METHODS)[number],
+  string
+> = {
+  cash: "Espèces",
+  card: "Carte",
+  check: "Chèque",
+  transfer: "Virement",
+};
+/** Monnaie des notes d'honoraires (dirham). */
+export const BILLING_CURRENCY = "MAD";
+
 export const MEDICAL_DOCUMENT_KIND_LABELS: Record<
   (typeof MEDICAL_DOCUMENT_KINDS)[number],
   string
@@ -453,6 +467,10 @@ export const ACTIVITY_ACTIONS = [
   "consultation.updated",
   "medical_document.issued",
   "medical_document.cancelled",
+  "invoice.issued",
+  "invoice.voided",
+  "payment.received",
+  "payment.cancelled",
 ] as const;
 export const ACTIVITY_ACTION_LABELS: Record<
   (typeof ACTIVITY_ACTIONS)[number],
@@ -483,4 +501,8 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "consultation.updated": "Compte rendu de consultation corrigé",
   "medical_document.issued": "Ordonnance ou certificat rédigé",
   "medical_document.cancelled": "Ordonnance ou certificat annulé",
+  "invoice.issued": "Note d’honoraires émise",
+  "invoice.voided": "Note d’honoraires annulée",
+  "payment.received": "Paiement encaissé",
+  "payment.cancelled": "Paiement annulé",
 };

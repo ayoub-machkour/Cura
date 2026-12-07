@@ -41,6 +41,8 @@ import { ConsultationsRepository } from './modules/consultations/consultations.r
 import { ConsultationsService } from './modules/consultations/consultations.service';
 import { MedicalDocumentsRepository } from './modules/medical-documents/medical-documents.repository';
 import { MedicalDocumentsService } from './modules/medical-documents/medical-documents.service';
+import { BillingRepository } from './modules/billing/billing.repository';
+import { BillingService } from './modules/billing/billing.service';
 import { DocumentsRepository } from './modules/documents/documents.repository';
 import { DocumentsService } from './modules/documents/documents.service';
 import { HealthProfileRepository } from './modules/health-profile/health-profile.repository';
@@ -117,6 +119,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const documentsRepo = new DocumentsRepository(pool);
   const consultationsRepo = new ConsultationsRepository(pool);
   const medicalDocumentsRepo = new MedicalDocumentsRepository(pool);
+  const billingRepo = new BillingRepository(pool);
   const documentStorage = new DiskDocumentStorage(env.DOCUMENTS_DIR);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
@@ -278,6 +281,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       documents: documentsRepo,
       consultations: consultationsRepo,
       medicalDocuments: medicalDocumentsRepo,
+      billing: billingRepo,
       patients: patientsRepo,
       revocations,
       clock,
@@ -316,6 +320,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clock,
       logger: logger.child({ module: 'medical-documents' }),
     }),
+    billing: new BillingService({ tx, repo: billingRepo, activity, clock, logger: logger.child({ module: 'billing' }) }),
     users: new UsersService({ users: usersRepo }),
     team: new TeamService({
       tx,
