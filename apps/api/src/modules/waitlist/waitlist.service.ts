@@ -57,7 +57,7 @@ const PUSH_TEXT: Record<Locale, (o: OfferRow, when: string) => { title: string; 
   }),
   ar: (o, when) => ({
     title: 'تخوات بلاصة',
-    body: `${o.patientFirstName}: الدكتور ${o.doctorLastName}، ${when}. محجوزة ليك ${WAITLIST_OFFER_MINUTES} دقيقة، حل التطبيق باش تاخدها.`,
+    body: `${when}. محجوزة ليك ${WAITLIST_OFFER_MINUTES} دقيقة، حل التطبيق باش تاخدها.`,
   }),
 };
 

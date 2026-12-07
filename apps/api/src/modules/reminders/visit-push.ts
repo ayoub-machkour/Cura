@@ -85,39 +85,40 @@ const TEXTS: Record<Locale, Record<VisitPushEvent, (i: VisitPushInput) => { titl
       body: `${i.patientFirstName}, nous ne vous avons pas vu à votre rendez-vous ${when(i, 'fr')} chez Dr ${i.doctorLastName}. Nous espérons que tout va bien. Si besoin, reprenez rendez-vous dans l’application.`,
     }),
   },
+  // Darija : ni nom ni mot en français (mélangés à l'arabe, ils brouillent l'ordre de lecture).
   ar: {
-    called: (i) => ({ title: 'الطبيب كيعيط ليك', body: `${i.patientFirstName}: جا الدور ديالك، الدكتور ${i.doctorLastName} كيتسناك.` }),
-    completed: (i) => ({
+    called: () => ({ title: 'الطبيب كيعيط ليك', body: 'جا الدور ديالك، الطبيب كيتسناك.' }),
+    completed: () => ({
       title: 'شكرا على الثقة ديالك',
-      body: `${i.patientFirstName}، شكرا على الزيارة عند الدكتور ${i.doctorLastName}. الله يشافيك ويعافيك.`,
+      body: 'شكرا على الزيارة ديالك. الله يشافيك ويعافيك.',
     }),
-    delayed: (i) => ({
+    delayed: () => ({
       title: 'شكرا على الصبر ديالك',
-      body: `${i.patientFirstName}، واحد الفحص عند الدكتور ${i.doctorLastName} طوّل شوية كثر من المعتاد. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.`,
+      body: 'واحد الفحص طوّل شوية كثر من المعتاد. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.',
     }),
-    late: (i) => ({
+    late: () => ({
       title: 'شكرا على الصبر ديالك',
-      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} متعطل شوية اليوم. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.`,
+      body: 'الطبيب متعطل شوية اليوم. شكرا بزاف على الصبر ديالك، غادي نستقبلوك فأقرب وقت.',
     }),
     announced_delay: (i) => ({
-      title: `تعطال تقريبا ${i.minutes ?? 0} دقيقة`,
-      body: `${i.patientFirstName}، الدكتور ${i.doctorLastName} متعطل تقريبا ${i.minutes ?? 0} دقيقة اليوم: الدور ديالك غادي يكون ${shifted(i, 'ar')}. شكرا بزاف على الصبر والتفهم ديالك.`,
+      title: `الطبيب متعطل تقريبا ${i.minutes ?? 0} دقيقة`,
+      body: `الدور ديالك غادي يكون ${shifted(i, 'ar')}. شكرا بزاف على الصبر والتفهم ديالك.`,
     }),
     cancelled_by_patient: (i) => ({
       title: 'الموعد تلغى',
-      body: `${i.patientFirstName}، الموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName} تلغى. الله يعطيك الصحة، وحنا ديما هنا إلا احتاجيتي.`,
+      body: `الموعد ديالك ${when(i, 'ar')} تلغى. الله يعطيك الصحة، وحنا ديما هنا إلا احتاجيتي.`,
     }),
     rescheduled_by_cabinet: (i) => ({
       title: 'العيادة بدّلات الموعد',
-      body: `${i.patientFirstName}، العيادة بدّلات الموعد ديالك: الموعد الجديد ${when(i, 'ar')} عند الدكتور ${i.doctorLastName}. أكّد الحضور ديالك فالتطبيق، ولا عيّط للعيادة إلا الوقت ما ناسبكش.`,
+      body: `الموعد الجديد ديالك ${when(i, 'ar')}. أكّد الحضور ديالك فالتطبيق، ولا عيّط للعيادة إلا الوقت ما ناسبكش.`,
     }),
     cancelled_by_cabinet: (i) => ({
       title: 'العيادة لغات الموعد',
-      body: `${i.patientFirstName}، العيادة ديال الدكتور ${i.doctorLastName} اضطرات تلغي الموعد ديالك ${when(i, 'ar')}. سمح لينا. تقدر تاخد موعد جديد من التطبيق. الله يعطيك الصحة!`,
+      body: `العيادة اضطرات تلغي الموعد ديالك ${when(i, 'ar')}. سمح لينا. تقدر تاخد موعد جديد من التطبيق. الله يعطيك الصحة!`,
     }),
     missed: (i) => ({
       title: 'ماشفناكش',
-      body: `${i.patientFirstName}، ماشفناكش فالموعد ديالك ${when(i, 'ar')} عند الدكتور ${i.doctorLastName}. نتمناو تكون لاباس. إلا احتاجيتي، خود موعد جديد من التطبيق.`,
+      body: `ماشفناكش فالموعد ديالك ${when(i, 'ar')}. نتمناو تكون لاباس. إلا احتاجيتي، خود موعد جديد من التطبيق.`,
     }),
   },
 };

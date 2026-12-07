@@ -4,6 +4,19 @@ import { AppointmentActionTokens } from '../../src/modules/reminders/action-toke
 import { retryDelayMs } from '../../src/modules/reminders/reminder-dispatcher';
 import { buildReminderEmail, relativeDayLabel } from '../../src/modules/reminders/reminder-email';
 import { buildReminderPush } from '../../src/modules/reminders/reminder-push';
+import { buildVisitPush, type VisitPushEvent } from '../../src/modules/reminders/visit-push';
+
+const VISIT_EVENTS: VisitPushEvent[] = [
+  'called',
+  'completed',
+  'delayed',
+  'late',
+  'announced_delay',
+  'cancelled_by_patient',
+  'cancelled_by_cabinet',
+  'rescheduled_by_cabinet',
+  'missed',
+];
 
 const AID = '3f1c2a6e-8b4d-4c1a-9e2f-1a2b3c4d5e6f';
 const base = {
@@ -63,7 +76,7 @@ describe('contenu de l’email de rappel', () => {
     expect(cnss.text).toContain('N’oubliez pas votre carte CNSS (AMO) et votre feuille de soins.');
     expect(cnss.html).toContain('N’oubliez pas votre carte CNSS (AMO)');
     expect(buildReminderEmail({ ...base, coverage: 'private' }).text).toContain('votre attestation d’assurance');
-    expect(buildReminderEmail({ ...base, coverage: 'cnops' }, 'ar').text).toContain('ما تنساش البطاقة ديال CNOPS وورقة العلاج.');
+    expect(buildReminderEmail({ ...base, coverage: 'cnops' }, 'ar').text).toContain('ما تنساش بطاقة التغطية الصحية ديالك وورقة العلاج.');
     for (const coverage of [null, 'none'] as const) expect(buildReminderEmail({ ...base, coverage }).text).not.toContain('N’oubliez pas');
   });
 
@@ -78,7 +91,7 @@ describe('contenu de l’email de rappel', () => {
 describe('rappel en darija (langue du compte)', () => {
   it('email : lettres arabes, de droite à gauche, mêmes liens', () => {
     const email = buildReminderEmail(base, 'ar');
-    expect(email.subject).toBe('تذكير: الموعد ديال Yasmine غدا على 10:00 مع الدكتور Alaoui');
+    expect(email.subject).toBe('تذكير: عندك موعد غدا على 10:00');
     expect(email.text).toContain('السبب : Consultation');
     expect(email.html).toContain('dir="rtl"');
     expect(email.html).toContain('أكّد الحضور ديالي');
@@ -98,7 +111,7 @@ describe('rappel en darija (langue du compte)', () => {
       { appointmentId: AID, kind: 'day_before', patientFirstName: 'Yasmine', doctorLastName: 'Alaoui', startsAt: base.startsAt, timezone: 'Europe/Paris', now: base.now, canConfirm: true },
       'ar',
     );
-    expect(content).toMatchObject({ title: 'تذكير بالموعد', body: 'Yasmine: غدا على 10:00 مع الدكتور Alaoui' });
+    expect(content).toMatchObject({ title: 'تذكير بالموعد', body: 'عندك موعد غدا على 10:00.' });
     expect(JSON.stringify(content)).not.toContain('Consultation');
   });
 });
@@ -169,5 +182,28 @@ describe('délais de nouvel essai', () => {
   it('1, 2, 4, 8 min… plafonnés à 1 h', () => {
     expect([1, 2, 3, 4].map(retryDelayMs)).toEqual([60_000, 120_000, 240_000, 480_000]);
     expect(retryDelayMs(20)).toBe(3_600_000);
+  });
+});
+
+describe('notifications en darija : une phrase arabe qui se lit dans le bon ordre', () => {
+  it('ni nom (patient, médecin) ni mot en lettres latines, pour chaque message du parcours de visite', () => {
+    const input = {
+      appointmentId: 'a',
+      patientFirstName: 'Yasmine',
+      doctorLastName: 'Alaoui',
+      startsAt: new Date('2030-01-20T10:00:00Z'),
+      timezone: 'Africa/Casablanca',
+      minutes: 20,
+      now: new Date('2030-01-20T09:00:00Z'),
+    };
+    for (const event of VISIT_EVENTS) {
+      const { title, body } = buildVisitPush(event, input, 'ar');
+      expect(`${title} ${body}`, event).not.toMatch(/[A-Za-z]/);
+    }
+    const reminder = buildReminderPush(
+      { ...input, kind: 'day_before', now: new Date('2030-01-19T10:00:00Z'), canConfirm: true, coverage: 'cnss' } as never,
+      'ar',
+    );
+    expect(`${reminder.title} ${reminder.body}`).not.toMatch(/[A-Za-z]/);
   });
 });

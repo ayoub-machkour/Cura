@@ -37,7 +37,7 @@ export function buildReminderPush(input: ReminderPushInput, locale: Locale = 'fr
   const ar = locale === 'ar';
   const papers = papersReminder(input.coverage, locale);
   const body = ar
-    ? `${input.patientFirstName}: ${when} على ${time} مع الدكتور ${input.doctorLastName}`
+    ? `عندك موعد ${when} على ${time}.`
     : `${input.patientFirstName} : ${when} à ${time} avec Dr ${input.doctorLastName}`;
   return {
     title: ar ? 'تذكير بالموعد' : 'Rappel de rendez-vous',

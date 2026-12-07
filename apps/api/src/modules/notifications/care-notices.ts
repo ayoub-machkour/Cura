@@ -42,7 +42,7 @@ export function careNoticeText(notice: CareNotice, names: { patientFirstName: st
   if (notice.kind === 'medical_document_written') {
     const label = labelsFor(locale).medicalDocumentKind[notice.documentKind];
     return locale === 'ar'
-      ? { title: `${label} من الدكتور ${dr}`, body: `${who}، الدكتور ${dr} كتب ليك: ${label}. تلقاها فالتطبيق، فـ«الصحة».` }
+      ? { title: `الطبيب كتب ليك: ${label}`, body: 'تلقاها فالتطبيق، فـ«الصحة».' }
       : { title: `${label} du Dr ${dr}`, body: `${who}, le Dr ${dr} vous a rédigé : ${label}. À retrouver dans l’application, rubrique Santé.` };
   }
   if (notice.kind === 'payment_received') {
@@ -67,7 +67,7 @@ export function careNoticeText(notice: CareNotice, names: { patientFirstName: st
     };
   }
   return locale === 'ar'
-    ? { title: 'ملخص الفحص ديالك', body: `${who}، الدكتور ${dr} كتب ليك ملخص الفحص. تلقاه فالتطبيق، فـ«الصحة».` }
+    ? { title: 'ملخص الفحص ديالك', body: 'الطبيب كتب ليك ملخص الفحص. تلقاه فالتطبيق، فـ«الصحة».' }
     : { title: 'Résumé de votre consultation', body: `${who}, le Dr ${dr} a écrit le résumé de votre consultation. Retrouvez-le dans l’application, rubrique Santé.` };
 }
 

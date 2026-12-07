@@ -33,13 +33,13 @@ export interface ReminderEmailInput {
 /** « N'oubliez pas votre carte CNSS et votre feuille de soins » ; rien sans couverture connue. */
 export function papersReminder(coverage: PatientCoverageValue | null | undefined, locale: Locale = 'fr'): string | null {
   if (!coverage || coverage === 'none') return null;
-  const label = labelsFor(locale).coverage[coverage];
   if (locale === 'ar') {
-    return coverage === 'private' ? 'ما تنساش شهادة التأمين وورقة العلاج.' : `ما تنساش البطاقة ديال ${label} وورقة العلاج.`;
+    // Sans le sigle (CNSS, CNOPS… en lettres latines) : la phrase reste en arabe.
+    return coverage === 'private' ? 'ما تنساش شهادة التأمين وورقة العلاج.' : 'ما تنساش بطاقة التغطية الصحية ديالك وورقة العلاج.';
   }
   return coverage === 'private'
     ? 'N’oubliez pas votre attestation d’assurance et votre feuille de soins.'
-    : `N’oubliez pas votre carte ${label} et votre feuille de soins.`;
+    : `N’oubliez pas votre carte ${labelsFor(locale).coverage[coverage]} et votre feuille de soins.`;
 }
 
 export interface RenderedEmail {
@@ -105,10 +105,10 @@ const TEXT = {
   },
   ar: {
     doctor: (name: string) => `الدكتور ${name}`,
-    subject: (first: string, when: string, time: string, doctor: string) => `تذكير: الموعد ديال ${first} ${when} على ${time} مع ${doctor}`,
+    subject: (_first: string, when: string, time: string) => `تذكير: عندك موعد ${when} على ${time}`,
     title: 'تذكير بالموعد',
     hello: 'السلام،',
-    intro: (patient: string, whenAt: string) => `كنفكروك بالموعد ديال ${patient} ${whenAt}.`,
+    intro: (_patient: string, whenAt: string) => `كنفكروك بالموعد ديالك ${whenAt}.`,
     at: (day: string, time: string) => `${day} على ${time}`,
     date: 'التاريخ',
     doctorLabel: 'الطبيب',

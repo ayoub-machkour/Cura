@@ -47,8 +47,16 @@ describe("darija", () => {
       ),
     ).toEqual({
       title: "الطبيب حدد موعد ديال المراقبة",
-      body: "ديال Yasmine · الخميس، 20 يونيو 2030 على 09:30",
+      // Côté patient : ni nom ni mot en français dans la phrase arabe.
+      body: "لواحد من العائلة ديالك · الخميس، 20 يونيو 2030 على 09:30",
     });
+    // Côté cabinet : le nom reste, isolé pour garder l'ordre de lecture.
+    expect(
+      describeNotification(
+        { kind: "booked_online", startsAt: null },
+        { who: "Amina Amrani", tz: "UTC", service: "Consultation" },
+      ).body,
+    ).toBe("⁨Amina Amrani⁩ · ⁨Consultation⁩");
     expect(
       describeNotification(
         { kind: "booked_by_cabinet", startsAt: null },

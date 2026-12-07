@@ -119,9 +119,9 @@ describe('rappel par notification push', () => {
     await dispatcher.tick();
 
     const byDevice = Object.fromEntries(ctx.push.sent.map((m) => [m.to, m]));
-    expect(byDevice[device('amina')]).toMatchObject({ title: 'تذكير بالموعد', body: 'Amina: غدا على 10:00 مع الدكتور Alaoui' });
+    expect(byDevice[device('amina')]).toMatchObject({ title: 'تذكير بالموعد', body: 'عندك موعد غدا على 10:00.' });
     const amina = ctx.email.sent.find((m) => m.to === patient.user.email);
-    expect(amina?.subject).toBe('تذكير: الموعد ديال Amina غدا على 10:00 مع الدكتور Alaoui');
+    expect(amina?.subject).toBe('تذكير: عندك موعد غدا على 10:00');
     expect(amina?.html).toContain('dir="rtl"');
     // Les liens ouvrent la page d'action dans la langue de chacun.
     expect(amina?.html).toMatch(/rendez-vous\/action\?token=[^"]+&amp;lang=ar"|rendez-vous\/action\?token=[^"]+&lang=ar"/);
@@ -374,7 +374,7 @@ describe('un mot bienveillant après une annulation ou une absence', () => {
     await vi.waitFor(() => expect(ctx.push.sent).toHaveLength(3));
     expect(ctx.push.sent[2]).toMatchObject({
       title: 'ماشفناكش',
-      body: expect.stringMatching(/^Amina، ماشفناكش فالموعد ديالك ديال نهار .+ مع 10:40 عند الدكتور Alaoui\. نتمناو تكون لاباس\./),
+      body: expect.stringMatching(/^ماشفناكش فالموعد ديالك ديال نهار .+ مع 10:40\. نتمناو تكون لاباس\./),
       data: { type: 'visit_missed', appointmentId: missed },
     });
   });

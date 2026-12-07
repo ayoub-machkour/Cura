@@ -56,13 +56,20 @@ const TITLES: Record<Locale, Record<NotificationKindValue, string>> = {
   },
 };
 
+/** Texte latin dans une phrase arabe : isolé (FSI … PDI) pour garder le bon ordre de lecture. */
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
 /** Actes déclarés : « Consultation + ECG · 400,00 MAD », ou « … · Gratuit ». */
 export function chargeSummary(charge: {
   acts: readonly string[];
   totalCents: number;
 }): string {
   const free = getDisplayLocale() === "ar" ? "بلاش" : "Gratuit";
-  return `${charge.acts.join(" + ")} · ${charge.totalCents === 0 ? free : formatPrice(charge.totalCents)}`;
+  const acts = charge.acts.join(" + ");
+  const price = charge.totalCents === 0 ? free : formatPrice(charge.totalCents);
+  return getDisplayLocale() === "ar"
+    ? `${isolate(acts)} · ${price}`
+    : `${acts} · ${price}`;
 }
 
 /** Règlement : « Reçu 200,00 MAD · Reste à régler 100,00 MAD » (ou « Tout est réglé »). */
@@ -126,18 +133,33 @@ export function describeNotification(
   const toCabinet = (CABINET_NOTIFICATION_KINDS as readonly string[]).includes(
     n.kind,
   );
+  if (locale === "ar") {
+    // Cabinet en darija : le nom du patient et le soin restent (indispensables), isolés pour
+    // que l'ordre de lecture ne se mélange pas avec l'arabe.
+    if (toCabinet) {
+      const isolated = [
+        isolate(ctx.who),
+        when,
+        ctx.category,
+        ctx.charge,
+        ctx.service && isolate(ctx.service),
+      ];
+      return { title, body: isolated.filter(Boolean).join(" · ") };
+    }
+    // Patient en darija : ni nom ni mot en français.
+    if (n.kind === "payment_received" && ctx.payment)
+      return { title, body: ctx.payment };
+    const subject = ctx.forSelf ? "ليك نتا" : "لواحد من العائلة ديالك";
+    return {
+      title,
+      body: [subject, when, ctx.category].filter(Boolean).join(" · "),
+    };
+  }
   if (toCabinet) return { title, body: line(ctx.who) };
-  if (n.kind === "payment_received" && locale === "ar" && ctx.payment)
-    return { title, body: ctx.payment };
-  const subject =
-    locale === "ar"
-      ? ctx.forSelf
-        ? "ليك نتا"
-        : `ديال ${ctx.who}`
-      : ctx.forSelf
-        ? "Pour vous"
-        : `Pour ${ctx.who}`;
-  return { title, body: line(subject) };
+  return {
+    title,
+    body: line(ctx.forSelf ? "Pour vous" : `Pour ${ctx.who}`),
+  };
 }
 
 /**
