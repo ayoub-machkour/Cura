@@ -53,6 +53,20 @@ export const ChangePasswordRequest = z
   });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
 
+/** Mot de passe oublié : durée de validité du lien envoyé par email. */
+export const PASSWORD_RESET_MINUTES = 30;
+
+/** Demander un lien (réponse identique que le compte existe ou non). */
+export const ForgotPasswordRequest = z.object({ email: Email });
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequest>;
+
+/** Choisir le nouveau mot de passe avec le jeton reçu par email. */
+export const ResetPasswordRequest = z.object({
+  token: z.string().min(32).max(128),
+  newPassword: Password,
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
+
 export const UserDto = z.object({
   id: Uuid,
   email: z.string(),

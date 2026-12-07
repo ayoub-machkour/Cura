@@ -175,6 +175,7 @@ Les champs hors schéma sont ignorés, ce qui empêche l'assignation de masse.
 | Refresh token | opaque, cookie **httpOnly** limité à `/api/v1/auth`, **stocké haché** (SHA-256), **rotation** à chaque usage, **réutilisation détectée** : toute la famille est révoquée |
 | CSRF | double-submit (`cura_csrf` + en-tête `x-csrf-token`), comparaison à temps constant |
 | Mots de passe | scrypt (N=2¹⁵, r=8), 12 caractères minimum, re-hachage transparent si les paramètres sont durcis |
+| Mot de passe oublié | lien par email (personnel et patients) : jeton aléatoire **stocké haché**, valable 30 min, une seule fois, le dernier demandé annule les précédents ; réponse identique que le compte existe ou non ; une demande par minute et par compte ; le nouveau mot de passe ferme toutes les sessions et lève le verrouillage. Le jeton est après `#` dans le lien : jamais dans les journaux du serveur web |
 | Force brute | verrouillage 15 min après 5 échecs, même réponse pour un email inconnu ou un mauvais mot de passe (pas d'énumération) |
 | Rate limiting | Nginx (`limit_req`) + API (`@fastify/rate-limit` partagé via Redis), limite stricte sur login/register |
 | RBAC | rôles `doctor`, `secretary`, `intern`, `patient` (pas de compte administrateur : le médecin titulaire administre le cabinet) : `app.authorize(...)` sur chaque route ; un patient n'accède qu'à ses données (404 et non 403 sur les données d'autrui) |

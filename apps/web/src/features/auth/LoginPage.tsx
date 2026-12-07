@@ -1,5 +1,5 @@
 import { LoginRequest } from '@cura/shared';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Form, PasswordField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -63,6 +63,9 @@ function Login() {
         <div>
           <p className="font-medium">{t.forgotTitle}</p>
           <p className="text-ink-muted">{t.forgotText}</p>
+          <Link to="/mot-de-passe-oublie" className="font-medium text-primary underline underline-offset-2">
+            {t.forgotLink}
+          </Link>
         </div>
         <p className="text-ink-muted">{t.patientNote}</p>
       </div>

@@ -71,6 +71,7 @@ import { WaitlistRepository } from './modules/waitlist/waitlist.repository';
 import { WaitlistService } from './modules/waitlist/waitlist.service';
 import { PrivacyRepository } from './modules/privacy/privacy.repository';
 import { PrivacyService } from './modules/privacy/privacy.service';
+import { PasswordResetService } from './modules/auth/password-reset.service';
 import { OutboxRepository } from './modules/realtime/outbox.repository';
 import { SlotsRepository } from './modules/slots/slots.repository';
 import { SlotsService } from './modules/slots/slots.service';
@@ -373,6 +374,16 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       clinicName: () => coreServices.practice.name(),
       clock,
       logger: logger.child({ module: 'onboarding' }),
+    }),
+    passwordReset: new PasswordResetService({
+      tx,
+      auth: authRepo,
+      hasher,
+      email,
+      revocations,
+      appPublicUrl: env.APP_PUBLIC_URL,
+      clinicName: () => coreServices.practice.name(),
+      logger: logger.child({ module: 'auth' }),
     }),
     privacy: new PrivacyService({
       tx,

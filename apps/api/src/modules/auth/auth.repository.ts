@@ -4,7 +4,7 @@
  * la couche service ne connaît pas les codes SQLSTATE.
  */
 import type { Pool } from 'pg';
-import type { UserRole } from '@cura/shared';
+import type { Locale, UserRole } from '@cura/shared';
 import { BusinessRuleError, ConflictError } from '../../common/errors';
 import { type Db, isConstraintViolation } from '../../infra/db/transaction';
 
@@ -82,6 +82,40 @@ export class AuthRepository {
       [userId, reason],
     );
     return rowCount ?? 0;
+  }
+
+  // --- Mot de passe oublié ---------------------------------------------------------
+
+  /** Un lien a-t-il déjà été demandé il y a moins de `seconds` (anti-envoi en rafale) ? */
+  async resetRequestedWithin(userId: string, seconds: number): Promise<boolean> {
+    const { rows } = await this.pool.query(
+      `SELECT 1 FROM password_reset_tokens WHERE user_id = $1 AND created_at > now() - make_interval(secs => $2) LIMIT 1`,
+      [userId, seconds],
+    );
+    return rows.length > 0;
+  }
+
+  /** Nouveau lien : les précédents encore valables ne servent plus (seul le dernier email compte). */
+  async createResetToken(userId: string, tokenHash: string, expiresAt: Date, db: Db = this.pool): Promise<void> {
+    await db.query(`UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [userId]);
+    await db.query(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`, [userId, tokenHash, expiresAt]);
+  }
+
+  /** Utilise le jeton (une seule fois, s'il n'a pas expiré) ; renvoie le compte concerné ou null. */
+  async consumeResetToken(tokenHash: string, db: Db = this.pool): Promise<string | null> {
+    const { rows } = await db.query<{ userId: string }>(
+      `UPDATE password_reset_tokens SET used_at = now()
+        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+        RETURNING user_id AS "userId"`,
+      [tokenHash],
+    );
+    return rows[0]?.userId ?? null;
+  }
+
+  /** Langue des emails du compte. */
+  async localeOf(userId: string): Promise<Locale> {
+    const { rows } = await this.pool.query<{ locale: Locale }>(`SELECT locale FROM users WHERE id = $1`, [userId]);
+    return rows[0]?.locale ?? 'fr';
   }
 
   async findUserById(id: string, db: Db = this.pool): Promise<UserRecord | null> {

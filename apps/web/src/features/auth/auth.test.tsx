@@ -36,7 +36,7 @@ describe('connexion du personnel', () => {
     expect(password).toHaveAttribute('type', 'password');
     // Aide visible, pas cachée dans une infobulle.
     expect(screen.getByText('Mot de passe oublié ?')).toBeInTheDocument();
-    expect(screen.getByText(/le médecin titulaire vous donne un nouveau mot de passe temporaire/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Recevoir un lien par email' })).toHaveAttribute('href', '/mot-de-passe-oublie');
     expect(screen.getByText(/Vous êtes patient \?/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
 

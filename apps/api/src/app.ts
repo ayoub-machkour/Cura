@@ -38,6 +38,7 @@ import { queueRoutes } from './modules/queue/queue.routes';
 import { statsRoutes } from './modules/stats/stats.routes';
 import { waitlistRoutes } from './modules/waitlist/waitlist.routes';
 import { privacyRoutes } from './modules/privacy/privacy.routes';
+import { passwordResetRoutes } from './modules/auth/password-reset.routes';
 import { recordsRoutes } from './modules/records/records.routes';
 import { remindersRoutes } from './modules/reminders/reminders.routes';
 import { realtimeGateway } from './modules/realtime/realtime.gateway';
@@ -124,6 +125,7 @@ export async function buildApp(c: Container) {
 
       await v1.register(authRoutes(c.services.auth, cookieConfig, env.RATE_LIMIT_AUTH_MAX));
       await v1.register(nativeAuthRoutes(c.services.auth, c.services.onboarding, env.RATE_LIMIT_AUTH_MAX));
+      await v1.register(passwordResetRoutes(c.services.passwordReset, env.RATE_LIMIT_AUTH_MAX));
       await v1.register(patientsRoutes(c.services.patients));
       await v1.register(doctorsRoutes(c.services.doctors, c.mapsLinks));
       await v1.register(delayRoutes(c.services.delayNotices));

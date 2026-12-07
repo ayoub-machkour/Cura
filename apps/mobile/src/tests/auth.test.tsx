@@ -46,6 +46,22 @@ describe('accès à l’application patient', () => {
     expect(store.value).toBeNull();
   });
 
+  it('mot de passe oublié : lien demandé par email, même message que le compte existe ou non', async () => {
+    const user = userEvent.setup();
+    let sent: unknown;
+    const api = fakeApi().on('POST /auth/password/forgot', ({ body }) => {
+      sent = body;
+      return { status: 204 };
+    });
+    await renderApp({ api });
+    await user.press(await screen.findByRole('button', { name: 'Se connecter' }));
+    await user.press(await screen.findByRole('button', { name: 'Mot de passe oublié ?' }));
+    await user.type(await screen.findByLabelText('Email'), ' Amina@Mail.ma');
+    await user.press(screen.getByRole('button', { name: 'Recevoir le lien par email' }));
+    expect(await screen.findByText('Email envoyé, si ce compte existe')).toBeOnTheScreen();
+    expect(sent).toEqual({ email: 'amina@mail.ma' });
+  });
+
   it('identifiants refusés : message de l’API affiché', async () => {
     const user = userEvent.setup();
     const api = fakeApi().on('POST /auth/native/login', {

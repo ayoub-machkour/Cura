@@ -44,6 +44,14 @@ export const fr = {
     signIn: 'Se connecter',
     createAccount: 'Créer mon compte',
     haveCode: 'J’ai un code du cabinet',
+    forgotPassword: 'Mot de passe oublié ?',
+    forgotTitle: 'Mot de passe oublié',
+    forgotIntro:
+      'Indiquez l’email de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe, valable 30 minutes. Revenez ensuite vous connecter ici.',
+    sendLink: 'Recevoir le lien par email',
+    linkSentTitle: 'Email envoyé, si ce compte existe',
+    linkSentText:
+      'Si un compte existe avec cet email, un lien vient d’y être envoyé. Ouvrez-le dans les 30 minutes, choisissez le nouveau mot de passe, puis revenez vous connecter. Pensez à regarder dans les courriers indésirables.',
     loginTitle: 'Connexion',
     email: 'Email',
     password: 'Mot de passe',

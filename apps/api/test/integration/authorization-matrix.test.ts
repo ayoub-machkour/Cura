@@ -27,6 +27,9 @@ const PUBLIC = new Set([
   'POST /api/v1/auth/native/login',
   'POST /api/v1/auth/native/refresh',
   'POST /api/v1/auth/native/logout',
+  // Mot de passe oublié : réponse identique pour tout email ; jeton aléatoire à usage unique.
+  'POST /api/v1/auth/password/forgot',
+  'POST /api/v1/auth/password/reset',
   'POST /api/v1/auth/claim',
   'POST /api/v1/auth/native/claim',
   'GET /api/v1/appointment-actions',

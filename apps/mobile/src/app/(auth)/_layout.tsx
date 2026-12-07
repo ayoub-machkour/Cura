@@ -20,6 +20,7 @@ export default function AuthLayout() {
       <Stack.Screen name="connexion" options={{ title: t.auth.loginTitle }} />
       <Stack.Screen name="inscription" options={{ title: t.auth.createAccount }} />
       <Stack.Screen name="activation" options={{ title: t.auth.haveCode }} />
+      <Stack.Screen name="mot-de-passe" options={{ title: t.auth.forgotTitle }} />
     </Stack>
   );
 }
