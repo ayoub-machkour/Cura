@@ -1,5 +1,5 @@
 # =============================================================================
-# Cura — environnement de DÉVELOPPEMENT
+# Cura : environnement de DÉVELOPPEMENT
 #
 #   docker compose up -d                 → tout : bases, Redis, migrations, API, Nginx
 #   docker compose up -d postgres postgres-test redis redis-test

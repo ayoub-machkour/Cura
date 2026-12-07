@@ -1,5 +1,5 @@
 # =============================================================================
-# Cura — PRODUCTION
+# Cura : PRODUCTION
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 #
 # - Base cura_prod isolée (volume dédié), aucun port de base/Redis exposé.

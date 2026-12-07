@@ -9,7 +9,7 @@ coverage/
 *.tsbuildinfo
 .turbo/
 
-# Secrets — seuls les fichiers *.example sont versionnés
+# Secrets : seuls les fichiers *.example sont versionnés
 .env
 .env.*
 !.env.example
