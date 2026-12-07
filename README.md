@@ -10,36 +10,76 @@ Tout ce que le patient fait sur son téléphone apparaît aussitôt au cabinet, 
 
 ## Ce que fait l'application
 
-### Au cabinet
+### Pour la secrétaire (application cabinet)
 
-| Section | Ce qu'on y fait |
-|---|---|
-| **File d'attente** | Patient en consultation, salle d'attente dans l'ordre d'appel, patients attendus, créneaux libres de la journée. Arrivé, appeler, terminer, absent, reparti. Patient sans rendez-vous. Retard du médecin annoncé aux patients en un clic (heures de passage décalées à l'écran). Mise à jour en direct sur tous les postes, lecture seule si internet coupe. |
-| **Agenda** | Journée ou semaine du médecin, réserver, déplacer, confirmer, annuler. Liste d'attente : une place libérée est proposée au premier patient inscrit. |
-| **Patients** | Recherche par nom ou téléphone, dossier, historique des visites, famille. Le médecin seul voit le dossier médical : profil santé (allergies, antécédents, traitements, opérations, vaccins, avec suggestions pendant la saisie), mesures, comptes rendus, documents. |
-| **Ordonnances et documents** | Ordonnance, arrêt de travail, certificat, lettre d'orientation sur le papier à en-tête du médecin, avec QR code de vérification. Liste des médicaments du Maroc avec saisie automatique et alerte si le patient a une allergie connue. |
-| **Caisse** | Note d'honoraires par visite, paiement en une ou plusieurs fois, gratuité avec motif. Rien ne s'efface : une erreur s'annule avec un motif. |
-| **Dossiers à rapprocher** | Un patient déjà suivi s'inscrit dans l'application : Cura le repère, la secrétaire vérifie et réunit les deux dossiers. |
-| **Tableau de bord** | Activité du médecin, rendez-vous, absences, estimation des revenus (médecin seulement). |
-| **Réglages** | Premiers pas guidés, soins et tarifs, créneaux, jours fériés et congés, profil et papier à en-tête, équipe (secrétaire, remplaçant et stagiaire avec une période d'accès datée). |
+**Accueillir les patients**
+- Voir d'un coup d'œil la journée : le patient en consultation, la salle d'attente dans l'ordre d'appel, les patients attendus et **les créneaux encore libres aujourd'hui**.
+- Marquer un patient arrivé, absent ou reparti sans consulter.
+- Ajouter un **patient sans rendez-vous** : il entre en salle d'attente et passe dans les trous de l'agenda.
+- Le médecin a du retard ? Un clic prévient tous les patients du jour sur leur téléphone, avec leur nouvelle heure de passage. Ceux qui n'ont pas l'application sont listés avec leur numéro, pour les appeler.
+- Tout se met à jour en direct sur tous les postes. Si internet coupe, le programme du jour reste affiché.
 
-Le médecin et la secrétaire peuvent aussi s'envoyer un appel interne en un clic (« Pouvez-vous venir ? », « J'arrive »).
+**Gérer l'agenda**
+- Agenda du jour ou de la semaine : réserver, déplacer, confirmer, annuler un rendez-vous.
+- Liste d'attente : quand une place se libère, elle est proposée automatiquement au premier patient inscrit.
 
-### Sur le téléphone du patient
+**Gérer les dossiers**
+- Rechercher un patient par nom ou téléphone (tapé comme on le dicte : « 06 12 … »), créer et modifier son dossier.
+- **Donner l'accès à l'application** : la secrétaire génère un code d'activation depuis la fiche du patient. Le patient saisit ce code et sa date de naissance dans l'application, et retrouve aussitôt tout son dossier sur son téléphone.
+- Rapprocher les dossiers : un patient déjà suivi s'inscrit seul dans l'application, Cura le repère, la secrétaire vérifie et réunit les deux dossiers en un clic.
 
-- Voir les médecins, les soins, les prix et les créneaux libres, **sans compte**.
-- S'inscrire, réserver, déplacer ou annuler un rendez-vous, s'inscrire en liste d'attente.
-- Gérer les rendez-vous de ses proches (enfants, parents âgés) depuis un seul compte.
-- Recevoir les rappels (la veille et 2 heures avant) et les messages du cabinet (retard, place libérée, document envoyé).
-- Tenir son carnet de santé : allergies, antécédents, traitements, vaccins, mesures, documents.
+**Encaisser (Caisse)**
+- Le médecin indique les actes réalisés en fin de consultation : l'accueil est prévenu aussitôt et encaisse.
+- Paiement en espèces, carte, chèque ou virement, en une ou plusieurs fois (le reste à payer est suivi), ou visite gratuite avec un motif (contrôle, famille, confrère).
+- Chaque jour : total encaissé, notes du jour, reste à encaisser, répartition par moyen de paiement, et les restes des jours précédents.
+- Rien ne s'efface : un paiement mal saisi s'annule avec un motif, et on voit qui l'a annulé.
+
+**La secrétaire ne voit jamais les données médicales** (secret médical).
+
+### Pour le médecin (application cabinet)
+
+Le médecin fait tout ce que fait la secrétaire, et en plus :
+
+**Consulter**
+- Le dossier médical complet : allergies, antécédents, traitements, opérations, vaccins (avec suggestions pendant la saisie), mesures, documents, comptes rendus de consultation.
+- Rédiger une **ordonnance**, un arrêt de travail, un certificat ou une lettre d'orientation. Les médicaments du Maroc se proposent pendant la saisie, et une alerte apparaît si le patient y est allergique.
+- Le document s'imprime sur son papier à en-tête avec un QR code de vérification, et arrive aussi dans l'application du patient.
+
+**Personnaliser**
+- Son papier à en-tête : **logo, cachet, signature**, coordonnées et informations du cabinet.
+- Ses **soins et leurs prix** (consultation, contrôle, ECG…), avec la durée de chacun.
+- Ses créneaux de consultation, ses **congés** et les **jours fériés** (aucun rendez-vous possible ces jours-là).
+
+**Diriger le cabinet**
+- Créer les comptes de la **secrétaire**, d'un **remplaçant** ou d'un **stagiaire**, avec une période d'accès datée pour le remplaçant et le stagiaire.
+- Voir le **journal d'activité** de chaque membre de l'équipe : qui a fait quoi, et quand.
+- Désactiver un compte : l'accès est coupé immédiatement, sur tous les appareils.
+- **Tableau de bord** : patients reçus, nouveaux patients, revenu estimé, taux de remplissage, absences, annulations, attente moyenne, durée de consultation, part des rendez-vous pris depuis l'application.
+- **Messages rapides avec la secrétaire** : messages prêts à envoyer en un clic (« Pouvez-vous venir ? », « J'arrive »).
+
+### Pour le patient (application sur téléphone, en français ou en darija)
+
+**Prendre rendez-vous**
+- Voir les médecins, **leur profil**, les soins, les prix et les créneaux libres, sans même créer de compte.
+- Créer son compte avec son email, **ou** activer son dossier existant avec le code reçu au cabinet et sa date de naissance.
+- Réserver, déplacer ou annuler un rendez-vous, s'inscrire en liste d'attente.
+- Le jour J : voir sa place dans la file d'attente et son heure de passage prévue, et ouvrir **l'itinéraire** vers le cabinet.
+
+**Recevoir**
+- Des **notifications** : rappel la veille et 2 heures avant (avec un bouton pour confirmer sa présence), retard du médecin, place libérée.
+- Après chaque consultation, **ce que le médecin a écrit pour lui**, ses **ordonnances** et ses documents, directement dans l'application.
+
+**Suivre sa santé et celle de sa famille**
+- Remplir son carnet de santé : problèmes de santé, médicaments, allergies, vaccins, mesures, documents. Le médecin le voit avant la consultation.
+- **Ajouter les membres de sa famille** (ses enfants, un parent âgé) et gérer leurs dossiers et leurs rendez-vous depuis son seul compte.
 - Télécharger toutes ses données ou demander la suppression de son compte (loi 09-08).
 
 ### Sécurité et confidentialité
 
-- **Connexion en deux étapes** pour le personnel : mot de passe, puis code à 6 chiffres reçu par email (option « ordinateur de confiance » pendant 30 jours).
+- **Connexion en deux étapes** pour le personnel : mot de passe, puis code à 6 chiffres reçu par email (avec l'option « ordinateur de confiance » pendant 30 jours).
 - **Mot de passe oublié** pour tout le monde, par lien email valable 30 minutes.
-- **Secret médical** : la secrétaire n'a jamais accès aux données de santé. Chaque consultation et modification d'un dossier médical est tracée.
-- Compte désactivé ou mot de passe changé : toutes les sessions sont coupées immédiatement.
+- Chaque consultation et chaque modification d'un dossier médical est tracée.
+- Mot de passe changé ou compte désactivé : toutes les sessions sont coupées immédiatement.
 - **Sauvegarde chiffrée** chaque nuit, et **alerte par email** si quelque chose tombe en panne.
 
 ## Installer et démarrer
