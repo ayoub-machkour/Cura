@@ -195,6 +195,9 @@ export const ar: Messages = {
     title: 'الصحة',
     profile: 'الملف الصحي',
     documents: 'الوثائق',
+    visits: 'الفحوصات',
+    visitsSubtitle: (firstName) =>
+      `${firstName ? `الفحوصات ديال ${firstName}` : 'الفحوصات ديالك'}، من الجديد للقديم، مع داكشي اللي كتب ليك الطبيب.`,
     docsSubtitle: (firstName) => `${firstName ? `الوثائق ديال ${firstName}` : 'الوثائق ديالك'}: الوصفات، التحاليل، الراديو…`,
     profileSubtitle: (firstName) =>
       firstName ? `الملف الصحي ديال ${firstName}. كيعاون الطبيب يداويه مزيان.` : 'الملف الصحي ديالك. كيعاون الطبيب يداويك مزيان.',
@@ -257,6 +260,22 @@ export const ar: Messages = {
     documentDate: 'تاريخ الوثيقة',
     documentDateHint: 'ماشي ضروري: تاريخ الوصفة، التحاليل…',
     send: 'صيفط',
+  },
+  visits: {
+    empty: 'حتى فحص ماكاين دابا',
+    emptyHint: 'من بعد كل فحص، غادي تلقى هنا التاريخ ديالو، السبب، داكشي اللي كتب ليك الطبيب والوثائق اللي عطاك.',
+    withoutAppointment: 'فحص',
+    steps: 'المراحل ديال الزيارة',
+    booked: (date, time) => `الموعد تاخد نهار ${date} على ${time}`,
+    walkIn: 'جا بلا موعد',
+    arrived: (time) => `${time} · وصل للعيادة`,
+    called: (time) => `${time} · دخل للفحص`,
+    finished: (time, minutes) => `${time} · سالا الفحص${minutes ? ` (${minutes} دقيقة)` : ''}`,
+    inProgress: 'فالفحص دابا',
+    reason: 'السبب',
+    summary: 'داكشي اللي كتب ليك الطبيب',
+    noSummary: 'الطبيب ماكتب ليك والو على هاد الفحص.',
+    documents: 'الوثائق اللي عطاك',
   },
   documents: {
     all: 'كلشي',

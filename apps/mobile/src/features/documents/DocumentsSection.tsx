@@ -145,7 +145,7 @@ export function DocumentsSection({ person }: { person: Person }) {
  * Image du dossier affichée DANS l'application (jamais confiée à une autre application pour la
  * simple lecture). Zoom au doigt sous iOS. Le fichier du cache est retiré à la fermeture.
  */
-function ImageViewer({ uri, doc, onClose }: { uri: string; doc: DocumentDto; onClose: () => void }) {
+export function ImageViewer({ uri, doc, onClose }: { uri: string; doc: DocumentDto; onClose: () => void }) {
   const t = useT();
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>

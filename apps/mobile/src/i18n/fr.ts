@@ -203,6 +203,9 @@ export const fr = {
     title: 'Santé',
     profile: 'Profil santé',
     documents: 'Documents',
+    visits: 'Consultations',
+    visitsSubtitle: (firstName: string | null) =>
+      `${firstName ? `Les consultations de ${firstName}` : 'Vos consultations'}, de la plus récente à la plus ancienne, avec ce que le médecin a écrit pour vous.`,
     docsSubtitle: (firstName: string | null) =>
       `${firstName ? `Les documents de ${firstName}` : 'Vos documents'} : ordonnances, analyses, imagerie…`,
     profileSubtitle: (firstName: string | null) =>
@@ -300,6 +303,23 @@ export const fr = {
     closeViewer: 'Fermer',
     shareFile: 'Partager',
     removeA11y: (title: string) => `Supprimer ${title}`,
+  },
+  visits: {
+    empty: 'Aucune consultation pour le moment',
+    emptyHint:
+      'Après chaque consultation, vous retrouvez ici sa date, son motif, ce que le médecin a écrit pour vous et les documents remis.',
+    withoutAppointment: 'Consultation',
+    steps: 'Étapes de la visite',
+    booked: (date: string, time: string) => `Rendez-vous pris le ${date} pour ${time}`,
+    walkIn: 'Venu sans rendez-vous',
+    arrived: (time: string) => `${time} · Arrivée au cabinet`,
+    called: (time: string) => `${time} · Appelé en consultation`,
+    finished: (time: string, minutes: number | null) => `${time} · Consultation terminée${minutes ? ` (${minutes} min)` : ''}`,
+    inProgress: 'En consultation',
+    reason: 'Motif',
+    summary: 'Ce que votre médecin a écrit pour vous',
+    noSummary: 'Le médecin n’a rien écrit pour vous sur cette consultation.',
+    documents: 'Documents remis',
   },
   notifications: {
     title: 'Notifications',

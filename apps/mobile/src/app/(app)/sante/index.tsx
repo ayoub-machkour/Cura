@@ -14,6 +14,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMyRecord } from '@/features/appointments/api';
 import { type Person, peopleOf } from '@/features/appointments/people';
 import { useFamily } from '@/features/booking/api';
+import { VisitsSection } from '@/features/consultations/VisitsSection';
 import { DocumentsSection } from '@/features/documents/DocumentsSection';
 import { useHealthProfile, useRemoveMeasurement } from '@/features/health/api';
 import { useLocale, useT } from '@/i18n';
@@ -27,7 +28,10 @@ import { makeStyles, radius, space, TOUCH_MIN, useTheme } from '@/ui/theme';
 const SECTIONS: readonly HealthEntryKind[] = ['condition', 'medication', 'allergy', 'family_history', 'surgery', 'vaccine'];
 const STATUS_TONE: Record<string, Tone> = { active: 'warning', remission: 'info', resolved: 'neutral' };
 const number = (n: number) => String(n).replace('.', ',');
-type HealthView = 'profile' | 'documents';
+type HealthView = 'profile' | 'visits' | 'documents';
+
+const viewOf = (vue: string | undefined): HealthView =>
+  vue === 'documents' ? 'documents' : vue === 'consultations' ? 'visits' : 'profile';
 
 /**
  * Santé : le profil santé de chaque personne gérée par le compte (soi-même, puis ses proches).
@@ -44,18 +48,19 @@ export default function Health() {
   const people = peopleOf(self, family.data ?? [], { me: t.common.me, aRelative: t.common.aRelative, relation: t.relation });
   const views = [
     { value: 'profile', label: t.health.profile },
+    { value: 'visits', label: t.health.visits },
     { value: 'documents', label: t.health.documents },
   ] as const;
-  // Ouvert depuis une notification de document : ?vue=documents&personne=<dossier>.
+  // Ouvert depuis une notification : ?vue=documents|consultations&personne=<dossier>.
   const params = useLocalSearchParams<{ vue?: string; personne?: string }>();
   const [who, setWho] = useState<string | undefined>(params.personne);
-  const [view, setView] = useState<HealthView>(params.vue === 'documents' ? 'documents' : 'profile');
+  const [view, setView] = useState<HealthView>(viewOf(params.vue));
   // Nouvelle ouverture depuis une notification (écran déjà affiché) : on suit le lien.
   const link = `${params.vue ?? ''}|${params.personne ?? ''}`;
   const [followed, setFollowed] = useState(link);
   if (link !== followed) {
     setFollowed(link);
-    if (params.vue === 'documents') setView('documents');
+    if (params.vue) setView(viewOf(params.vue));
     if (params.personne) setWho(params.personne);
   }
   const person = people.find((p) => p.id === who) ?? people[0];
@@ -67,7 +72,13 @@ export default function Health() {
     <Screen>
       <View style={{ gap: 2 }}>
         <AppText variant="title">{t.health.title}</AppText>
-        <AppText variant="muted">{view === 'documents' ? t.health.docsSubtitle(whose) : t.health.profileSubtitle(whose)}</AppText>
+        <AppText variant="muted">
+          {view === 'documents'
+            ? t.health.docsSubtitle(whose)
+            : view === 'visits'
+              ? t.health.visitsSubtitle(whose)
+              : t.health.profileSubtitle(whose)}
+        </AppText>
       </View>
       <Segmented options={views} value={view} onChange={setView} />
       {people.length > 1 && person && (
@@ -89,6 +100,8 @@ export default function Health() {
         <Banner tone="info" message={t.health.notLinked} />
       ) : view === 'documents' ? (
         <DocumentsSection person={person} />
+      ) : view === 'visits' ? (
+        <VisitsSection person={person} />
       ) : health.isPending ? (
         <Loading />
       ) : health.isError ? (
