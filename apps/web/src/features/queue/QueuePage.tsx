@@ -400,9 +400,9 @@ function Row({
 }) {
   const t = useText(queueText);
   return (
-    <li className="flex items-center gap-3 px-5 py-3" aria-label={`${entry.patientFirstName} ${entry.patientLastName}`}>
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3" aria-label={`${entry.patientFirstName} ${entry.patientLastName}`}>
       <div className="flex w-12 shrink-0 justify-center">{icon}</div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-48 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate font-medium">
             {entry.patientFirstName} {entry.patientLastName}
@@ -416,7 +416,8 @@ function Row({
           </p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      {/* Écran étroit (tablette, demi-écran) : les boutons passent sous le patient, jamais hors de la carte. */}
+      {actions && <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
     </li>
   );
 }

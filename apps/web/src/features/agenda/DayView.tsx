@@ -143,11 +143,11 @@ function AppointmentRow({
   return (
     <li
       aria-label={`${a.patientFirstName} ${a.patientLastName}`}
-      className={cn('flex items-center gap-4 px-5 py-3', inactive && 'opacity-60')}
+      className={cn('flex flex-wrap items-center gap-4 px-5 py-3', inactive && 'opacity-60')}
     >
       <span className="w-14 font-semibold tabular-nums">{a.slotId ? formatTime(a.startsAt, tz) : ''}</span>
       <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: color ?? 'var(--color-border-strong)' }} aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-48 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className={cn('truncate font-medium', a.status === 'cancelled' && 'line-through')}>
             {a.patientFirstName} {a.patientLastName}
@@ -170,7 +170,7 @@ function AppointmentRow({
           </p>
         )}
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="ms-auto flex max-w-full flex-wrap justify-end gap-2">
         {canConfirm && (
           <Button size="sm" variant="secondary" loading={confirming} onClick={onConfirm}>
             {t.confirm}
