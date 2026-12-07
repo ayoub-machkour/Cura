@@ -25,6 +25,13 @@ import { useAddPayment, useCancelPayment, useVoidInvoice } from './api';
 import { billingText } from './text';
 
 const STATUS_TONE = { issued: 'warning', partially_paid: 'warning', paid: 'success', void: 'danger' } as const;
+/** Bordure de la carte : vert payé, orange à encaisser, gris annulé. */
+const STATUS_BORDER = {
+  issued: 'border-warning',
+  partially_paid: 'border-warning',
+  paid: 'border-success',
+  void: 'border-border',
+} as const;
 
 type Action =
   | { kind: 'pay'; invoice: InvoiceDto }
@@ -53,7 +60,11 @@ export function InvoiceList({
           const name = `${inv.patient.firstName} ${inv.patient.lastName}`;
           const isVoid = inv.status === 'void';
           return (
-            <li key={inv.id} className="space-y-2 py-3" aria-label={t.note(inv.number)}>
+            <li
+              key={inv.id}
+              className={cn('space-y-2 border-s-4 py-3 ps-3', STATUS_BORDER[inv.status], inv.status === 'paid' && 'bg-success-soft')}
+              aria-label={showPatient ? `${name} · ${t.note(inv.number)}` : t.note(inv.number)}
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <p className={cn('font-medium', isVoid && 'text-ink-muted line-through')}>
                   {showPatient && <span className="me-2">{name}</span>}

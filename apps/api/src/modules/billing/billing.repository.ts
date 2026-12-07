@@ -5,6 +5,7 @@
 import type { Pool } from 'pg';
 import type { PaymentMethod } from '@cura/shared';
 import type { Db } from '../../infra/db/transaction';
+import { escapeLike } from '../patients/patients.repository';
 
 export type InvoiceStatusValue = 'draft' | 'issued' | 'partially_paid' | 'paid' | 'void';
 
@@ -254,16 +255,38 @@ export class BillingRepository {
   }
 
   /** Restes à payer d'un médecin, plus anciens d'abord. */
-  async outstanding(doctorId: string, opts: { limit: number; after?: { issuedAt: string; id: string } }): Promise<InvoiceRecord[]> {
+  /** Restes à payer, la note la plus récente d'abord (le dernier patient vu en haut). */
+  async outstanding(
+    doctorId: string,
+    opts: { limit: number; after?: { issuedAt: string; id: string }; search?: string },
+  ): Promise<InvoiceRecord[]> {
     const params: unknown[] = [doctorId, opts.limit + 1];
     let where = `i.doctor_id = $1 AND i.status IN ('issued', 'partially_paid')`;
     if (opts.after) {
       params.push(opts.after.issuedAt, opts.after.id);
-      where += ` AND (i.issued_at, i.id) > ($3::timestamptz, $4::uuid)`;
+      where += ` AND (i.issued_at, i.id) < ($3::timestamptz, $4::uuid)`;
+    }
+    if (opts.search) {
+      params.push(`%${escapeLike(opts.search.toLowerCase())}%`);
+      const n = `$${params.length}`;
+      where += ` AND (lower(p.last_name || ' ' || p.first_name) LIKE ${n} OR lower(p.first_name || ' ' || p.last_name) LIKE ${n}
+                      OR lower(i.number) LIKE ${n})`;
     }
     const { rows } = await this.pool.query<InvoiceRecord>(
-      `SELECT ${INVOICE_COLUMNS} FROM ${INVOICE_FROM} WHERE ${where} ORDER BY i.issued_at, i.id LIMIT $2`,
+      `SELECT ${INVOICE_COLUMNS} FROM ${INVOICE_FROM} WHERE ${where} ORDER BY i.issued_at DESC, i.id DESC LIMIT $2`,
       params,
+    );
+    return rows;
+  }
+
+  /** Notes émises ce jour (annulées comprises), la plus récente d'abord. */
+  async invoicesOfDay(doctorId: string, date: string): Promise<InvoiceRecord[]> {
+    const { rows } = await this.pool.query<InvoiceRecord>(
+      `SELECT ${INVOICE_COLUMNS} FROM ${INVOICE_FROM}, ${LOCAL_DAY} day
+        WHERE i.doctor_id = $1 AND i.status <> 'draft' AND i.issued_at >= day.start_at AND i.issued_at < day.end_at
+        ORDER BY i.issued_at DESC, i.id DESC
+        LIMIT 500`,
+      [doctorId, date],
     );
     return rows;
   }

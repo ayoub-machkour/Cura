@@ -291,6 +291,38 @@ describe('le patient est remercié de son règlement', () => {
   });
 });
 
+describe('caisse de l’accueil : le dernier patient en haut, recherche', () => {
+  it('restes à payer du plus récent au plus ancien ; recherche par nom ou n° de note ; notes du jour réglées visibles', async () => {
+    const youssef = (await registerPatient(ctx.app, { firstName: 'Youssef', lastName: 'Tazi', email: 'youssef.tazi@mail.ma' })).user.patientId!;
+    const first = (await bill(titular, { appointmentId: await visit(), items: consultation() })).json();
+    const second = (await bill(titular, { appointmentId: await visit(youssef), items: consultation() }, youssef)).json();
+    const third = (await bill(titular, { doctorId, items: [{ label: 'Acte', quantity: 1, unitPriceCents: 5000 }] })).json();
+    // Le troisième est réglé : il quitte les restes, mais reste visible (réglé) dans les notes du jour.
+    expect((await req(secretary, 'POST', `/patients/${pid}/invoices/${third.id}/payments`, { amountCents: 5000, method: 'cash' })).statusCode).toBe(201);
+
+    const ids = async (query = '') =>
+      (await req(secretary, 'GET', `/billing/outstanding?doctorId=${doctorId}${query}`)).json().data.map((i: { id: string }) => i.id);
+    expect(await ids()).toEqual([second.id, first.id]);
+    expect(await ids('&q=tazi')).toEqual([second.id]);
+    expect(await ids('&q=YOUSSEF%20T')).toEqual([second.id]);
+    expect(await ids(`&q=${encodeURIComponent(first.number)}`)).toEqual([first.id]);
+    expect(await ids('&q=%25')).toEqual([]);
+
+    // Pagination : toujours du plus récent au plus ancien.
+    const page1 = (await req(secretary, 'GET', `/billing/outstanding?doctorId=${doctorId}&limit=1`)).json();
+    expect(page1.data.map((i: { id: string }) => i.id)).toEqual([second.id]);
+    const page2 = (await req(secretary, 'GET', `/billing/outstanding?doctorId=${doctorId}&limit=1&cursor=${page1.page.nextCursor}`)).json();
+    expect(page2.data.map((i: { id: string }) => i.id)).toEqual([first.id]);
+
+    const day = (await cash(secretary)).json();
+    expect(day.invoices.map((i: { id: string; status: string }) => [i.id, i.status])).toEqual([
+      [third.id, 'paid'],
+      [second.id, 'issued'],
+      [first.id, 'issued'],
+    ]);
+  });
+});
+
 describe('qui encaisse', () => {
   it('stagiaire, patient : 403 ; sans session : 401', async () => {
     const start = today();

@@ -152,7 +152,11 @@ export class BillingService {
   async outstanding(query: OutstandingQuery, principal: AuthPrincipal): Promise<Page<InvoiceDto>> {
     this.assertDoctorScope(principal, query.doctorId);
     const after = decodeCursor(query.cursor, TimeIdCursor);
-    const rows = await this.deps.repo.outstanding(query.doctorId, { limit: query.limit, after: after && { issuedAt: after[0], id: after[1] } });
+    const rows = await this.deps.repo.outstanding(query.doctorId, {
+      limit: query.limit,
+      after: after && { issuedAt: after[0], id: after[1] },
+      search: query.q || undefined,
+    });
     return this.page(rows, query.limit, principal);
   }
 
@@ -160,10 +164,11 @@ export class BillingService {
     this.assertDoctorScope(principal, query.doctorId);
     const doctor = await this.deps.repo.doctor(query.doctorId);
     if (!doctor) throw new NotFoundError('Médecin');
-    const [toBill, payments, billed] = await Promise.all([
+    const [toBill, payments, billed, invoices] = await Promise.all([
       this.deps.repo.toBill(query.doctorId, query.date),
       this.deps.repo.paymentsOfDay(query.doctorId, query.date),
       this.deps.repo.billedOfDay(query.doctorId, query.date),
+      this.deps.repo.invoicesOfDay(query.doctorId, query.date),
     ]);
     const byMethod = Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0])) as Record<PaymentMethod, number>;
     let totalCents = 0;
@@ -196,6 +201,7 @@ export class BillingService {
         invoiceNumber: p.invoiceNumber,
         patient: { id: p.patientId, firstName: p.patientFirstName, lastName: p.patientLastName },
       })),
+      invoices: await this.toDtos(invoices, principal),
     };
   }
 

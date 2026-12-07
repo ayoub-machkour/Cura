@@ -7,7 +7,7 @@ import type {
   Page,
   VoidInvoiceRequest,
 } from '@cura/shared';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
 
@@ -20,13 +20,15 @@ export function useCashDay(doctorId: string | null, date: string) {
   });
 }
 
-export function useOutstanding(doctorId: string | null) {
+/** Restes à payer, le plus récent d'abord ; `q` : nom du patient ou n° de note. */
+export function useOutstanding(doctorId: string | null, q = '') {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: keys.outstanding(doctorId ?? ''),
+    queryKey: [...keys.outstanding(doctorId ?? ''), q],
     enabled: Boolean(doctorId),
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
-      api.get<Page<InvoiceDto>>('/billing/outstanding', { doctorId: doctorId!, cursor: pageParam, limit: 20 }, signal),
+      api.get<Page<InvoiceDto>>('/billing/outstanding', { doctorId: doctorId!, cursor: pageParam, limit: 20, ...(q ? { q } : {}) }, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.page.nextCursor ?? undefined,
   });

@@ -161,7 +161,11 @@ export type InvoiceDto = z.infer<typeof InvoiceDto>;
 
 export const CashDayQuery = z.object({ doctorId: Uuid, date: IsoDate });
 export type CashDayQuery = z.infer<typeof CashDayQuery>;
-export const OutstandingQuery = PaginationQuery.extend({ doctorId: Uuid });
+export const OutstandingQuery = PaginationQuery.extend({
+  doctorId: Uuid,
+  /** Recherche : nom du patient (dans les deux ordres) ou numéro de note. */
+  q: z.string().trim().max(80).optional(),
+});
 export type OutstandingQuery = z.infer<typeof OutstandingQuery>;
 
 /** Visite du jour pas encore encaissée (patient arrivé, en consultation ou vu). */
@@ -203,5 +207,7 @@ export const CashDayDto = z.object({
   }),
   toBill: z.array(VisitToBillDto),
   payments: z.array(CashPaymentDto),
+  /** Notes émises ce jour, la plus récente d'abord (réglées, à encaisser, gratuites, annulées). */
+  invoices: z.array(InvoiceDto),
 });
 export type CashDayDto = z.infer<typeof CashDayDto>;

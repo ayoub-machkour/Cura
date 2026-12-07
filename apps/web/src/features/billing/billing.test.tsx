@@ -39,6 +39,7 @@ const DAY: CashDayDto = {
     },
   ],
   payments: [],
+  invoices: [],
 };
 
 const INVOICE: InvoiceDto = {
@@ -88,6 +89,63 @@ describe('caisse du jour', () => {
     expect(waiting).toBeInTheDocument();
     expect(await screen.findByText('En attente du médecin')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Indiquer les actes/ })).not.toBeInTheDocument();
+    // Les totaux de la journée sont pour le médecin : l'accueil encaisse, sans ces chiffres.
+    expect(screen.queryByRole('region', { name: 'Encaissé ce jour' })).not.toBeInTheDocument();
+  });
+
+  it('accueil : notes du jour, le dernier patient en haut, réglées visibles ; recherche par nom', async () => {
+    const note = (n: number, first: string, last: string, over: Partial<InvoiceDto> = {}): InvoiceDto => ({
+      ...INVOICE,
+      id: `abababab-0000-4000-8000-00000000010${n}`,
+      number: `2030-00010${n}`,
+      patient: { id: `bbbbbbbb-0000-4000-8000-00000000010${n}`, firstName: first, lastName: last },
+      issuedAt: `2030-03-12T1${n}:00:00Z`,
+      payments: [],
+      ...over,
+    });
+    // L'API renvoie la plus récente d'abord.
+    const invoices = [
+      note(3, 'Leila', 'Berrada', { status: 'paid', paidCents: 40000, dueCents: 0 }),
+      note(2, 'Omar', 'Tazi', { status: 'issued', paidCents: 0, dueCents: 40000 }),
+      note(1, 'Driss', 'Fassi', { status: 'partially_paid', paidCents: 10000, dueCents: 30000 }),
+    ];
+    const queries: string[] = [];
+    const { user } = renderApp('/caisse', {
+      user: USERS.secretary,
+      handlers: [
+        http.get(api('/billing/day'), () => HttpResponse.json({ ...DAY, toBill: [], invoices })),
+        http.get(api('/billing/outstanding'), ({ request }) => {
+          const q = new URL(request.url).searchParams.get('q');
+          queries.push(q ?? '');
+          // Une note du jour renvoyée aussi par les restes : affichée une seule fois.
+          return HttpResponse.json(page(q ? [] : [invoices[1]!, INVOICE]));
+        }),
+      ],
+    });
+    expect(await screen.findByRole('heading', { name: 'Notes du jour' })).toBeInTheDocument();
+    expect(await screen.findByText('2 à encaisser · 1 réglée')).toBeInTheDocument();
+    const items = screen
+      .getAllByRole('listitem')
+      .map((li) => li.getAttribute('aria-label'))
+      .filter(Boolean);
+    expect(items).toEqual([
+      'Leila Berrada · Note n° 2030-000103',
+      'Omar Tazi · Note n° 2030-000102',
+      'Driss Fassi · Note n° 2030-000101',
+      'Amina Amrani · Note n° 2030-000007',
+    ]);
+    // Réglée : visible, en vert, sans bouton d'encaissement.
+    const leila = screen.getByRole('listitem', { name: 'Leila Berrada · Note n° 2030-000103' });
+    expect(within(leila).getByText('Payée')).toBeInTheDocument();
+    expect(leila.className).toContain('border-success');
+    expect(within(leila).queryByRole('button', { name: /^Encaisser/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: 'Omar Tazi · Note n° 2030-000102' }).className).toContain('border-warning');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Rechercher un patient ou un n° de note' }), 'tazi');
+    await waitFor(() => expect(screen.queryByRole('listitem', { name: /^Leila Berrada/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('listitem', { name: 'Omar Tazi · Note n° 2030-000102' })).toBeInTheDocument();
+    await waitFor(() => expect(queries).toContain('tazi'));
+    expect(await screen.findByText('Aucun résultat pour « tazi ».')).toBeInTheDocument();
   });
 
   it('médecin : résumé du jour, puis il indique les actes ; payé en partie directement (reste suivi)', async () => {
@@ -169,8 +227,10 @@ describe('caisse du jour', () => {
         }),
       ],
     });
-    expect(await screen.findByText('Le médecin a indiqué les actes de toutes les visites de ce jour.')).toBeInTheDocument();
-    const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
+    // Rien en attente du médecin : la carte n'encombre pas l'accueil.
+    expect(await screen.findByRole('heading', { name: 'Restes des autres jours' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'En attente des actes du médecin' })).not.toBeInTheDocument();
+    const note = await screen.findByRole('listitem', { name: 'Amina Amrani · Note n° 2030-000007' });
     expect(money(note.textContent!)).toContain('Reste à encaisser 300,00 MAD');
     await user.click(within(note).getByRole('button', { name: 'Encaisser le reste de Amina Amrani' }));
     const dialog = await screen.findByRole('dialog', { name: 'Encaisser un paiement' });
