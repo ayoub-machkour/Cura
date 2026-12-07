@@ -5,7 +5,9 @@
  *  2. Automatique, médecin en retard : des patients attendent, l'heure du premier rendez-vous est passée
  *     de 15 minutes, et le médecin n'a encore commencé aucune consultation aujourd'hui.
  *  3. Annoncé par le cabinet (« environ 30 minutes de retard ») : tous les patients du jour encore
- *     attendus ; ceux sans l'application sont listés pour être appelés.
+ *     attendus ; ceux sans l'application sont listés pour être appelés. L'annonce reste affichée
+ *     (heures de passage décalées) jusqu'à ce que le cabinet indique le retard rattrapé, ou une
+ *     nouvelle annonce, ou le lendemain.
  * Les envois automatiques ne préviennent jamais deux fois le même rendez-vous.
  */
 import type { DelayAnnouncementDto, PatientToCall, TodayDelayDto } from '@cura/shared';
@@ -150,6 +152,11 @@ export class DelayNotices {
       if (recent.length > 0) {
         throw new BusinessRuleError('DELAY_RECENTLY_ANNOUNCED', `Un retard vient d’être annoncé : attendez ${ANNOUNCE_COOLDOWN_MINUTES} minutes avant d’en annoncer un autre.`);
       }
+      // La nouvelle annonce remplace la précédente (durée mise à jour).
+      await client.query(
+        `UPDATE delay_announcements SET ended_at = $2, ended_by = $3 WHERE doctor_id = $1 AND ended_at IS NULL`,
+        [doctorId, now, principal.sub],
+      );
       const { rows } = await client.query<{ id: string; hasApp: boolean; firstName: string; lastName: string; phone: string | null; startsAt: Date }>(
         `UPDATE appointments r
             SET delay_notice_at = $1::timestamptz
@@ -187,12 +194,26 @@ export class DelayNotices {
     return { minutes, sentAt: now.toISOString(), notified: recipients.length, toCall };
   }
 
-  /** Dernière annonce du jour (affichée sur la file d'attente). */
+  /**
+   * Le retard est rattrapé : l'annonce disparaît de la file d'attente sur tous les postes et les
+   * heures prévues ne sont plus décalées. Aucun nouveau message aux patients. Sans annonce en
+   * cours : rien à faire (deux postes peuvent cliquer en même temps).
+   */
+  async end(doctorId: string, principal: AuthPrincipal): Promise<void> {
+    const { rowCount } = await this.deps.pool.query(
+      `UPDATE delay_announcements SET ended_at = GREATEST($2::timestamptz, sent_at), ended_by = $3 WHERE doctor_id = $1 AND ended_at IS NULL`,
+      [doctorId, this.deps.clock.now(), principal.sub],
+    );
+    if ((rowCount ?? 0) > 0) this.deps.logger.info({ event: 'visit.delay_ended', doctorId, actorId: principal.sub }, 'delay ended');
+  }
+
+  /** Retard annoncé aujourd'hui et pas encore rattrapé (affiché sur la file d'attente). */
   async today(doctorId: string): Promise<TodayDelayDto> {
     const { rows } = await this.deps.pool.query<{ minutes: number; sentAt: Date; notified: number }>(
       `SELECT a.minutes, a.sent_at AS "sentAt", a.notified
          FROM delay_announcements a JOIN doctors d ON d.id = a.doctor_id
         WHERE a.doctor_id = $1
+          AND a.ended_at IS NULL
           AND (a.sent_at AT TIME ZONE d.timezone)::date = ($2::timestamptz AT TIME ZONE d.timezone)::date
         ORDER BY a.sent_at DESC LIMIT 1`,
       [doctorId, this.deps.clock.now()],

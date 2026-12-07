@@ -32,7 +32,7 @@ import { useFreeSlots } from '@/features/agenda/api';
 import { keys } from '@/lib/query-keys';
 import { saveOfflineProgram, useOnline } from '@/lib/offline-program';
 import { useDoctorLive, useLiveStatus } from '@/lib/realtime';
-import { DelayDialog, useTodayDelay } from './DelayDialog';
+import { DelayDialog, expectedWithDelay, useEndDelay, useTodayDelay } from './DelayDialog';
 import { useInvoices } from '@/features/billing/api';
 import { ChargeDialog } from '@/features/billing/ChargeDialog';
 import { WalkInDialog } from './WalkInDialog';
@@ -69,6 +69,7 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   const [walkIn, setWalkIn] = useState(false);
   const [delaying, setDelaying] = useState(false);
   const delay = useTodayDelay(doctor.id);
+  const endDelay = useEndDelay(doctor.id);
   /** Créneau libre en cours d'où la fenêtre a été ouverte (rappelé en haut de la fenêtre). */
   const [walkInSlot, setWalkInSlot] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<ScheduleTarget | null>(null);
@@ -114,6 +115,9 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
   if (!queue.data) return <ErrorState error={queue.error} onRetry={() => void queue.refetch()} />;
   const { inConsultation, waiting, expected } = queue.data;
   const tz = doctor.timezone;
+  // Retard annoncé en cours : heure de passage prévue de chaque patient attendu.
+  const announced = delay.data;
+  const around = (startsAt: string) => (announced ? formatTime(expectedWithDelay(startsAt, announced), tz) : null);
   // « Soin : Consultation » : le médecin voit clairement pour quoi le patient vient.
   const typeLabel = (id: string) => {
     const label = types.get(id)?.label;
@@ -187,7 +191,17 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
         <Alert
           tone="info"
           title={t.delayAnnounced(formatTime(delay.data.sentAt, tz), t.delayMinutes(delay.data.minutes), delay.data.notified)}
-        />
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p>{t.delayActiveHint}</p>
+            {can('walk-in') && (
+              <Button size="sm" variant="secondary" disabled={offline} loading={endDelay.isPending} onClick={() => endDelay.mutate()}>
+                {t.delayEnd}
+              </Button>
+            )}
+          </div>
+          {endDelay.isError && <p className="mt-2 text-danger">{errorMessage(endDelay.error)}</p>}
+        </Alert>
       )}
 
       {actionError && (
@@ -266,7 +280,11 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                       </span>
                     }
                     detail={[
-                      e.isWalkIn ? t.walkInShort : t.appointmentAt(formatTime(e.startsAt, tz)),
+                      e.isWalkIn
+                        ? t.walkInShort
+                        : announced
+                          ? t.shiftedTo(formatTime(e.startsAt, tz), around(e.startsAt)!)
+                          : t.appointmentAt(formatTime(e.startsAt, tz)),
                       typeLabel(e.appointmentTypeId),
                       e.checkedInAt && t.waitingSince(durationSince(e.checkedInAt, now)),
                     ]
@@ -358,6 +376,11 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
                       badge={
                         <>
                           <Badge tone={STATUS[e.status].tone}>{ta.status[e.status]}</Badge>
+                          {announced && (
+                            <Badge tone="warning" title={t.expectedAroundTitle}>
+                              {t.expectedAround(around(e.startsAt)!)}
+                            </Badge>
+                          )}
                           {present.has(e.patientId) ? (
                             <Badge tone="primary" title={t.alreadyHereDetail}>
                               {t.alreadyHere}

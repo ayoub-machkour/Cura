@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { AnnounceDelayRequest, CABINET_ROLES, DelayAnnouncementDto, DoctorParams, ErrorResponse, TodayDelayDto } from '@cura/shared';
 import { principalOf } from '../../http/auth-guard';
 import type { DelayNotices } from './delay-notices';
@@ -10,7 +11,7 @@ export const delayRoutes =
   async (app) => {
     app.get('/doctors/:doctorId/delay-announcements/today', {
       onRequest: [app.authenticate, app.authorize(...CABINET_ROLES)],
-      schema: { tags: ['visits'], summary: 'Dernier retard annoncé aujourd’hui', params: DoctorParams, response: { 200: TodayDelayDto, ...errors } },
+      schema: { tags: ['visits'], summary: 'Retard annoncé aujourd’hui et pas encore rattrapé', params: DoctorParams, response: { 200: TodayDelayDto, ...errors } },
     }, async (req) => service.today(req.params.doctorId));
 
     app.post('/doctors/:doctorId/delay-announcements', {
@@ -23,4 +24,17 @@ export const delayRoutes =
         response: { 200: DelayAnnouncementDto, ...errors },
       },
     }, async (req) => service.announce(req.params.doctorId, req.body.minutes, principalOf(req)));
+
+    app.post('/doctors/:doctorId/delay-announcements/end', {
+      onRequest: [app.authenticate, app.authorize('doctor', 'secretary')],
+      schema: {
+        tags: ['visits'],
+        summary: 'Retard rattrapé : l’annonce disparaît de la file d’attente (aucun message aux patients)',
+        params: DoctorParams,
+        response: { 204: z.null(), ...errors },
+      },
+    }, async (req, reply) => {
+      await service.end(req.params.doctorId, principalOf(req));
+      return reply.code(204).send(null);
+    });
   };

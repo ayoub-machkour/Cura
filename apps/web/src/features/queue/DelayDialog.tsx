@@ -27,6 +27,23 @@ export function useTodayDelay(doctorId: string) {
     queryKey: delayKey(doctorId),
     queryFn: ({ signal }) => api.get<TodayDelayDto>(`/doctors/${doctorId}/delay-announcements/today`, undefined, signal),
     select: (r) => r.last,
+    // Annoncé ou retiré depuis un autre poste : visible ici en moins d'une minute.
+    refetchInterval: 60_000,
+  });
+}
+
+/** Heure de passage prévue avec le retard annoncé (même calcul que le message envoyé aux patients). */
+export function expectedWithDelay(startsAt: string, delay: { minutes: number; sentAt: string }): Date {
+  return new Date(Math.max(Date.parse(startsAt), Date.parse(delay.sentAt)) + delay.minutes * 60_000);
+}
+
+/** Le retard est rattrapé : l'annonce disparaît de la file sur tous les postes. */
+export function useEndDelay(doctorId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<void>(`/doctors/${doctorId}/delay-announcements/end`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: delayKey(doctorId) }),
   });
 }
 

@@ -74,7 +74,16 @@ export const queueText = localized(
     noPhone: 'Pas de numéro',
     shiftedTo: (was: string, at: string) => `RDV ${was} → vers ${at}`,
     delayAnnounced: (time: string, duration: string, n: number) =>
-      `Retard annoncé à ${time} : environ ${duration}. ${n} patient${n > 1 ? 's' : ''} prévenu${n > 1 ? 's' : ''} sur ${n > 1 ? 'leur' : 'son'} téléphone.`,
+      `Retard annoncé à ${time} : environ ${duration}. ${
+        n === 0
+          ? 'Aucun patient prévenu sur son téléphone'
+          : `${n} patient${n > 1 ? 's' : ''} prévenu${n > 1 ? 's' : ''} sur ${n > 1 ? 'leur' : 'son'} téléphone`
+      }.`,
+    delayActiveHint:
+      'Les heures de passage prévues ci-dessous tiennent compte de ce retard. Quand le médecin l’a rattrapé, retirez l’annonce : les patients ne reçoivent pas de nouveau message.',
+    delayEnd: 'Retard rattrapé : retirer l’annonce',
+    expectedAround: (at: string) => `vers ${at}`,
+    expectedAroundTitle: 'Heure de passage prévue avec le retard annoncé',
     // Coupure d'internet
     offlineTitle: 'Connexion perdue',
     offlineSaved: (time: string) =>
@@ -147,7 +156,13 @@ export const queueText = localized(
     delayToCallLabel: 'المرضى اللي خصك تعيط ليهم',
     noPhone: 'ماكاينش النمرة',
     shiftedTo: (was, at) => `موعد ${was} ← تقريبا مع ${at}`,
-    delayAnnounced: (time, duration, n) => `تعلن على تعطال مع ${time}: تقريبا ${duration}. ${n} مريض توصل بالخبر فالتيليفون.`,
+    delayAnnounced: (time, duration, n) =>
+      `تعلن على تعطال مع ${time}: تقريبا ${duration}. ${n === 0 ? 'حتى مريض ما توصل بالخبر فالتيليفون.' : `${n} مريض توصل بالخبر فالتيليفون.`}`,
+    delayActiveHint:
+      'أوقات الدخول اللي لتحت محسوب فيها هاد التعطال. ملي الطبيب يعوض التعطال، حيد الإعلان: المرضى ما غاديش يوصلهم ميساج جديد.',
+    delayEnd: 'التعطال تعوض: حيد الإعلان',
+    expectedAround: (at) => `تقريبا مع ${at}`,
+    expectedAroundTitle: 'وقت الدخول المتوقع مع التعطال اللي تعلن',
     offlineTitle: 'الانترنيت تقطع',
     offlineSaved: (time) => `البرنامج ديال اليوم كيف كان مع ${time}. الأزرار غادي يرجعو ملي يرجع الاتصال؛ فهاد الوقت كتب اللي وصلو فورقة.`,
     offlinePageTitle: (doctor) => `البرنامج ديال اليوم · د. ${doctor}`,

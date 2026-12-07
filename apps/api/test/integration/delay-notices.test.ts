@@ -183,6 +183,32 @@ describe('retard annoncé par le cabinet', () => {
     // Déjà prévenu par le cabinet : pas de second message automatique.
     at('2030-06-20T09:20:00Z');
     expect(await ctx.c.services.delayNotices.sweep()).toBe(0);
+
+    // Retard rattrapé : l'annonce disparaît (tous les postes), sans nouveau message aux patients.
+    const endDelay = (s: Session) => post(`/doctors/${doctorId}/delay-announcements/end`, s);
+    expect((await endDelay(leila)).statusCode).toBe(403);
+    expect((await endDelay(secretary)).statusCode).toBe(204);
+    expect((await endDelay(secretary)).statusCode).toBe(204); // deux postes en même temps : sans erreur
+    const after = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctorId}/delay-announcements/today`, headers: as(secretary) });
+    expect(after.json()).toEqual({ last: null });
+    expect(ctx.push.sent).toHaveLength(1);
+    const { rows } = await ctx.c.pool.query(`SELECT ended_at, ended_by FROM delay_announcements WHERE doctor_id = $1`, [doctorId]);
+    expect(rows).toEqual([{ ended_at: new Date('2030-06-20T09:20:00Z'), ended_by: expect.any(String) }]);
+  });
+
+  it('une nouvelle annonce remplace la précédente : la file affiche la dernière durée', async () => {
+    const [s1000] = (await seedSlots(ctx.c.pool, doctorId, new Date('2030-06-20T10:00:00Z'), 1)) as string[];
+    await patientOn(s1000!, 'Omar');
+    at('2030-06-20T09:00:00Z');
+    expect((await announce(secretary, 15)).statusCode).toBe(200);
+    at('2030-06-20T09:30:00Z');
+    expect((await announce(secretary, 45)).statusCode).toBe(200);
+    const today = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctorId}/delay-announcements/today`, headers: as(secretary) });
+    expect(today.json()).toEqual({ last: { minutes: 45, sentAt: '2030-06-20T09:30:00.000Z', notified: 1 } });
+    // Rattrapé : rien ne réapparaît (l'ancienne annonce est close aussi).
+    expect((await post(`/doctors/${doctorId}/delay-announcements/end`, secretary)).statusCode).toBe(204);
+    const after = await ctx.app.inject({ method: 'GET', url: `/api/v1/doctors/${doctorId}/delay-announcements/today`, headers: as(secretary) });
+    expect(after.json()).toEqual({ last: null });
   });
 
   it('« 5 minutes » : chaque patient reçoit sa propre heure décalée ; en salle d’attente, à partir de maintenant', async () => {
