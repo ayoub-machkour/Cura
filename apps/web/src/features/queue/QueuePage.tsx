@@ -1,7 +1,8 @@
 import type { DoctorDto, QueueDto, QueueEntryDto, SlotDto } from '@cura/shared';
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, CalendarPlus, Clock, DoorOpen, LogOut, Stethoscope, UserPlus, WifiOff } from 'lucide-react';
+import { AlarmClock, CalendarPlus, ClipboardPen, Clock, DoorOpen, LogOut, Stethoscope, UserPlus, WifiOff } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -55,6 +56,7 @@ export function QueuePage() {
 function Queue({ doctor }: { doctor: DoctorDto }) {
   const api = useApi();
   const user = useCurrentUser();
+  const navigate = useNavigate();
   const t = useText(queueText);
   const tc = useText(commonText);
   const ta = useText(appointmentText);
@@ -203,6 +205,13 @@ function Queue({ doctor }: { doctor: DoctorDto }) {
               detail={`${typeLabel(inConsultation.appointmentTypeId) ?? ''} · ${t.since(durationSince(inConsultation.consultationStartedAt ?? inConsultation.startsAt, now))}`}
               actions={
                 <>
+                  {/* Le médecin écrit le compte rendu dans le dossier, avec antécédents et allergies sous les yeux. */}
+                  {user.role === 'doctor' && (
+                    <Button size="sm" variant="secondary" onClick={() => void navigate(`/patients/${inConsultation.patientId}#suivi`)}>
+                      <ClipboardPen className="size-3.5" aria-hidden />
+                      {t.openReport}
+                    </Button>
+                  )}
                   {can('book') && (
                     <Button
                       size="sm"

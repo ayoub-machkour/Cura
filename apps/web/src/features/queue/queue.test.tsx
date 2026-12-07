@@ -341,6 +341,22 @@ describe('patient sans rendez-vous', () => {
   });
 });
 
+describe('compte rendu depuis la file', () => {
+  it('médecin : « Ouvrir le dossier et écrire le compte rendu » mène au suivi du patient en consultation ; pas pour le secrétariat', async () => {
+    const { user, router } = renderApp('/file', { user: USERS.doctor, handlers: queueHandlers() });
+    await user.click(within(await row('Omar Tazi')).getByRole('button', { name: 'Ouvrir le dossier et écrire le compte rendu' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/patients/${QUEUE.inConsultation!.patientId}`));
+    expect(router.state.location.hash).toBe('#suivi');
+  });
+
+  it('secrétariat : pas de bouton de compte rendu', async () => {
+    renderApp('/file', { user: USERS.secretary, handlers: queueHandlers() });
+    expect(
+      within(await row('Omar Tazi')).queryByRole('button', { name: 'Ouvrir le dossier et écrire le compte rendu' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe('contrôle fixé par le médecin', () => {
   const slot = (id: number, startsAt: string) => ({
     id: `a0000000-0000-4000-8000-${String(id).padStart(12, '0')}`,

@@ -170,12 +170,27 @@ function DocumentRow({ doc, timezone, readOnly }: { doc: DocumentDto; timezone: 
   );
 }
 
-/** Choix du fichier (format et taille vérifiés avant l'envoi), titre proposé d'après son nom. */
-function UploadForm({ patientId, maxFileBytes, onDone }: { patientId: string; maxFileBytes?: number; onDone: () => void }) {
+/**
+ * Choix du fichier (format et taille vérifiés avant l'envoi), titre proposé d'après son nom.
+ * Avec `consultationId`, le document est rattaché à ce compte rendu de consultation.
+ */
+export function UploadForm({
+  patientId,
+  maxFileBytes,
+  consultationId,
+  defaultCategory = 'report',
+  onDone,
+}: {
+  patientId: string;
+  maxFileBytes?: number;
+  consultationId?: string;
+  defaultCategory?: DocumentCategory;
+  onDone: () => void;
+}) {
   const upload = useUploadDocument(patientId);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const form = useZodForm(UploadDocumentQuery, { defaultValues: { category: 'report', title: '', fileName: '' } });
+  const form = useZodForm(UploadDocumentQuery, { defaultValues: { category: defaultCategory, title: '', fileName: '', consultationId } });
 
   const pick = (picked: File | undefined) => {
     setFile(null);

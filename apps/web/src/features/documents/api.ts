@@ -31,7 +31,13 @@ function useDocumentsMutation<TVars, TResult>(patientId: string, request: (api: 
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: TVars) => request(api, vars),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.documents(patientId) }),
+    onSuccess: async () => {
+      // Un document peut être rattaché à un compte rendu : le suivi des consultations le montre aussi.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: keys.documents(patientId) }),
+        qc.invalidateQueries({ queryKey: keys.consultations(patientId) }),
+      ]);
+    },
   });
 }
 
