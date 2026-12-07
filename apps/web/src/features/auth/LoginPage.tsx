@@ -1,13 +1,12 @@
 import { LoginRequest } from '@cura/shared';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { Form, TextField, useZodForm } from '@/components/form/form';
+import { Form, PasswordField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { isStaff, useLogin, useSession } from './session';
-import { LogoMark } from '@/components/ui/logo';
-import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { LocaleProvider, useText } from '@/i18n';
 import { Alert } from '@/components/ui/alert';
+import { AuthLayout } from './AuthLayout';
 import { useSetupStatus } from './SetupPage';
 import { authText } from './text';
 
@@ -36,45 +35,37 @@ function Login() {
   if (setup.data?.installed === false) return <Navigate to="/installation" replace />;
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <LogoMark className="mx-auto mb-3 size-12" />
-          <h1 className="text-xl font-semibold">{t.app}</h1>
-          <p className="mt-1 text-ink-muted">{t.staffSignIn}</p>
+    <AuthLayout>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.welcome}</h1>
+      <p className="mt-1 mb-6 text-ink-muted">{t.staffWho}</p>
+      {installedEmail && (
+        <Alert tone="success" className="mb-4">
+          {t.installed}
+        </Alert>
+      )}
+      <Card className="p-6 shadow-sm">
+        <Form
+          form={form}
+          onSubmit={async (values) => {
+            await login.mutateAsync(values);
+            // Juste après l'installation : le médecin commence par les premiers pas.
+            void navigate(installedEmail ? '/premiers-pas' : from, { replace: true });
+          }}
+        >
+          <TextField name="email" label={t.email} type="email" autoComplete="username" autoFocus={!installedEmail} required />
+          <PasswordField name="password" label={t.password} autoComplete="current-password" autoFocus={!!installedEmail} required />
+          <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
+            {t.signIn}
+          </Button>
+        </Form>
+      </Card>
+      <div className="mt-6 space-y-3 text-sm">
+        <div>
+          <p className="font-medium">{t.forgotTitle}</p>
+          <p className="text-ink-muted">{t.forgotText}</p>
         </div>
-        {installedEmail && (
-          <Alert tone="success" className="mb-4">
-            {t.installed}
-          </Alert>
-        )}
-        <Card className="p-6">
-          <Form
-            form={form}
-            onSubmit={async (values) => {
-              await login.mutateAsync(values);
-              // Juste après l'installation : le médecin commence par les premiers pas.
-              void navigate(installedEmail ? '/premiers-pas' : from, { replace: true });
-            }}
-          >
-            <TextField name="email" label={t.email} type="email" autoComplete="username" autoFocus={!installedEmail} required />
-            <TextField
-              name="password"
-              label={t.password}
-              type="password"
-              autoComplete="current-password"
-              autoFocus={!!installedEmail}
-              required
-            />
-            <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
-              {t.signIn}
-            </Button>
-          </Form>
-        </Card>
-        <div className="mx-auto mt-4 w-48">
-          <LanguageSwitcher />
-        </div>
+        <p className="text-ink-muted">{t.patientNote}</p>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

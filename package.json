@@ -15,6 +15,7 @@
     "db:migrate:test": "pnpm --filter @cura/api migrate:test up",
     "lint:typography": "node scripts/check-typography.mjs",
     "e2e": "node scripts/e2e.mjs",
+    "try:install": "node scripts/try-install.mjs",
     "backup:test": "node scripts/backup-restore-test.mjs"
   },
   "devDependencies": {

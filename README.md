@@ -28,6 +28,12 @@ pnpm --filter @cura/api dev          # → http://localhost:3000/docs
 pnpm --filter @cura/web dev          # → http://localhost:5173
 ```
 
+### Voir l'installation d'un cabinet vide
+
+`pnpm try:install` démarre une copie **vide et isolée** de l'application (port 8081, jamais la base de dev) et
+affiche l'adresse `http://localhost:8081/installation` avec le code d'installation. `pnpm try:install --stop`
+l'arrête et efface ses données.
+
 ### Données de démonstration
 
 Pas de compte administrateur : le médecin titulaire administre son cabinet. Installez d'abord le cabinet

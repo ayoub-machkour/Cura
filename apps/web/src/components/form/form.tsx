@@ -8,7 +8,8 @@
  * - `<Form>`, `<TextField>`, `<SelectField>`… : libellé, aide, erreur et accessibilité au même endroit.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { type ComponentProps, type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 import {
   type FieldValues,
   FormProvider,
@@ -213,6 +214,66 @@ export function TextField({
           maxLength={maxLength}
           {...reg}
         />
+      )}
+    </Field>
+  );
+}
+
+/**
+ * Mot de passe : bouton pour afficher les caractères tapés (on vérifie ce qu'on a saisi au lieu de
+ * se tromper deux fois) et avertissement visible quand les majuscules sont verrouillées.
+ */
+export function PasswordField({
+  name,
+  label,
+  hint,
+  required,
+  className,
+  ...input
+}: BoundProps & Omit<ComponentProps<typeof Input>, 'name' | 'type'>) {
+  const { reg, error } = useBound(name);
+  const t = useText(commonText);
+  const [visible, setVisible] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const watchCaps = (e: KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState?.('CapsLock') ?? false);
+  return (
+    <Field label={label} hint={hint} error={error} required={required} className={className}>
+      {({ id, describedBy, invalid }) => (
+        <>
+          <div className="relative">
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
+              aria-required={required || undefined}
+              {...input}
+              type={visible ? 'text' : 'password'}
+              className="pe-10"
+              onKeyDown={watchCaps}
+              onKeyUp={watchCaps}
+              {...reg}
+              onBlur={(e) => {
+                setCapsLock(false);
+                void reg.onBlur(e);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setVisible((v) => !v)}
+              aria-pressed={visible}
+              aria-label={visible ? t.secret.hide : t.secret.show}
+              title={visible ? t.secret.hide : t.secret.show}
+              className="absolute inset-y-0 end-0 flex w-10 cursor-pointer items-center justify-center rounded-e-md text-ink-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+            >
+              {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </button>
+          </div>
+          {capsLock && (
+            <p role="status" className="text-xs font-medium text-warning">
+              {t.secret.capsLock}
+            </p>
+          )}
+        </>
       )}
     </Field>
   );

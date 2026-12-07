@@ -47,6 +47,8 @@ export const commonText = localized(
       '/fermetures': 'Jours fériés et congés',
       '/equipe': 'Équipe',
     },
+    // Champ mot de passe
+    secret: { show: 'Afficher les caractères', hide: 'Masquer les caractères', capsLock: 'Majuscules activées (touche Verr. Maj).' },
     // Temps réel
     live: { live: 'En direct', connecting: 'Reconnexion…', offline: 'Hors ligne : actualisation périodique' },
   },
@@ -92,6 +94,7 @@ export const commonText = localized(
       '/fermetures': 'العطل والكونجيات',
       '/equipe': 'الفريق',
     },
+    secret: { show: 'بيّن الحروف', hide: 'خبّي الحروف', capsLock: 'الحروف الكبار مشعلين (Verr. Maj).' },
     live: { live: 'مباشر', connecting: 'كيعاود يتصل…', offline: 'ماكاينش الاتصال: كيتحدّث كل شوية' },
   },
 );

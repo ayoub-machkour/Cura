@@ -17,7 +17,7 @@ import {
 import { CalendarRange, GraduationCap, History, KeyRound, Stethoscope, UserPlus, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { useState } from 'react';
-import { Form, TextField, useZodForm } from '@/components/form/form';
+import { Form, TextField, useZodForm, PasswordField } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -391,10 +391,9 @@ function ResetPasswordForm({ secretary, onDone }: { secretary: Secretary; onDone
       <p>
         Nouveau mot de passe temporaire pour <strong>{secretaryName(secretary)}</strong>.
       </p>
-      <TextField
+      <PasswordField
         name="password"
         label="Mot de passe provisoire"
-        type="password"
         autoComplete="new-password"
         hint="12 caractères minimum, à remettre en personne"
         required
@@ -456,10 +455,9 @@ function AccountFields() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField name="email" label="Email de connexion" type="email" autoComplete="off" required />
-      <TextField
+      <PasswordField
         name="password"
         label="Mot de passe provisoire"
-        type="password"
         autoComplete="new-password"
         hint="12 caractères minimum, à remettre en personne"
         required

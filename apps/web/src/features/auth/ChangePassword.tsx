@@ -2,7 +2,7 @@ import { type AuthSessionResponse, LIMITS, Password } from '@cura/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, LogOut } from 'lucide-react';
 import { z } from 'zod';
-import { Form, TextField, useZodForm } from '@/components/form/form';
+import { Form, useZodForm, PasswordField } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LogoMark } from '@/components/ui/logo';
@@ -45,24 +45,22 @@ export function ChangePasswordForm({ temporary = false, onDone }: { temporary?: 
         onDone?.();
       }}
     >
-      <TextField
+      <PasswordField
         name="currentPassword"
         label={temporary ? t.temporaryPassword : t.currentPassword}
-        type="password"
         autoComplete="current-password"
         autoFocus
         required
       />
-      <TextField
+      <PasswordField
         name="newPassword"
         label={t.newPassword}
         hint={t.newPasswordHint}
-        type="password"
         autoComplete="new-password"
         maxLength={LIMITS.password.max}
         required
       />
-      <TextField name="confirm" label={t.confirmPassword} type="password" autoComplete="new-password" required />
+      <PasswordField name="confirm" label={t.confirmPassword} autoComplete="new-password" required />
       <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
         {t.savePassword}
       </Button>

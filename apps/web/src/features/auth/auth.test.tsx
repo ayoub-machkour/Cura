@@ -24,9 +24,20 @@ describe('connexion du personnel', () => {
         }),
       ],
     });
-    expect(await screen.findByRole('heading', { name: 'Cura Cabinet' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bon retour au cabinet' })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Email/), '  Accueil@Cabinet.ma ');
-    await user.type(screen.getByLabelText(/^Mot de passe/), 'mot-de-passe-solide');
+    const password = screen.getByLabelText(/^Mot de passe/);
+    await user.type(password, 'mot-de-passe-solide');
+    // Vérifier ce qu'on a tapé : les caractères s'affichent, puis se masquent.
+    expect(password).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Afficher les caractères' }));
+    expect(password).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Masquer les caractères' }));
+    expect(password).toHaveAttribute('type', 'password');
+    // Aide visible, pas cachée dans une infobulle.
+    expect(screen.getByText('Mot de passe oublié ?')).toBeInTheDocument();
+    expect(screen.getByText(/le médecin titulaire vous donne un nouveau mot de passe temporaire/)).toBeInTheDocument();
+    expect(screen.getByText(/Vous êtes patient \?/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
 
     expect(await screen.findByText('accueil@cabinet.ma')).toBeInTheDocument();

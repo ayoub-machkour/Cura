@@ -2,14 +2,13 @@ import { LIMITS, SetupRequest, type SetupStatusDto } from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { Navigate } from 'react-router';
-import { Form, PhoneField, TextField, useZodForm } from '@/components/form/form';
+import { Form, PasswordField, PhoneField, TextField, useZodForm } from '@/components/form/form';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/feedback';
-import { LanguageSwitcher } from '@/components/ui/language-switcher';
-import { LogoMark } from '@/components/ui/logo';
 import { LocaleProvider, useText } from '@/i18n';
 import { useApi } from '@/lib/api/provider';
+import { AuthLayout } from './AuthLayout';
 import { authText } from './text';
 
 export const SETUP_STATUS_KEY = ['setup-status'] as const;
@@ -60,14 +59,11 @@ function Setup() {
   }
 
   return (
-    <div className="flex min-h-screen justify-center p-6">
-      <div className="w-full max-w-xl">
-        <div className="mb-6 text-center">
-          <LogoMark className="mx-auto mb-3 size-12" />
-          <h1 className="text-xl font-semibold">{t.setupTitle}</h1>
-          <p className="mt-1 text-ink-muted">{t.setupIntro}</p>
-        </div>
-        <Card className="p-6">
+    <AuthLayout wide>
+      <div className="py-6">
+        <h1 className="text-2xl font-semibold tracking-tight">{t.setupTitle}</h1>
+        <p className="mt-1 mb-6 text-ink-muted">{t.setupIntro}</p>
+        <Card className="p-6 shadow-sm">
           <Form
             form={form}
             onSubmit={async (values) => {
@@ -113,14 +109,7 @@ function Setup() {
                 <TextField name="doctor.registrationNumber" label={t.registrationNumber} required />
               </div>
               <TextField name="doctor.email" label={t.email} type="email" autoComplete="username" required />
-              <TextField
-                name="doctor.password"
-                label={t.password}
-                hint={t.choosePasswordHint}
-                type="password"
-                autoComplete="new-password"
-                required
-              />
+              <PasswordField name="doctor.password" label={t.password} hint={t.choosePasswordHint} autoComplete="new-password" required />
             </fieldset>
 
             <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
@@ -128,10 +117,7 @@ function Setup() {
             </Button>
           </Form>
         </Card>
-        <div className="mx-auto mt-4 w-48">
-          <LanguageSwitcher />
-        </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }
