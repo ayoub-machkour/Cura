@@ -106,7 +106,7 @@ describe('caisse du jour', () => {
     expect(within(dialog).getByLabelText(/^Prix/)).toHaveValue('250,00');
     await user.click(within(dialog).getByRole('radio', { name: 'Une partie' }));
     await user.type(within(dialog).getByLabelText(/^Montant reçu/), '100');
-    expect(money(within(dialog).getByText(/^Restera à payer/).textContent!)).toBe('Restera à payer : 150,00 MAD');
+    expect(money(within(dialog).getByText(/^Restera à encaisser/).textContent!)).toBe('Restera à encaisser : 150,00 MAD');
     await user.selectOptions(within(dialog).getByLabelText('Moyen de paiement'), 'Carte');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer l’encaissement' }));
 
@@ -162,7 +162,7 @@ describe('caisse du jour', () => {
     });
     expect(await screen.findByText('Toutes les visites de ce jour sont encaissées.')).toBeInTheDocument();
     const note = await screen.findByRole('listitem', { name: 'Note n° 2030-000007' });
-    expect(money(note.textContent!)).toContain('Reste à payer 300,00 MAD');
+    expect(money(note.textContent!)).toContain('Reste à encaisser 300,00 MAD');
     await user.click(within(note).getByRole('button', { name: 'Encaisser le reste de Amina Amrani' }));
     const dialog = await screen.findByRole('dialog', { name: 'Encaisser un paiement' });
     expect(within(dialog).getByLabelText(/^Montant reçu/)).toHaveValue('300,00');

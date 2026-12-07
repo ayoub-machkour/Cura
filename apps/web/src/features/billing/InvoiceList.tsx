@@ -164,7 +164,7 @@ function PayForm({ invoice, onDone }: { invoice: InvoiceDto; onDone: () => void 
   const pay = useAddPayment(invoice.patient.id);
   const schema = AddPaymentRequest.refine((v) => v.amountCents <= invoice.dueCents, {
     path: ['amountCents'],
-    message: 'Le montant reçu dépasse le reste à payer.',
+    message: 'Le montant reçu dépasse le reste à encaisser.',
   });
   const form = useZodForm(schema as unknown as z.ZodType<AddPaymentRequest, AddPaymentRequest>, {
     defaultValues: { amountCents: invoice.dueCents, method: 'cash' },
