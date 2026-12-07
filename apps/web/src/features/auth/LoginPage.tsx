@@ -32,8 +32,7 @@ function Login() {
   const setup = useSetupStatus();
   const form = useZodForm(LoginRequest, { defaultValues: { email: installedEmail ?? '', password: '' } });
   const [challenge, setChallenge] = useState<LoginCodeChallenge | null>(null);
-  // Juste après l'installation : le médecin commence par les premiers pas.
-  const done = () => void navigate(installedEmail ? '/premiers-pas' : from, { replace: true });
+  const done = () => void navigate(from, { replace: true });
 
   if (isStaff(session.data) && !challenge) return <Navigate to={from} replace />;
   // Premier lancement : rien n'est installé, aucun compte n'existe encore.

@@ -169,11 +169,10 @@ describe('navigation selon le rôle (miroir des droits de l’API)', () => {
     ]);
   });
 
-  it('médecin titulaire (il administre le cabinet) : premiers pas, créneaux, soins et tarifs, équipe, tableau de bord', async () => {
+  it('médecin titulaire (il administre le cabinet) : créneaux, soins et tarifs, équipe, tableau de bord', async () => {
     renderApp('/file', { user: USERS.doctor });
     expect(await screen.findByText('Dr Alaoui')).toBeInTheDocument();
     expect(navLinks()).toEqual([
-      'Premiers pas',
       'File d’attente',
       'Agenda',
       'Patients',

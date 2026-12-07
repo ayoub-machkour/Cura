@@ -128,7 +128,13 @@ Au premier lancement, `pnpm start` :
 Ouvrez **http://localhost:8080/installation**, saisissez le code, le nom du cabinet et le médecin
 titulaire (son email et son mot de passe). Le logiciel est vierge : vous commencez directement
 avec vos vraies données. Il n'y a pas de compte administrateur : le médecin titulaire gère tout.
-La page « Premiers pas » le guide ensuite : soins et tarifs, horaires, secrétaire, jours fériés.
+Pour préparer le cabinet, le médecin passe ensuite par ces pages du menu :
+
+1. **Profil et cabinet** : sa présentation et l'adresse du cabinet ;
+2. **Soins et tarifs** : consultation, contrôle… avec leur durée et leur prix ;
+3. **Créneaux** : ses horaires de consultation ;
+4. **Équipe** : le compte de la secrétaire ;
+5. **Jours fériés et congés**.
 
 | Adresse | Ce que c'est |
 |---|---|
@@ -166,7 +172,7 @@ construit une fois avec un compte Expo gratuit :
 
 | Indicateur | Valeur |
 |---|---|
-| Tests automatiques | **1 200** : serveur 748, application cabinet 248, application mobile 120, règles partagées 93 |
+| Tests automatiques | **1 200** : serveur 748, application cabinet 244, application mobile 120, règles partagées 93 |
 | Tests dans un vrai navigateur | 9 parcours complets sur une installation vierge (connexion avec code, salle d'attente, agenda, rapprochement de dossiers…) |
 | Vérification à chaque modification | Typage, tous les tests, construction des images, analyse des dépendances et recherche de secrets (GitHub Actions) |
 | Base de données | 44 migrations versionnées, chacune réversible ; les règles importantes sont aussi garanties par la base |

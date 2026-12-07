@@ -7,7 +7,6 @@ import {
   FileSignature,
   GitMerge,
   IdCard,
-  ListChecks,
   ListOrdered,
   type LucideIcon,
   Stethoscope,
@@ -31,7 +30,6 @@ const STAFF: readonly StaffRole[] = ['doctor', 'secretary'];
 
 export const NAVIGATION = [
   // Le médecin titulaire administre le cabinet : il démarre ici après l'installation.
-  { path: '/premiers-pas', label: 'Premiers pas', icon: ListChecks, roles: ['doctor'], notForReplacement: true },
   { path: '/file', label: 'File d’attente', icon: ListOrdered, roles: ALL },
   { path: '/agenda', label: 'Agenda', icon: CalendarDays, roles: ALL },
   { path: '/patients', label: 'Patients', icon: Users, roles: ALL },

@@ -35,7 +35,6 @@ export const commonText = localized(
     language: 'Langue',
     roles: { doctor: 'Médecin', secretary: 'Secrétariat', intern: 'Stagiaire' } satisfies Record<StaffRole, string>,
     nav: {
-      '/premiers-pas': 'Premiers pas',
       '/file': 'File d’attente',
       '/tableau-de-bord': 'Tableau de bord',
       '/agenda': 'Agenda',
@@ -84,7 +83,6 @@ export const commonText = localized(
     language: 'اللغة',
     roles: { doctor: 'الطبيب', secretary: 'السكرتارية', intern: 'متدرب' },
     nav: {
-      '/premiers-pas': 'الخطوات الأولى',
       '/file': 'قاعة الانتظار',
       '/tableau-de-bord': 'لوحة القيادة',
       '/agenda': 'الأجندة',
