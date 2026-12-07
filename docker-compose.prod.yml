@@ -44,6 +44,8 @@ x-api-env: &api-env
   PUSH_ENABLED: ${PUSH_ENABLED:-true}
   EXPO_PUSH_URL: ${EXPO_PUSH_URL:-https://exp.host/--/api/v2/push}
   EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+  # Surveillance : erreurs inattendues de l'API envoyées à cette adresse.
+  ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:?ALERT_EMAIL_TO requis (adresse qui reçoit les alertes)}
 
 services:
   postgres:
@@ -132,6 +134,34 @@ services:
     cap_drop: [ALL]
     # Lire les documents (dossier réservé au compte de l'API) sans autre privilège.
     cap_add: [DAC_READ_SEARCH]
+
+  # Surveillance : chaque minute, l'API, le site, la sauvegarde de la nuit et la place disque.
+  # Email à ALERT_EMAIL_TO après 3 échecs de suite, rappel toutes les 6 h, email « Rétabli ».
+  # HEARTBEAT_URL (facultatif, ex. healthchecks.io) : prévient si le serveur entier s'arrête.
+  watchdog:
+    image: cura-api:${API_VERSION:-latest}
+    restart: always
+    command: ["node", "dist/watchdog.js"]
+    environment:
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:?ALERT_EMAIL_TO requis (adresse qui reçoit les alertes)}
+      CLINIC_NAME: ${CLINIC_NAME:?CLINIC_NAME requis}
+      EMAIL_FROM: ${EMAIL_FROM:?EMAIL_FROM requis}
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST requis (fournisseur SMTP)}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:?SMTP_USER requis}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD requis}
+      WATCH_API_URL: http://api:3000/health/ready
+      WATCH_WEB_URL: http://nginx/
+      BACKUP_MARKER: /backups/last-success
+      DISK_PATH: /backups
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    <<: *hardening
 
   # Nginx + application cabinet (apps/web/Dockerfile) ; relaie /api et /socket.io vers l'API.
   nginx:

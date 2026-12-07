@@ -57,6 +57,7 @@ import { AppointmentActionTokens } from './modules/reminders/action-tokens';
 import { RemindersRepository } from './modules/reminders/reminders.repository';
 import { RemindersService } from './modules/reminders/reminders.service';
 import { type EmailSender, SmtpEmailSender } from './infra/email';
+import { OpsAlerts } from './infra/ops-alerts';
 import { MapsLinkResolver } from './infra/maps-link';
 import { DisabledPushSender, ExpoPushSender, type PushSender } from './infra/push';
 import { PushRepository } from './modules/push/push.repository';
@@ -127,6 +128,15 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const remindersRepo = new RemindersRepository(pool);
   const actionTokens = new AppointmentActionTokens(env.EMAIL_ACTION_SECRET);
   const email = overrides.email ?? new SmtpEmailSender(env, env.EMAIL_FROM);
+  // Erreurs inattendues signalées par email au responsable (si une adresse est configurée).
+  const opsAlerts = env.ALERT_EMAIL_TO
+    ? new OpsAlerts({
+        email,
+        alertTo: env.ALERT_EMAIL_TO,
+        clinicName: 'Cura',
+        log: (event, data) => logger.info({ event, ...data }, event),
+      })
+    : null;
   const pushRepo = new PushRepository(pool);
   const push = overrides.push ?? (env.PUSH_ENABLED ? new ExpoPushSender(env.EXPO_PUSH_URL, env.EXPO_ACCESS_TOKEN) : new DisabledPushSender());
 
@@ -388,6 +398,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     access,
     revocations,
     email,
+    opsAlerts,
     push,
     mapsLinks: overrides.mapsLinks ?? new MapsLinkResolver(),
     actionTokens,
@@ -395,6 +406,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     hasher,
     services,
     async close() {
+      await opsAlerts?.flush();
       await Promise.allSettled([pool.end(), redis.quit(), email.close()]);
     },
   };

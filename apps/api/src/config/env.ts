@@ -69,6 +69,11 @@ export const EnvObject = z
     SMTP_SECURE: booleanString.default(false),
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
+    /**
+     * Surveillance : adresse qui reçoit les alertes (erreur inattendue du serveur). Vide = aucune
+     * alerte. Mettre l'email du médecin titulaire ou de la personne qui gère le serveur.
+     */
+    ALERT_EMAIL_TO: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
 
     /** Notifications push (Expo). */
     PUSH_ENABLED: booleanString.default(true),

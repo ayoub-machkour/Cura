@@ -10,8 +10,19 @@ import type { FastifyError } from 'fastify';
 import fp from 'fastify-plugin';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
 import { DomainError } from '../common/errors';
+import type { OpsAlerts } from '../infra/ops-alerts';
 
-export const errorHandling = fp(async (app) => {
+/** Type d'erreur sans son message (qui peut contenir des données) : code PostgreSQL ou nom. */
+function errorKind(err: unknown): string {
+  const code = (err as { code?: unknown })?.code;
+  if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return `PostgreSQL ${code}`;
+  return err instanceof Error ? err.name : 'Erreur';
+}
+
+export const errorHandling = fp<{ alerts?: OpsAlerts | null }>(async (app, opts) => {
+  const alert = (err: unknown, req: { method: string; id: string; routeOptions: { url?: string } }) =>
+    opts.alerts?.unexpected({ method: req.method, route: req.routeOptions.url ?? 'route inconnue', requestId: req.id, kind: errorKind(err) });
+
   app.setErrorHandler((err: FastifyError, req, reply) => {
     const requestId = req.id;
 
@@ -37,6 +48,7 @@ export const errorHandling = fp(async (app) => {
     if (isResponseSerializationError(err)) {
       // Le handler a produit une réponse non conforme à son schéma : bug serveur.
       req.log.error({ err, issues: err.cause.issues }, 'response serialization failed');
+      alert(err, req);
       return reply.code(500).send({ code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.', requestId });
     }
 
@@ -51,6 +63,7 @@ export const errorHandling = fp(async (app) => {
     }
 
     req.log.error({ err }, 'unhandled error');
+    alert(err, req);
     return reply.code(500).send({ code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.', requestId });
   });
 

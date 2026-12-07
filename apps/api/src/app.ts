@@ -91,7 +91,7 @@ export async function buildApp(c: Container) {
     if (req.url.startsWith(API_PREFIX)) reply.header('cache-control', 'no-store'); // données de santé : jamais en cache
   });
 
-  await app.register(errorHandling);
+  await app.register(errorHandling, { alerts: c.opsAlerts });
 
   await app.register(security, { env, redis: c.redis });
   await app.register(authGuard, { tokens: c.accessTokens, revocations: c.revocations });

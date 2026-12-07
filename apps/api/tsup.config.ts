@@ -9,6 +9,7 @@ export default defineConfig({
   entry: {
     main: 'src/main.ts',
     migrate: 'src/migrate.ts',
+    watchdog: 'src/watchdog.ts',
   },
   format: ['cjs'],
   platform: 'node',

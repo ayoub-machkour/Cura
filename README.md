@@ -366,6 +366,14 @@ Le même rappel part **aussi** en notification sur les téléphones (service Exp
 
 Le service `backup` (production) sauvegarde chaque nuit la base et les documents des patients. Les fichiers sont **chiffrés pour une clé publique** (age) : le serveur ne peut pas relire ses propres sauvegardes. Ils sont conservés 14 jours, et le service est signalé « unhealthy » si la dernière sauvegarde réussie a plus de 26 h. La mise en place de la clé, la copie hors site et la restauration (`backup/restore.sh`) sont décrites dans [backup/README.md](backup/README.md).
 
+## Surveillance : être prévenu quand quelque chose plante
+
+En production, personne n'a besoin de regarder le serveur : il prévient par email `ALERT_EMAIL_TO`.
+
+- **Erreur inattendue de l'API** (réponse 500) : l'API envoie un email tout de suite, puis regroupe les suivantes (au plus un message toutes les 30 minutes). Le message donne la route, le type d'erreur et l'identifiant de requête à retrouver dans les journaux ; jamais de donnée de patient.
+- **Service `watchdog`** (même image que l'API, `node dist/watchdog.js`) : chaque minute, il vérifie que l'API répond (base et Redis compris, `/health/ready`), que Nginx répond, que la sauvegarde de la nuit a moins de 26 h et qu'il reste au moins 10 % de place sur le disque des sauvegardes. Après 3 échecs de suite, il envoie « Problème : … » avec la cause et quoi faire, puis un rappel toutes les 6 h tant que ça dure, et « Rétabli : … » quand tout revient.
+- **Serveur entièrement arrêté** (coupure de courant, machine en panne) : il ne peut plus rien envoyer lui-même. Renseigner `HEARTBEAT_URL` avec l'adresse d'un service externe de type « dead man's switch » (healthchecks.io a une offre gratuite) : le watchdog l'appelle à chaque tour réussi et ce service prévient quand les appels cessent.
+
 ## Test de charge
 
 ```bash
