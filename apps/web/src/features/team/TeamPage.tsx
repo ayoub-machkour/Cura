@@ -489,7 +489,12 @@ function ReplacementForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField name="specialty" label="Spécialité" placeholder="ex. Médecine générale" required />
-        <TextField name="registrationNumber" label="N° d’inscription à l’Ordre" required />
+        <TextField
+          name="registrationNumber"
+          label="N° d’inscription à l’Ordre des médecins"
+          hint="Numéro du remplaçant au Conseil national de l’Ordre des médecins, inscrit sur sa carte de l’Ordre. Il permet de savoir quel médecin a vu chaque patient."
+          required
+        />
       </div>
       <AccountFields />
       <PeriodFields />

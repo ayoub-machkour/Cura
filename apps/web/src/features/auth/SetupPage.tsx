@@ -106,7 +106,7 @@ function Setup() {
                 <TextField name="doctor.firstName" label={t.firstName} autoComplete="given-name" required />
                 <TextField name="doctor.lastName" label={t.lastName} autoComplete="family-name" required />
                 <TextField name="doctor.specialty" label={t.specialty} required />
-                <TextField name="doctor.registrationNumber" label={t.registrationNumber} required />
+                <TextField name="doctor.registrationNumber" label={t.registrationNumber} hint={t.registrationNumberHint} required />
               </div>
               <TextField name="doctor.email" label={t.email} type="email" autoComplete="username" required />
               <PasswordField name="doctor.password" label={t.password} hint={t.choosePasswordHint} autoComplete="new-password" required />

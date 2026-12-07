@@ -86,7 +86,9 @@ export const authText = localized(
     firstName: 'Prénom',
     lastName: 'Nom',
     specialty: 'Spécialité',
-    registrationNumber: 'N° d’inscription à l’Ordre',
+    registrationNumber: 'N° d’inscription à l’Ordre des médecins',
+    registrationNumberHint:
+      'Numéro du médecin au Conseil national de l’Ordre des médecins (CNOM), inscrit sur sa carte de l’Ordre et sur son cachet. Il est imprimé sous son nom sur les ordonnances et certificats.',
     choosePasswordHint: 'Au moins 12 caractères. C’est avec ce mot de passe que le médecin se connectera.',
     install: 'Installer le cabinet',
     installed: 'Cabinet installé. Connectez-vous avec l’email et le mot de passe du médecin.',
@@ -169,7 +171,9 @@ export const authText = localized(
     firstName: 'السمية',
     lastName: 'الكنية',
     specialty: 'التخصص',
-    registrationNumber: 'رقم التسجيل فالهيئة',
+    registrationNumber: 'رقم التسجيل فالهيئة الوطنية للأطباء',
+    registrationNumberHint:
+      'الرقم ديال الطبيب فالهيئة الوطنية للأطباء، مكتوب فالبطاقة ديال الهيئة وفالطابع ديالو. كيتطبع تحت سميتو فالوصفات والشواهد الطبية.',
     choosePasswordHint: 'على الأقل 12 ديال الحروف. بهاد كلمة السر غادي يدخل الطبيب.',
     install: 'ثبّت العيادة',
     installed: 'العيادة تثبتات. دخل بالإيميل وكلمة السر ديال الطبيب.',
