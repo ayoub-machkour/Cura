@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { as, createTestContext, registerPatient, resetState, type Session, type TestContext, titularSession } from './helpers';
+import { careNoticeText } from '../../src/modules/notifications/care-notices';
 
 let ctx: TestContext;
 let titular: Session;
@@ -74,5 +75,26 @@ describe('le patient est prévenu', () => {
     expect(await notes()).toEqual([expect.objectContaining({ kind: 'visit_summary_written', consultationId: id, medicalDocument: null })]);
     expect(ctx.push.sent.map((m) => m.title)).toEqual(['Résumé de votre consultation']);
     expect(JSON.stringify(ctx.push.sent)).not.toContain('Repos');
+  });
+});
+
+describe('règlement en darija', () => {
+  it('une phrase arabe sans nom ni mot en français, montants en درهم', () => {
+    const notice = {
+      kind: 'payment_received' as const,
+      patientId: 'p',
+      doctorId: 'd',
+      invoiceId: 'i',
+      paymentId: 'x',
+      amountCents: 20000,
+      remainingCents: 5000,
+    };
+    const names = { patientFirstName: 'Leila', doctorLastName: 'Benali' };
+    const partial = careNoticeText(notice, names, 'ar');
+    expect(partial.body).toBe('شكرا على الثقة ديالك، خلصتي 200 درهم وباقي ليك 50 درهم حتى المرة الجاية إن شاء الله.');
+    expect(`${partial.title}${partial.body}`).not.toMatch(/[A-Za-z]/);
+    expect(careNoticeText({ ...notice, remainingCents: 0 }, names, 'ar').body).toBe(
+      'شكرا على الثقة ديالك، خلصتي 200 درهم وكلشي مخلص. الله يعطيك الصحة.',
+    );
   });
 });

@@ -70,15 +70,16 @@ export function paymentSummary(payment: {
   amountCents: number;
   remainingCents: number;
 }): string {
-  const ar = getDisplayLocale() === "ar";
-  const received = `${ar ? "توصلنا بـ" : "Reçu"} ${formatPrice(payment.amountCents)}`;
-  const rest =
-    payment.remainingCents > 0
-      ? `${ar ? "باقي خاصك تخلص" : "Reste à régler"} ${formatPrice(payment.remainingCents)}`
-      : ar
-        ? "كلشي مخلص"
-        : "Tout est réglé";
-  return `${received} · ${rest}`;
+  if (getDisplayLocale() === "ar") {
+    const paid = `خلصتي ${formatPrice(payment.amountCents)}`;
+    return payment.remainingCents > 0
+      ? `${paid} وباقي ليك ${formatPrice(payment.remainingCents)}`
+      : `${paid}، كلشي مخلص`;
+  }
+  const received = `Reçu ${formatPrice(payment.amountCents)}`;
+  return payment.remainingCents > 0
+    ? `${received} · Reste à régler ${formatPrice(payment.remainingCents)}`
+    : `${received} · Tout est réglé`;
 }
 
 /** « Le 4 décembre à 09:05 », dans la langue d'affichage. */
@@ -126,6 +127,8 @@ export function describeNotification(
     n.kind,
   );
   if (toCabinet) return { title, body: line(ctx.who) };
+  if (n.kind === "payment_received" && locale === "ar" && ctx.payment)
+    return { title, body: ctx.payment };
   const subject =
     locale === "ar"
       ? ctx.forSelf

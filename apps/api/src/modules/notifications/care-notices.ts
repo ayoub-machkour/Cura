@@ -46,15 +46,16 @@ export function careNoticeText(notice: CareNotice, names: { patientFirstName: st
       : { title: `${label} du Dr ${dr}`, body: `${who}, le Dr ${dr} vous a rédigé : ${label}. À retrouver dans l’application, rubrique Santé.` };
   }
   if (notice.kind === 'payment_received') {
-    const paid = formatPrice(notice.amountCents);
-    const rest = formatPrice(notice.remainingCents);
+    const paid = formatPrice(notice.amountCents, 'MAD', locale);
+    const rest = formatPrice(notice.remainingCents, 'MAD', locale);
     if (locale === 'ar') {
+      // Ni nom ni mot en français : mélangés à l'arabe, ils brouillent l'ordre de lecture.
       return {
         title: 'شكرا على الخلاص ديالك',
         body:
           notice.remainingCents > 0
-            ? `${who}، العيادة ديال الدكتور ${dr} توصلات بـ ${paid}. باقي ليك ${rest} خاصك تخلصهم. شكرا على الثقة ديالك!`
-            : `${who}، العيادة ديال الدكتور ${dr} توصلات بـ ${paid}. كلشي مخلص. شكرا على الثقة ديالك، الله يعطيك الصحة!`,
+            ? `شكرا على الثقة ديالك، خلصتي ${paid} وباقي ليك ${rest} حتى المرة الجاية إن شاء الله.`
+            : `شكرا على الثقة ديالك، خلصتي ${paid} وكلشي مخلص. الله يعطيك الصحة.`,
       };
     }
     return {

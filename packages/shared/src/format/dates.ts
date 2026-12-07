@@ -1,4 +1,9 @@
-import { arCount, getDisplayLocale, INTL_LOCALE } from "../i18n/locale";
+import {
+  arCount,
+  getDisplayLocale,
+  INTL_LOCALE,
+  type Locale,
+} from "../i18n/locale";
 
 /**
  * Dates et heures : toujours affichées dans le FUSEAU DU CABINET (celui du médecin),
@@ -138,15 +143,33 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-/** Prix en centimes → « 250,00 MAD ». */
-export const formatPrice = (cents: number, currency = "MAD") =>
-  clean(
-    new Intl.NumberFormat(getDisplayLocale() === "ar" ? "ar-MA" : "fr-MA", {
+/**
+ * Prix en centimes → « 250,00 MAD » ; en darija « 250 درهم » (centimes seulement s'il y en a).
+ * En darija : chiffres latins sans séparateur de milliers ni symbole latin, pour que la phrase
+ * arabe se lise dans le bon ordre (un « MAD » au milieu du texte arabe mélange l'affichage).
+ */
+export const formatPrice = (
+  cents: number,
+  currency = "MAD",
+  locale: Locale = getDisplayLocale(),
+) => {
+  if (locale === "ar" && currency === "MAD") {
+    const whole = cents % 100 === 0;
+    const amount = new Intl.NumberFormat("fr-MA", {
+      useGrouping: false,
+      minimumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(cents / 100);
+    return `${amount} درهم`;
+  }
+  return clean(
+    new Intl.NumberFormat(locale === "ar" ? "ar-MA" : "fr-MA", {
       style: "currency",
       currency,
       minimumFractionDigits: 2,
     }).format(cents / 100),
   );
+};
 
 /**
  * Saisie française d'une date (« 12/04/1990 », « 12-04-1990 », « 12.04.1990 ») → « 1990-04-12 ».
