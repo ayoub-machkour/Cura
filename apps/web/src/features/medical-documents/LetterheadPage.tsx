@@ -238,6 +238,7 @@ function sample(l: LetterheadDto): MedicalDocumentDto {
     author: { name: `${l.firstName} ${l.lastName}`, asReplacement: false },
     cancelled: null,
     canCancel: false,
+    verificationCode: 'EXEMPLE0000000AB',
     createdAt: new Date().toISOString(),
     content: {
       items: [

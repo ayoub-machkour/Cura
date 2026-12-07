@@ -13,6 +13,7 @@
 import {
   type CancelMedicalDocumentRequest,
   type CreateMedicalDocumentRequest,
+  type DocumentVerificationDto,
   type LetterheadDto,
   type LetterheadImage,
   type ListMedicalDocumentsQuery,
@@ -73,6 +74,7 @@ export function toMedicalDocumentDto(r: MedicalDocumentRecord, principal: AuthPr
     cancelled: r.cancelledAt ? { at: r.cancelledAt.toISOString(), reason: r.cancelledReason ?? '' } : null,
     canCancel: principal.role === 'doctor' && principal.sub === r.authorUserId && r.cancelledAt === null,
     createdAt: r.createdAt.toISOString(),
+    verificationCode: r.verificationCode,
     content: r.content,
   } as MedicalDocumentDto;
 }
@@ -156,6 +158,25 @@ export class MedicalDocumentsService {
   }
 
   // --- Papier à en-tête ------------------------------------------------------------------
+
+  /**
+   * Page publique (sans compte) : le papier présenté a-t-il bien été délivré par ce cabinet ?
+   * Initiales du patient seulement, aucun contenu médical ; un code inconnu donne 404.
+   */
+  async verify(code: string): Promise<DocumentVerificationDto> {
+    const r = await this.deps.repo.findByVerificationCode(code);
+    if (!r) throw new NotFoundError('Document');
+    return {
+      status: r.cancelledOn ? 'cancelled' : 'valid',
+      kind: r.kind,
+      issuedOn: r.issuedOn,
+      doctor: { firstName: r.doctorFirstName, lastName: r.doctorLastName, specialty: r.specialty, registrationNumber: r.registrationNumber },
+      replacement: r.asReplacement ? r.authorName : null,
+      patientInitials: [r.patientFirstName, r.patientLastName].map(initial).join(' '),
+      lineCount: r.lineCount,
+      cancelledOn: r.cancelledOn,
+    };
+  }
 
   async letterhead(doctorId: string): Promise<LetterheadDto> {
     const l = await this.deps.repo.letterhead(doctorId);
@@ -242,4 +263,10 @@ function toLetterheadDto(l: LetterheadRecord): LetterheadDto {
     hasSignature: l.hasSignature,
     updatedAt: l.updatedAt?.toISOString() ?? null,
   };
+}
+
+/** « Amina » → « A. » (premier caractère, même accentué ou en arabe). */
+function initial(name: string): string {
+  const first = Array.from(name.trim())[0];
+  return first ? `${first.toLocaleUpperCase('fr')}.` : '';
 }

@@ -53,6 +53,7 @@ const PRESCRIPTION: MedicalDocumentDto = {
   author: { name: 'Karim Benali', asReplacement: false },
   cancelled: null,
   canCancel: false,
+  verificationCode: 'ABCDEFGHJKMNPQRS',
   createdAt: '2030-03-12T09:30:00Z',
   content: {
     items: [{ medication: 'Amoxicilline', dosage: '1 g', instructions: '1 comprimé matin et soir', duration: '7 jours' }],

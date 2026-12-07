@@ -150,6 +150,8 @@ const Base = z.object({
   /** Le compte connecté peut l'annuler (son auteur, tant qu'il ne l'est pas déjà). */
   canCancel: z.boolean(),
   createdAt: IsoDateTime,
+  /** Code imprimé (avec un QR code) pour vérifier l'authenticité du papier. */
+  verificationCode: z.string(),
 });
 
 export const MedicalDocumentDto = z.discriminatedUnion("kind", [
@@ -230,3 +232,58 @@ export const LetterheadDto = z.object({
   updatedAt: IsoDateTime.nullable(),
 });
 export type LetterheadDto = z.infer<typeof LetterheadDto>;
+
+// --- Vérification d'authenticité (page publique, sans compte) -----------------------------
+
+/** 16 caractères, alphabet de Crockford (sans I, L, O, U). */
+export const VERIFICATION_CODE_LENGTH = 16;
+const CROCKFORD = /^[0-9A-HJKMNP-TV-Z]{16}$/;
+
+/**
+ * Code tel que recopié par une personne : espaces, tirets et minuscules acceptés ; O lu comme 0,
+ * I et L comme 1 (confusions courantes à la lecture d'un papier).
+ */
+export function normalizeVerificationCode(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[\s-]/g, "")
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1");
+}
+
+/** « ABCD-EFGH-JKMN-PQRS » : lisible et facile à recopier. */
+export function formatVerificationCode(code: string): string {
+  return code.match(/.{1,4}/g)?.join("-") ?? code;
+}
+
+export const VerificationCodeParams = z.object({
+  code: z
+    .string()
+    .max(40)
+    .transform(normalizeVerificationCode)
+    .pipe(z.string().regex(CROCKFORD, "Code de vérification invalide")),
+});
+
+/**
+ * Ce qu'une pharmacie, un employeur ou une assurance apprend en scannant le papier : de quoi
+ * reconnaître le document, jamais son contenu médical.
+ */
+export const DocumentVerificationDto = z.object({
+  status: z.enum(["valid", "cancelled"]),
+  kind: MedicalDocumentKind,
+  issuedOn: IsoDate,
+  doctor: z.object({
+    firstName: z.string(),
+    lastName: z.string(),
+    specialty: z.string(),
+    registrationNumber: z.string(),
+  }),
+  /** Remplaçant qui a signé ; null quand c'est le médecin lui-même. */
+  replacement: z.string().nullable(),
+  /** « A. A. » */
+  patientInitials: z.string(),
+  /** Ordonnance : nombre de lignes, pour repérer une ligne ajoutée à la main. */
+  lineCount: z.number().int().nullable(),
+  cancelledOn: IsoDate.nullable(),
+});
+export type DocumentVerificationDto = z.infer<typeof DocumentVerificationDto>;

@@ -48,6 +48,7 @@ const PRESCRIPTION: MedicalDocumentDto = {
   author: { name: 'Karim Alaoui', asReplacement: false },
   cancelled: null,
   canCancel: true,
+  verificationCode: 'ABCDEFGHJKMNPQRS',
   createdAt: '2030-03-12T09:30:00Z',
   content: {
     items: [
@@ -130,6 +131,10 @@ describe('ordonnances et certificats', () => {
     expect(within(sheet).getByText('Rabat, le 12/03/2030', { exact: false })).toBeInTheDocument();
     expect(within(sheet).getByText('Amoxicilline 1 g')).toBeInTheDocument();
     expect(within(sheet).getByText('1 comprimé matin et soir, pendant 7 jours')).toBeInTheDocument();
+    // Anti-falsification : QR code et code à recopier, menant à la page publique de vérification.
+    expect(within(sheet).getByRole('img', { name: 'QR code de vérification' })).toBeInTheDocument();
+    expect(within(sheet).getByText('ABCD-EFGH-JKMN-PQRS')).toBeInTheDocument();
+    expect(within(sheet).getByText(/allez sur .+\/verifier/)).toBeInTheDocument();
 
     // Fenêtre d'impression fermée : la feuille disparaît.
     fireEvent(window, new Event('afterprint'));

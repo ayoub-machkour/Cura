@@ -2,6 +2,7 @@ import {
   ageFrom,
   formatBirthDate,
   formatPhone,
+  formatVerificationCode,
   type LetterheadDto,
   MEDICAL_DOCUMENT_KIND_LABELS,
   type MedicalDocumentDto,
@@ -9,6 +10,8 @@ import {
   sickLeaveText,
 } from '@cura/shared';
 import type { ReactNode } from 'react';
+import { QrCode } from '@/components/ui/qr-code';
+import { verificationSite, verificationUrl } from '@/features/document-verification/link';
 import { cn } from '@/lib/cn';
 
 /** Images du papier à en-tête déjà chargées (adresses locales) ; null si absentes. */
@@ -87,7 +90,8 @@ export function DocumentSheet({
         <Body document={d} signer={signer} />
       </div>
 
-      <div className="mt-4 flex justify-end">
+      <div className="mt-4 flex items-end justify-between gap-4">
+        <Verification code={d.verificationCode} />
         <div className="relative min-h-[30mm] min-w-[55mm] text-center">
           <p className="font-bold">Dr {signer}</p>
           {d.author.asReplacement && <p className="text-[9pt]">Médecin remplaçant du Dr {titular}</p>}
@@ -112,6 +116,23 @@ export function DocumentSheet({
           <span className="-rotate-30 border-4 border-red-700 px-4 py-1 text-[28pt] font-bold text-red-700 opacity-70">ANNULÉ</span>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * QR code et code à recopier : n'importe qui vérifie en ligne que le papier vient du cabinet et
+ * n'a pas été annulé (page publique, sans contenu médical). Un faux papier n'a pas de code valide.
+ */
+function Verification({ code }: { code: string }) {
+  return (
+    <div className="flex max-w-[60mm] items-end gap-2 font-sans text-[7pt] leading-tight">
+      <QrCode value={verificationUrl(code)} label="QR code de vérification" className="size-[20mm] shrink-0" />
+      <p>
+        Vérifier ce document : scannez le QR code ou allez sur {verificationSite()}
+        <br />
+        Code <span className="font-mono font-semibold">{formatVerificationCode(code)}</span>
+      </p>
     </div>
   );
 }

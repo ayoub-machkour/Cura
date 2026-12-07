@@ -26,6 +26,23 @@ export interface MedicalDocumentRecord {
   cancelledAt: Date | null;
   cancelledReason: string | null;
   createdAt: Date;
+  verificationCode: string;
+}
+
+/** Ce que la page publique de vérification peut lire : jamais le contenu médical. */
+export interface VerificationRecord {
+  kind: MedicalDocumentKind;
+  issuedOn: string;
+  cancelledOn: string | null;
+  asReplacement: boolean;
+  authorName: string;
+  doctorFirstName: string;
+  doctorLastName: string;
+  specialty: string;
+  registrationNumber: string;
+  patientFirstName: string;
+  patientLastName: string;
+  lineCount: number | null;
 }
 
 export interface LetterheadRecord {
@@ -53,7 +70,8 @@ const COLUMNS = `m.id, m.patient_id AS "patientId", m.doctor_id AS "doctorId", m
   to_char(m.issued_on, 'YYYY-MM-DD') AS "issuedOn", m.content, m.shared_with_patient AS "sharedWithPatient",
   p.first_name AS "patientFirstName", p.last_name AS "patientLastName", to_char(p.birth_date, 'YYYY-MM-DD') AS "patientBirthDate",
   p.sex AS "patientSex", m.author_user_id AS "authorUserId", concat_ws(' ', ad.first_name, ad.last_name) AS "authorName",
-  m.as_replacement AS "asReplacement", m.cancelled_at AS "cancelledAt", m.cancelled_reason AS "cancelledReason", m.created_at AS "createdAt"`;
+  m.as_replacement AS "asReplacement", m.cancelled_at AS "cancelledAt", m.cancelled_reason AS "cancelledReason", m.created_at AS "createdAt",
+  m.verification_code AS "verificationCode"`;
 const FROM = `medical_documents m
   JOIN patients p ON p.id = m.patient_id
   JOIN users au ON au.id = m.author_user_id LEFT JOIN doctors ad ON ad.id = au.doctor_id`;
@@ -145,6 +163,24 @@ export class MedicalDocumentsRepository {
   async doctorTimezone(doctorId: string, db: Db = this.pool): Promise<string | null> {
     const { rows } = await db.query<{ timezone: string }>(`SELECT timezone FROM doctors WHERE id = $1`, [doctorId]);
     return rows[0]?.timezone ?? null;
+  }
+
+  /** Code imprimé sur le papier (déjà normalisé) ; recherche par index unique. */
+  async findByVerificationCode(code: string): Promise<VerificationRecord | null> {
+    const { rows } = await this.pool.query<VerificationRecord>(
+      `SELECT m.kind, to_char(m.issued_on, 'YYYY-MM-DD') AS "issuedOn",
+              to_char(m.cancelled_at AT TIME ZONE d.timezone, 'YYYY-MM-DD') AS "cancelledOn",
+              m.as_replacement AS "asReplacement", concat_ws(' ', ad.first_name, ad.last_name) AS "authorName",
+              d.first_name AS "doctorFirstName", d.last_name AS "doctorLastName", d.specialty,
+              d.registration_number AS "registrationNumber",
+              p.first_name AS "patientFirstName", p.last_name AS "patientLastName",
+              CASE WHEN m.kind = 'prescription' AND jsonb_typeof(m.content -> 'items') = 'array'
+                   THEN jsonb_array_length(m.content -> 'items') END AS "lineCount"
+         FROM ${FROM} JOIN doctors d ON d.id = m.doctor_id
+        WHERE m.verification_code = $1`,
+      [code],
+    );
+    return rows[0] ?? null;
   }
 
   /** Fusion de dossiers : les documents suivent le dossier conservé. */

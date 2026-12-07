@@ -1,6 +1,7 @@
 import {
   CancelMedicalDocumentRequest,
   CreateMedicalDocumentRequest,
+  DocumentVerificationDto,
   ErrorResponse,
   IdParams,
   LetterheadDto,
@@ -10,6 +11,7 @@ import {
   MedicalDocumentParams,
   page,
   UpdateLetterheadRequest,
+  VerificationCodeParams,
 } from '@cura/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -26,6 +28,18 @@ export const medicalDocumentsRoutes =
     app.addContentTypeParser(['image/png', 'image/jpeg'], { parseAs: 'buffer', bodyLimit: LETTERHEAD_IMAGE_MAX_BYTES + 1024 }, (_req, body, done) =>
       done(null, body),
     );
+
+    // Sans compte : le QR code imprimé mène ici. Débit bas par IP (on ne devine pas un code en essayant).
+    app.get('/public/medical-documents/:code', {
+      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['public'],
+        summary: 'Vérifier un document imprimé (authentique ou annulé), sans son contenu médical',
+        security: [],
+        params: VerificationCodeParams,
+        response: { 200: DocumentVerificationDto, 400: ErrorResponse, 404: ErrorResponse, 429: ErrorResponse },
+      },
+    }, async (req) => service.verify(req.params.code));
 
     app.get('/patients/:id/medical-documents', {
       onRequest: [app.authenticate],

@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { Spinner } from '@/components/ui/feedback';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SetupPage } from '@/features/auth/SetupPage';
+import { VerifyPage } from '@/features/document-verification/VerifyPage';
 import { AppointmentActionPage, ManageAppointmentsPage } from '@/features/appointment-actions/AppointmentActionPage';
 import { AppShell } from './AppShell';
 import { RouteError } from './RouteError';
@@ -36,6 +37,9 @@ export const routes: RouteObject[] = [
   // Liens des emails de rappel : pages publiques (sans compte), dans la langue du patient.
   { path: '/rendez-vous/action', element: <AppointmentActionPage />, errorElement: <RouteError /> },
   { path: '/rendez-vous', element: <ManageAppointmentsPage />, errorElement: <RouteError /> },
+  // QR code des documents imprimés : vérification publique (sans compte), sans contenu médical.
+  { path: '/verifier', element: <VerifyPage />, errorElement: <RouteError /> },
+  { path: '/verifier/:code', element: <VerifyPage />, errorElement: <RouteError /> },
   {
     path: '/',
     errorElement: <RouteError />,
