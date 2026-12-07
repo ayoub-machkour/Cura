@@ -81,6 +81,7 @@ if (!setupCode) {
 must("pnpm", ["--filter", "@cura/api", "seed:demo"], {
   SEED_API_URL: `${BASE_URL}/api/v1`,
   SEED_SETUP_CODE: setupCode,
+  SEED_MAILPIT_URL: "http://localhost:18025",
 });
 const status = run(
   "pnpm",

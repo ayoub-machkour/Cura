@@ -10,6 +10,8 @@
  * installé : donnez le code d'installation affiché dans les journaux de l'API
  * (SEED_SETUP_CODE=XXXX-XXXX-…), le script installe le cabinet de démonstration avec le médecin
  * dr.benali@demo.cura.ma. Sinon il se connecte avec le compte de ce médecin (ou SEED_EMAIL / SEED_PASSWORD).
+ * Le code de connexion envoyé par email (double vérification) est lu dans Mailpit
+ * (SEED_MAILPIT_URL, http://localhost:8025 par défaut).
  *
  * Crée : un compte secrétariat (mot de passe temporaire à changer), trois soins,
  * les créneaux des trois prochaines semaines, une douzaine de patients, des rendez-vous et
@@ -23,6 +25,7 @@ const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'demo-cura-cabinet';
 const DOCTOR_EMAIL = process.env.SEED_EMAIL ?? 'dr.benali@demo.cura.ma';
 const DOCTOR_PASSWORD = process.env.SEED_PASSWORD ?? DEMO_PASSWORD;
 const SETUP_CODE = process.env.SEED_SETUP_CODE;
+const MAILPIT_URL = (process.env.SEED_MAILPIT_URL ?? 'http://localhost:8025').replace(/\/$/, '');
 
 // --- Garde-fous : jamais contre une API distante ni en production ---------------
 const host = new URL(BASE).hostname;
@@ -70,6 +73,29 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 const get = <T>(path: string) => call<T>('GET', path);
 const post = <T>(path: string, body?: unknown) => call<T>('POST', path, body);
+
+type Session = { user: { role: string; doctorId: string | null } };
+
+/** Code de connexion envoyé à `email` depuis `since`, lu dans Mailpit (boîte email locale). */
+async function loginCodeFor(email: string, since: number): Promise<string> {
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
+    const { messages } = (await res.json()) as { messages: { Subject: string; Created: string }[] };
+    const found = messages.find((m) => /^\d{6} est votre code de connexion/.test(m.Subject) && new Date(m.Created).getTime() >= since - 5000);
+    if (found) return found.Subject.slice(0, 6);
+    await sleep(500);
+  }
+  throw new Error(`Aucun code de connexion reçu dans Mailpit (${MAILPIT_URL}) pour ${email}.`);
+}
+
+/** Connexion du personnel : mot de passe, puis le code reçu par email si l'API le demande. */
+async function login(email: string, password: string): Promise<Session> {
+  const since = Date.now();
+  const res = await post<Session | { codeRequired: true; challengeId: string }>('/auth/login', { email, password });
+  if (!('codeRequired' in res)) return res;
+  const code = await loginCodeFor(email, since);
+  return post<Session>('/auth/login/verify', { challengeId: res.challengeId, code, trustDevice: false });
+}
 
 /** Crée, ou ignore si l'API répond que cela existe déjà (409). */
 async function createOrSkip<T>(label: string, create: () => Promise<T>): Promise<T | null> {
@@ -131,10 +157,7 @@ async function main() {
     });
     console.log(`Cabinet installé : Dr Benali (${DOCTOR_EMAIL})`);
   }
-  const session = await post<{ user: { role: string; doctorId: string | null } }>('/auth/login', {
-    email: DOCTOR_EMAIL,
-    password: DOCTOR_PASSWORD,
-  }).catch((err: unknown) => {
+  const session = await login(DOCTOR_EMAIL, DOCTOR_PASSWORD).catch((err: unknown) => {
     if (err instanceof HttpError && err.status === 401) {
       throw new Error(
         `Connexion refusée pour ${DOCTOR_EMAIL} : installez d’abord le cabinet (page /installation) avec ce médecin, ou donnez SEED_EMAIL et SEED_PASSWORD.`,
@@ -157,7 +180,7 @@ async function main() {
   if (secretary) {
     const doctorCookies = new Map(cookies);
     cookies.clear();
-    await post('/auth/login', { email: 'accueil@demo.cura.ma', password: temporary });
+    await login('accueil@demo.cura.ma', temporary);
     await post('/me/password', { currentPassword: temporary, newPassword: DEMO_PASSWORD });
     cookies.clear();
     for (const [k, v] of doctorCookies) cookies.set(k, v);
