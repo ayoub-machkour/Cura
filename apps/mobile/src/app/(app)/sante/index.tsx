@@ -17,6 +17,7 @@ import { useFamily } from '@/features/booking/api';
 import { VisitsSection } from '@/features/consultations/VisitsSection';
 import { DocumentsSection } from '@/features/documents/DocumentsSection';
 import { useHealthProfile, useRemoveMeasurement } from '@/features/health/api';
+import { WrittenDocumentsCard } from '@/features/medical-documents/WrittenDocuments';
 import { useLocale, useT } from '@/i18n';
 import { useUser } from '@/lib/session';
 import { AppText, Badge, Banner, Card, Loading, Screen, type Tone, useForwardChevron } from '@/ui/components';
@@ -99,7 +100,10 @@ export default function Health() {
       {!person ? (
         <Banner tone="info" message={t.health.notLinked} />
       ) : view === 'documents' ? (
-        <DocumentsSection person={person} />
+        <>
+          <WrittenDocumentsCard person={person} />
+          <DocumentsSection person={person} />
+        </>
       ) : view === 'visits' ? (
         <VisitsSection person={person} />
       ) : health.isPending ? (

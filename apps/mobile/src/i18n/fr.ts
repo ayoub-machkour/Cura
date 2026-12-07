@@ -321,6 +321,23 @@ export const fr = {
     noSummary: 'Le médecin n’a rien écrit pour vous sur cette consultation.',
     documents: 'Documents remis',
   },
+  written: {
+    title: 'Rédigés par votre médecin',
+    hint: 'Ordonnances, arrêts de travail, certificats et lettres que votre médecin a rédigés dans Cura et vous a envoyés.',
+    empty: 'Aucun document rédigé par votre médecin pour le moment.',
+    kinds: {
+      prescription: 'Ordonnance',
+      sick_leave: 'Arrêt de travail',
+      certificate: 'Certificat médical',
+      referral: 'Lettre d’orientation',
+    },
+    of: (kind: string, date: string) => `${kind} du ${date}`,
+    open: (name: string) => `Ouvrir : ${name}`,
+    cancelledBadge: 'Annulé',
+    cancelled: (date: string, reason: string) => `Annulé par le médecin le ${date} : ${reason}`,
+    copyNotice: 'Copie numérique, sans cachet ni signature : elle ne remplace pas l’original signé remis au cabinet.',
+    close: 'Fermer le document',
+  },
   notifications: {
     title: 'Notifications',
     allRead: 'Tout est lu.',

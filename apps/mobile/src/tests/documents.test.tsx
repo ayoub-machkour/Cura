@@ -53,6 +53,7 @@ function api(documents: DocumentDto[]) {
     .on('GET /patients/:id/documents', ({ query }) => ({
       body: page(query.get('category') ? documents.filter((d) => d.category === query.get('category')) : documents),
     }))
+    .on('GET /patients/:id/medical-documents', { body: page([]) })
     .on('DELETE /patients/:id/documents/:docId', () => {
       documents.shift();
       return { status: 204 };

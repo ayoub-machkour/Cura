@@ -1,10 +1,18 @@
-import { type DocumentDto, formatBirthDate, formatDayLong, formatTime, localDate, type VisitRecordDto } from '@cura/shared';
+import {
+  type DocumentDto,
+  formatBirthDate,
+  formatDayLong,
+  formatTime,
+  localDate,
+  type MedicalDocumentDto,
+  type VisitRecordDto,
+} from '@cura/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { Person } from '@/features/appointments/people';
-import { useDoctors } from '@/features/booking/api';
 import { openDocument } from '@/features/documents/api';
 import { ImageViewer } from '@/features/documents/DocumentsSection';
+import { useTimezones, useWrittenName, WrittenDocumentViewer } from '@/features/medical-documents/WrittenDocuments';
 import { useT } from '@/i18n';
 import { discardFile } from '@/lib/files';
 import { useApi } from '@/lib/session';
@@ -26,6 +34,7 @@ export function VisitsSection({ person }: { person: Person }) {
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ uri: string; doc: DocumentDto } | null>(null);
+  const [reading, setReading] = useState<MedicalDocumentDto | null>(null);
   const items = records.data?.pages.flatMap((p) => p.data) ?? [];
 
   const open = async (doc: DocumentDto) => {
@@ -51,9 +60,17 @@ export function VisitsSection({ person }: { person: Person }) {
   return (
     <>
       {viewing && <ImageViewer uri={viewing.uri} doc={viewing.doc} onClose={closeViewer} />}
+      {reading && <WrittenDocumentViewer document={reading} onClose={() => setReading(null)} />}
       {error && <Banner tone="danger" message={error} />}
       {items.map((item) => (
-        <VisitCard key={item.key} item={item} timezone={timezoneOf(item.doctor.id)} opening={opening} onOpen={(d) => void open(d)} />
+        <VisitCard
+          key={item.key}
+          item={item}
+          timezone={timezoneOf(item.doctor.id)}
+          opening={opening}
+          onOpen={(d) => void open(d)}
+          onRead={setReading}
+        />
       ))}
       {records.hasNextPage && (
         <Button
@@ -67,25 +84,21 @@ export function VisitsSection({ person }: { person: Person }) {
   );
 }
 
-/** Fuseau du cabinet de chaque médecin (heures affichées comme au cabinet). */
-function useTimezones() {
-  const doctors = useDoctors().data ?? [];
-  const byId = new Map(doctors.map((d) => [d.id, d.timezone]));
-  return (doctorId: string) => byId.get(doctorId) ?? 'UTC';
-}
-
 function VisitCard({
   item,
   timezone: tz,
   opening,
   onOpen,
+  onRead,
 }: {
   item: VisitRecordDto;
   timezone: string;
   opening: string | null;
   onOpen: (doc: DocumentDto) => void;
+  onRead: (doc: MedicalDocumentDto) => void;
 }) {
   const t = useT();
+  const writtenName = useWrittenName();
   const { appointment: a, consultation: c } = item;
   const day = formatDayLong(item.at, tz);
   const what = a ? a.typeLabel : t.visits.withoutAppointment;
@@ -115,9 +128,19 @@ function VisitCard({
         {c?.patientSummary ? <AppText>{c.patientSummary}</AppText> : <AppText variant="muted">{t.visits.noSummary}</AppText>}
       </View>
 
-      {item.documents.length > 0 && (
+      {item.documents.length + item.medicalDocuments.length > 0 && (
         <View style={{ gap: space.sm }}>
           <AppText variant="small">{t.visits.documents}</AppText>
+          {item.medicalDocuments.map((d) => (
+            <Button
+              key={d.id}
+              title={d.cancelled ? `${writtenName(d)} (${t.written.cancelledBadge})` : writtenName(d)}
+              variant="secondary"
+              icon="document-text-outline"
+              accessibilityHint={t.written.open(writtenName(d))}
+              onPress={() => onRead(d)}
+            />
+          ))}
           {item.documents.map((d) => (
             <Button
               key={d.id}

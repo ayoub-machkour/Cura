@@ -277,6 +277,23 @@ export const ar: Messages = {
     noSummary: 'الطبيب ماكتب ليك والو على هاد الفحص.',
     documents: 'الوثائق اللي عطاك',
   },
+  written: {
+    title: 'كتبهم ليك الطبيب',
+    hint: 'الوصفات، شهادات الراحة، الشهادات الطبية والرسائل اللي كتب ليك الطبيب ديالك فـ Cura وصيفطهم ليك.',
+    empty: 'حتى وثيقة ما كتبها ليك الطبيب دابا.',
+    kinds: {
+      prescription: 'وصفة طبية',
+      sick_leave: 'شهادة الراحة',
+      certificate: 'شهادة طبية',
+      referral: 'رسالة لطبيب آخر',
+    },
+    of: (kind, date) => `${kind} ديال ${date}`,
+    open: (name) => `حل: ${name}`,
+    cancelledBadge: 'ملغية',
+    cancelled: (date, reason) => `لغاها الطبيب نهار ${date}: ${reason}`,
+    copyNotice: 'نسخة رقمية بلا طابع وبلا توقيع: ما كتعوضش الأصل الموقّع اللي كيتعطى فالعيادة.',
+    close: 'سد الوثيقة',
+  },
   documents: {
     all: 'كلشي',
     tooLarge: (max) => `الفيشي كبير بزاف: ${max} على الأكثر.`,
