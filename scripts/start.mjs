@@ -15,7 +15,8 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
-const shell = process.platform === "win32";
+// docker est un exécutable : pas besoin de passer par un shell (et pas d'avertissement de Node).
+const shell = false;
 const APP_URL = "http://localhost:8080";
 const args = process.argv.slice(2);
 
