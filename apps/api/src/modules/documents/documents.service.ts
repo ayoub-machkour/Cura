@@ -68,7 +68,7 @@ export interface DocumentFile {
   stream: Readable;
 }
 
-const toDto = (r: DocumentRecord): DocumentDto => ({
+export const toDocumentDto = (r: DocumentRecord): DocumentDto => ({
   id: r.id,
   patientId: r.patientId,
   category: r.category,
@@ -78,6 +78,7 @@ const toDto = (r: DocumentRecord): DocumentDto => ({
   sizeBytes: r.sizeBytes,
   documentDate: r.documentDate,
   uploadedByRole: r.uploadedByRole,
+  consultationId: r.consultationId,
   createdAt: r.createdAt.toISOString(),
 });
 
@@ -94,7 +95,7 @@ export class DocumentsService {
       category: query.category,
       after: after && { createdAt: after[0], id: after[1] },
     });
-    return toPage(rows, query.limit, toDto, (r) => [r.createdAt.toISOString(), r.id]);
+    return toPage(rows, query.limit, toDocumentDto, (r) => [r.createdAt.toISOString(), r.id]);
   }
 
   async usage(patientId: string, principal: AuthPrincipal): Promise<DocumentUsageDto> {
@@ -118,6 +119,7 @@ export class DocumentsService {
     const { limits, storage, repo, tx } = this.deps;
     if (!isDocumentMime(file.declaredType)) throw new UnsupportedFileError();
     if (file.declaredLength !== null && file.declaredLength > limits.maxFileBytes) throw new PayloadTooLargeError(limits.maxFileBytes);
+    if (meta.consultationId !== undefined) await this.assertConsultation(patientId, meta.consultationId, principal);
     // Refus avant réception quand la taille annoncée dépasse déjà le quota.
     if (file.declaredLength !== null && (await repo.usedBytes(patientId)) + file.declaredLength > limits.quotaBytes) {
       throw this.quotaError();
@@ -163,6 +165,7 @@ export class DocumentsService {
             documentDate: meta.documentDate ?? null,
             uploadedBy: principal.sub,
             uploadedByRole: principal.role,
+            consultationId: meta.consultationId ?? null,
           },
           db,
         );
@@ -171,7 +174,7 @@ export class DocumentsService {
         return doc;
       });
       this.log('document.uploaded', saved, principal);
-      return toDto(saved);
+      return toDocumentDto(saved);
     } catch (err) {
       if (committed) await storage.remove(key);
       else await storage.discard(staged);
@@ -184,7 +187,7 @@ export class DocumentsService {
     const doc = await this.deps.repo.find(patientId, documentId);
     if (!doc) throw new NotFoundError('Document');
     this.log('document.downloaded', doc, principal);
-    return { document: toDto(doc), stream: this.deps.storage.openRead(doc.storageKey) };
+    return { document: toDocumentDto(doc), stream: this.deps.storage.openRead(doc.storageKey) };
   }
 
   async update(patientId: string, documentId: string, input: UpdateDocumentRequest, principal: AuthPrincipal): Promise<DocumentDto> {
@@ -198,7 +201,7 @@ export class DocumentsService {
       return doc;
     });
     this.log('document.updated', saved, principal);
-    return toDto(saved);
+    return toDocumentDto(saved);
   }
 
   async remove(patientId: string, documentId: string, principal: AuthPrincipal): Promise<void> {
@@ -244,6 +247,12 @@ export class DocumentsService {
       },
       db,
     );
+  }
+
+  /** Rattacher à un compte rendu : un médecin seulement, et un compte rendu de CE dossier. */
+  private async assertConsultation(patientId: string, consultationId: string, principal: AuthPrincipal): Promise<void> {
+    if (principal.role !== 'doctor') throw new ForbiddenError('Seul le médecin rattache un document à une consultation.');
+    if (!(await this.deps.repo.consultationExists(patientId, consultationId))) throw new NotFoundError('Consultation');
   }
 
   /** Une pièce déposée par le médecin reste sous sa responsabilité. */

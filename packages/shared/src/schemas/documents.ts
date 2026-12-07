@@ -55,6 +55,8 @@ export const UploadDocumentQuery = z.object({
   title: Title,
   fileName: DocumentFileName,
   documentDate: DocumentDate.optional(),
+  /** Rattacher le document à un compte rendu de consultation du même dossier (médecin). */
+  consultationId: Uuid.optional(),
 });
 export type UploadDocumentQuery = z.infer<typeof UploadDocumentQuery>;
 
@@ -82,6 +84,8 @@ export const DocumentDto = z.object({
   documentDate: IsoDate.nullable(),
   /** Qui l'a déposé : le patient (ou un proche qui gère son dossier) ou le médecin. */
   uploadedByRole: UserRole,
+  /** Compte rendu de consultation auquel il est rattaché, sinon null. */
+  consultationId: Uuid.nullable(),
   createdAt: IsoDateTime,
 });
 export type DocumentDto = z.infer<typeof DocumentDto>;

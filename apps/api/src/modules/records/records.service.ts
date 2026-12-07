@@ -16,6 +16,7 @@ import type { SessionRevocationStore } from '../../common/security/session-revoc
 import type { AuthPrincipal } from '../../common/security/tokens';
 import type { Db, TransactionManager } from '../../infra/db/transaction';
 import type { AppLogger } from '../../infra/logger';
+import type { ConsultationsRepository } from '../consultations/consultations.repository';
 import type { DocumentsRepository } from '../documents/documents.repository';
 import type { HealthProfileRepository } from '../health-profile/health-profile.repository';
 import type { MedicalProfileRecord, MedicalRepository } from '../medical/medical.repository';
@@ -46,6 +47,7 @@ interface Deps {
   medical: MedicalRepository;
   healthProfile: HealthProfileRepository;
   documents: DocumentsRepository;
+  consultations: ConsultationsRepository;
   patients: PatientsRepository;
   revocations: SessionRevocationStore;
   clock: Clock;
@@ -123,6 +125,10 @@ export class RecordsService {
       // Documents : rattachés au dossier conservé (les fichiers ne bougent pas).
       if ((await this.deps.documents.mergeInto(source, target, db)) > 0) {
         await this.deps.medical.recordChange({ patientId: target, fields: ['documents.merged'], actor: actor }, db);
+      }
+      // Comptes rendus de consultation : ils suivent le dossier conservé.
+      if ((await this.deps.consultations.mergeInto(source, target, db)) > 0) {
+        await this.deps.medical.recordChange({ patientId: target, fields: ['consultations.merged'], actor: actor }, db);
       }
       await records.moveGuardianships(source, target, db);
       const movedAccounts = await records.moveAccounts(source, target, db);

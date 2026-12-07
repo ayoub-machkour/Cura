@@ -16,6 +16,7 @@ export interface DocumentRecord {
   sizeBytes: number;
   documentDate: string | null;
   uploadedByRole: Role;
+  consultationId: string | null;
   storageKey: string;
   createdAt: Date;
 }
@@ -33,11 +34,12 @@ export interface NewDocument {
   documentDate: string | null;
   uploadedBy: string;
   uploadedByRole: Role;
+  consultationId: string | null;
 }
 
 const COLUMNS = `id, patient_id AS "patientId", category, title, file_name AS "fileName", mime_type AS "mimeType",
   size_bytes::int AS "sizeBytes", to_char(document_date, 'YYYY-MM-DD') AS "documentDate",
-  uploaded_by_role AS "uploadedByRole", storage_key AS "storageKey", created_at AS "createdAt"`;
+  uploaded_by_role AS "uploadedByRole", consultation_id AS "consultationId", storage_key AS "storageKey", created_at AS "createdAt"`;
 
 export class DocumentsRepository {
   constructor(private readonly pool: Pool) {}
@@ -77,6 +79,21 @@ export class DocumentsRepository {
     return rows;
   }
 
+  /** Documents rattachés à des comptes rendus (suivi des consultations), plus anciens d'abord. */
+  async listForConsultations(patientId: string, consultationIds: string[]): Promise<DocumentRecord[]> {
+    if (consultationIds.length === 0) return [];
+    const { rows } = await this.pool.query<DocumentRecord>(
+      `SELECT ${COLUMNS} FROM patient_documents WHERE patient_id = $1 AND consultation_id = ANY($2::uuid[]) ORDER BY created_at, id`,
+      [patientId, consultationIds],
+    );
+    return rows;
+  }
+
+  async consultationExists(patientId: string, consultationId: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(`SELECT 1 FROM consultations WHERE id = $1 AND patient_id = $2`, [consultationId, patientId]);
+    return (rowCount ?? 0) > 0;
+  }
+
   async find(patientId: string, documentId: string, db: Db = this.pool, forUpdate = false): Promise<DocumentRecord | null> {
     const { rows } = await db.query<DocumentRecord>(
       `SELECT ${COLUMNS} FROM patient_documents WHERE patient_id = $1 AND id = $2${forUpdate ? ' FOR UPDATE' : ''}`,
@@ -88,8 +105,8 @@ export class DocumentsRepository {
   async insert(doc: NewDocument, db: Db): Promise<DocumentRecord> {
     const { rows } = await db.query<DocumentRecord>(
       `INSERT INTO patient_documents (id, patient_id, category, title, file_name, mime_type, size_bytes, sha256, storage_key,
-                                      document_date, uploaded_by, uploaded_by_role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                      document_date, uploaded_by, uploaded_by_role, consultation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING ${COLUMNS}`,
       [
         doc.id,
@@ -104,6 +121,7 @@ export class DocumentsRepository {
         doc.documentDate,
         doc.uploadedBy,
         doc.uploadedByRole,
+        doc.consultationId,
       ],
     );
     return rows[0]!;

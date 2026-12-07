@@ -30,6 +30,12 @@ export const LIMITS = {
   pagination: { defaultLimit: 20, maxLimit: 100 },
   searchQuery: { min: 2, max: 100 },
   medicalNotes: { max: 2000 },
+  /** Compte rendu de consultation : motif, examen, diagnostic, conduite à tenir, résumé pour le patient. */
+  consultationReason: { max: 300 },
+  consultationExamination: { max: 4000 },
+  consultationDiagnosis: { max: 1000 },
+  consultationPlan: { max: 4000 },
+  consultationSummary: { max: 2000 },
   /** Personnes à charge gérables par un même compte. */
   maxDependents: 10,
   /** Comptes de secrétariat ACTIFS gérés par le médecin (un cabinet en a 1 à 3 en général). */
@@ -426,6 +432,8 @@ export const ACTIVITY_ACTIONS = [
   "app_access.revoked",
   "app_access.blocked",
   "app_access.unblocked",
+  "consultation.created",
+  "consultation.updated",
 ] as const;
 export const ACTIVITY_ACTION_LABELS: Record<
   (typeof ACTIVITY_ACTIONS)[number],
@@ -452,4 +460,6 @@ export const ACTIVITY_ACTION_LABELS: Record<
   "app_access.revoked": "Accès à l’application retiré",
   "app_access.blocked": "Compte de l’application bloqué",
   "app_access.unblocked": "Compte de l’application débloqué",
+  "consultation.created": "Compte rendu de consultation écrit",
+  "consultation.updated": "Compte rendu de consultation corrigé",
 };

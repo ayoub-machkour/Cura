@@ -37,6 +37,8 @@ import { PatientsService } from './modules/patients/patients.service';
 import { FamilyRepository } from './modules/family/family.repository';
 import { FamilyService } from './modules/family/family.service';
 import { PatientAccess } from './modules/family/patient-access';
+import { ConsultationsRepository } from './modules/consultations/consultations.repository';
+import { ConsultationsService } from './modules/consultations/consultations.service';
 import { DocumentsRepository } from './modules/documents/documents.repository';
 import { DocumentsService } from './modules/documents/documents.service';
 import { HealthProfileRepository } from './modules/health-profile/health-profile.repository';
@@ -111,6 +113,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
   const medicalRepo = new MedicalRepository(pool);
   const healthProfileRepo = new HealthProfileRepository(pool);
   const documentsRepo = new DocumentsRepository(pool);
+  const consultationsRepo = new ConsultationsRepository(pool);
   const documentStorage = new DiskDocumentStorage(env.DOCUMENTS_DIR);
   const usersRepo = new UsersRepository(pool);
   const recordsRepo = new RecordsRepository(pool);
@@ -270,6 +273,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       medical: medicalRepo,
       healthProfile: healthProfileRepo,
       documents: documentsRepo,
+      consultations: consultationsRepo,
       patients: patientsRepo,
       revocations,
       clock,
@@ -287,6 +291,16 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
       storage: documentStorage,
       logger: logger.child({ module: 'documents' }),
       limits: { maxFileBytes: env.DOCUMENT_MAX_BYTES, quotaBytes: env.DOCUMENT_QUOTA_BYTES },
+    }),
+    consultations: new ConsultationsService({
+      tx,
+      repo: consultationsRepo,
+      documents: documentsRepo,
+      medical: medicalRepo,
+      activity,
+      access,
+      clock,
+      logger: logger.child({ module: 'consultations' }),
     }),
     users: new UsersService({ users: usersRepo }),
     team: new TeamService({
@@ -353,7 +367,7 @@ export function createContainer(env: Env, logger: AppLogger, overrides: Containe
     push,
     mapsLinks: overrides.mapsLinks ?? new MapsLinkResolver(),
     actionTokens,
-    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo, push: pushRepo },
+    repositories: { auth: authRepo, patients: patientsRepo, outbox: outboxRepo, reminders: remindersRepo, push: pushRepo, consultations: consultationsRepo },
     hasher,
     services,
     async close() {

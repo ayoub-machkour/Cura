@@ -27,6 +27,7 @@ const doc = (over: Partial<DocumentDto>): DocumentDto => ({
   sizeBytes: 1536,
   documentDate: '2030-01-05',
   uploadedByRole: 'patient',
+  consultationId: null,
   createdAt: '2030-01-06T09:00:00Z',
   ...over,
 });
