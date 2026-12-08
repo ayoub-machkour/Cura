@@ -261,11 +261,39 @@ Monorepo pnpm, 100 % TypeScript. Les règles de validation sont écrites une seu
 | `packages/db/migrations` | Migrations SQL |
 | `nginx`, `backup` | Serveur web et sauvegardes de production |
 
+### Lancer les tests
+
+Les tests n'utilisent jamais vos vraies données : ils ont leur propre base (`postgres-test`,
+port 5433) et leur propre cache (`redis-test`, port 6380), vidés à chaque arrêt. Aucun fichier à
+créer : les réglages de test sont dans `.env.test.example` (valeurs factices).
+
+Avec Docker Desktop lancé, à la racine du projet :
+
 ```powershell
-pnpm db:up                           # bases de test (Docker)
-pnpm test                            # tous les tests
-pnpm e2e                             # tests navigateur sur une installation vierge isolée
-pnpm lint:typography                 # aucun tiret cadratin dans le projet
+pnpm db:up               # 1. démarre les bases de test (une fois par session)
+pnpm typecheck           # 2. vérifie les types de tout le projet
+pnpm test                # 3. tous les tests : serveur, application cabinet, application patient, règles partagées
+pnpm e2e                 # 4. parcours complets dans un vrai navigateur, sur une installation vierge isolée
+pnpm backup:test         # 5. sauvegarde puis restauration réelles (après « pnpm e2e --keep »)
+pnpm lint:typography     # aucun tiret cadratin dans le projet
+```
+
+Pour une seule partie : `pnpm --filter @cura/api test` (ou `@cura/web`, `@cura/mobile`,
+`@cura/shared`). Pour un seul fichier : `pnpm --filter @cura/web exec vitest run src/features/slots`.
+
+`pnpm e2e` construit et démarre une installation séparée (http://localhost:8081, emails sur
+http://localhost:18025), joue les 9 parcours, puis l'arrête. Avec `pnpm e2e --keep`, elle reste
+démarrée pour regarder ce qui s'est passé.
+
+Sous Windows, ouvrez le terminal dans `C:\Users\...` avec un **C majuscule** : si le chemin
+commence par `c:\`, les tests de l'application cabinet échouent avec « Invalid hook call »
+(React chargé deux fois).
+
+Les mêmes vérifications tournent sur GitHub à chaque envoi (onglet **Actions**).
+
+### Autres commandes
+
+```powershell
 pnpm --filter @cura/web dev          # application cabinet avec rechargement à chaud
 pnpm --filter @cura/api seed:demo    # données de démonstration (installation locale uniquement)
 ```
