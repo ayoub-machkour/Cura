@@ -71,6 +71,28 @@ describe('connexion du personnel', () => {
     expect(screen.queryByText(/bienvenue sur Cura/)).not.toBeInTheDocument();
   });
 
+  it('médecin titulaire : remercié d’avoir choisi Cura, avec des vœux de bonne santé', async () => {
+    let loggedIn = false;
+    const doctor = { ...USERS.doctor, lastName: 'Bennani' };
+    const { user } = renderApp('/connexion', {
+      handlers: [
+        http.get(api('/auth/me'), () =>
+          loggedIn ? HttpResponse.json(doctor) : HttpResponse.json({ code: 'UNAUTHENTICATED', message: '' }, { status: 401 }),
+        ),
+        http.post(api('/auth/login'), () => {
+          loggedIn = true;
+          return HttpResponse.json({ user: doctor, csrfToken: 'csrf' });
+        }),
+      ],
+    });
+    await user.type(await screen.findByLabelText(/^Email/), 'docteur@cabinet.ma');
+    await user.type(screen.getByLabelText(/^Mot de passe/), 'mot-de-passe-solide');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    expect(await screen.findByText(/^(Bonjour|Bonsoir) Dr Bennani, bienvenue sur Cura !$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Merci d’avoir choisi Cura pour votre cabinet.*bonne santé/)).toBeInTheDocument();
+  });
+
   it('identifiants refusés → message de l’API, rien d’autre', async () => {
     const { user } = renderApp('/connexion', {
       handlers: [

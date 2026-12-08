@@ -19,7 +19,7 @@ import { commonText } from '@/i18n/common';
 import { NotificationsMenu, NotificationsProvider } from '@/features/notifications/notifications';
 import { RealtimeProvider } from '@/lib/realtime';
 import { IntercomAlerts, IntercomButton } from '@/features/intercom/Intercom';
-import { navigationFor } from './navigation';
+import { isReplacement, navigationFor } from './navigation';
 
 function Logo() {
   return (
@@ -148,7 +148,7 @@ function Shell() {
                 {welcome && (
                   <Alert tone="success" title={t.welcomeTitle(greetName, evening)} className="mx-auto mb-6 max-w-6xl">
                     <div className="flex items-start justify-between gap-3">
-                      <p>{t.welcomeThanks(evening)}</p>
+                      <p>{user.role === 'doctor' && !isReplacement(user) ? t.welcomeThanksDoctor(evening) : t.welcomeThanks(evening)}</p>
                       <button
                         type="button"
                         onClick={() => setWelcome(false)}

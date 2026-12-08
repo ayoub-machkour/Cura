@@ -28,6 +28,9 @@ export const commonText = localized(
     welcomeTitle: (name: string, evening: boolean) => `${evening ? 'Bonsoir' : 'Bonjour'} ${name}, bienvenue sur Cura !`,
     welcomeThanks: (evening: boolean) =>
       `Merci pour tout ce que vous faites pour les patients du cabinet. ${evening ? 'Bonne soirée !' : 'Bonne journée !'}`,
+    // Le médecin titulaire a choisi Cura pour son cabinet : on l'en remercie.
+    welcomeThanksDoctor: (evening: boolean) =>
+      `Merci d’avoir choisi Cura pour votre cabinet, et merci pour tout ce que vous faites pour vos patients. Nous vous souhaitons une bonne santé et ${evening ? 'une excellente soirée' : 'une excellente journée'} !`,
     welcomeClose: 'Fermer ce message',
     restrictedDetail: 'Votre rôle ou votre accès ne permet pas d’ouvrir cette page.',
     // Cadre
@@ -80,6 +83,8 @@ export const commonText = localized(
     restricted: 'الدخول ممنوع',
     welcomeTitle: (name, evening) => `${evening ? 'مساء الخير' : 'صباح الخير'} \u2068${name}\u2069، مرحبا بيك ف \u2068Cura\u2069!`,
     welcomeThanks: (evening) => `شكرا على كلشي اللي كدير للمرضى ديال العيادة. ${evening ? 'مساء سعيد!' : 'نهارك مبروك!'}`,
+    welcomeThanksDoctor: (evening) =>
+      `شكرا حيت ختاريتي \u2068Cura\u2069 للعيادة ديالك، وشكرا على كلشي اللي كدير للمرضى ديالك. الله يعطيك الصحة، و${evening ? 'مساء سعيد' : 'نهارك مبروك'}!`,
     welcomeClose: 'سد هاد الميساج',
     restrictedDetail: 'الدور ديالك ماكيسمحش ليك تحل هاد الصفحة.',
     mainNavigation: 'القائمة الرئيسية',
