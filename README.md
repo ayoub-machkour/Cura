@@ -152,6 +152,17 @@ Pour préparer le cabinet, le médecin passe ensuite par ces pages du menu :
 Ensuite, chaque jour : `pnpm start` pour démarrer, `pnpm stop` pour arrêter. Les données sont
 gardées entre deux démarrages.
 
+Dans Docker Desktop, le groupe **cura** contient ces conteneurs :
+
+| Conteneur | Rôle |
+|---|---|
+| `nginx-1` (port 8080) | L'application cabinet dans le navigateur |
+| `api-1` | Le serveur |
+| `postgres-1` (5432), `redis-1` (6379) | La base de données et le cache |
+| `mailpit-1` | La boîte email de test |
+| `migrate-1` | Met à jour la structure de la base à chaque démarrage, puis s'arrête. **Il est normal de le voir arrêté** (« Exited (0) » : tout s'est bien passé). Le serveur attend sa fin pour démarrer. |
+| `postgres-test-1` (5433), `redis-test-1` (6380) | Base et cache séparés, réservés aux tests automatiques : ils ne touchent jamais vos vraies données |
+
 ## Utiliser l'application patient sur un téléphone
 
 **Pour les patients du cabinet**, l'application s'installe comme n'importe quelle application,
