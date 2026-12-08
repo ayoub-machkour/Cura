@@ -12,6 +12,10 @@ Tout ce que le patient fait sur son téléphone apparaît aussitôt au cabinet, 
 
 ### Pour la secrétaire (application cabinet)
 
+À chaque connexion, la secrétaire est accueillie par son prénom (« Bonjour Salma, bienvenue sur
+Cura ! ») et remerciée pour son travail auprès des patients. Elle arrive directement sur la file
+d'attente du jour.
+
 **Accueillir les patients**
 - Voir d'un coup d'œil la journée : le patient en consultation, la salle d'attente dans l'ordre d'appel, les patients attendus et **les créneaux encore libres aujourd'hui**.
 - Marquer un patient arrivé, absent ou reparti sans consulter.
@@ -40,6 +44,10 @@ Tout ce que le patient fait sur son téléphone apparaît aussitôt au cabinet, 
 
 Le médecin fait tout ce que fait la secrétaire, et en plus :
 
+À chaque connexion, le médecin titulaire est accueilli par son nom (« Bonjour Dr Bennani,
+bienvenue sur Cura ! »), remercié d'avoir choisi Cura pour son cabinet, avec des vœux de bonne
+santé et de bonne journée (ou de bonne soirée).
+
 **Consulter**
 - Le dossier médical complet : allergies, antécédents, traitements, opérations, vaccins (avec suggestions pendant la saisie), mesures, documents, comptes rendus de consultation.
 - Rédiger une **ordonnance**, un arrêt de travail, un certificat ou une lettre d'orientation. Les médicaments du Maroc se proposent pendant la saisie, et une alerte apparaît si le patient y est allergique.
@@ -48,7 +56,7 @@ Le médecin fait tout ce que fait la secrétaire, et en plus :
 **Personnaliser**
 - Son papier à en-tête : **logo, cachet, signature**, coordonnées et informations du cabinet.
 - Ses **soins et leurs prix** (consultation, contrôle, ECG…), avec la durée de chacun.
-- Ses créneaux de consultation, ses **congés** et les **jours fériés** (aucun rendez-vous possible ces jours-là).
+- Ses créneaux de consultation, ses **congés** et les **jours fériés** (aucun rendez-vous possible ces jours-là). L'ordre est guidé pour éviter tout chevauchement : on déclare d'abord les congés, puis on ouvre les créneaux, et les jours fermés sont sautés. Un congé ajouté plus tard retire lui-même les créneaux libres et liste les rendez-vous déjà pris. Un congé annulé propose d'ouvrir les créneaux de ces jours en un clic.
 
 **Diriger le cabinet**
 - Créer les comptes de la **secrétaire**, d'un **remplaçant** ou d'un **stagiaire**, avec une période d'accès datée pour le remplaçant et le stagiaire.
@@ -157,16 +165,44 @@ une fois publiée sur le Play Store (Android) et l'App Store (iPhone). Le patien
 Un patient déjà suivi au cabinet qui s'inscrit retrouve son historique dès que la secrétaire a
 validé le rapprochement des dossiers.
 
-**Pour essayer sur votre propre téléphone** (même Wi-Fi que le PC) :
+### Essayer sur votre propre téléphone Android
 
-```powershell
-pnpm start --telephone      # le serveur devient joignable depuis le Wi-Fi
-pnpm mobile                 # dans un autre terminal : affiche un QR code
-```
+L'application Expo Go du Play Store **ne suffit pas** : Cura utilise des modules qu'elle ne
+contient pas. On construit donc une fois sa propre application de test (un fichier APK), puis on
+s'en sert à chaque essai.
 
-Scannez le QR code avec l'application de développement Cura installée sur le téléphone. Elle se
-construit une fois avec un compte Expo gratuit :
-`npx eas-cli build --profile development --platform android`, dans le dossier `apps/mobile`. Sous Windows, le réseau Wi-Fi doit être en profil « Privé ».
+**Une seule fois : construire et installer l'APK**
+
+1. Créez un compte gratuit sur [expo.dev](https://expo.dev/signup).
+2. Dans un terminal, à la racine du projet :
+
+   ```powershell
+   cd apps/mobile
+   npx eas-cli login                                            # email et mot de passe Expo
+   npx eas-cli build --profile development --platform android
+   ```
+
+   La construction se fait sur les serveurs d'Expo (environ 15 minutes). Répondez **oui** aux
+   questions (création du projet, clé de signature Android). Si le projet appartient à un autre
+   compte Expo, supprimez les lignes `owner` et `projectId` de `apps/mobile/app.json`, puis
+   lancez `npx eas-cli init` avant la construction.
+3. À la fin, un lien et un QR code s'affichent. Ouvrez-les **avec le téléphone**, téléchargez
+   l'APK et installez-le (Android demande d'autoriser l'installation depuis le navigateur).
+   L'application « Cura » apparaît sur le téléphone.
+
+**À chaque essai**
+
+1. Le téléphone et le PC sont sur le **même Wi-Fi**. Sous Windows, ce réseau doit être en
+   profil « Privé » (Paramètres > Réseau et Internet > Wi-Fi).
+2. Sur le PC, deux terminaux à la racine du projet :
+
+   ```powershell
+   pnpm start --telephone      # le serveur devient joignable depuis le Wi-Fi
+   pnpm mobile                 # affiche un QR code
+   ```
+
+3. Ouvrez l'application Cura sur le téléphone, touchez **« Scan QR code »** et scannez le QR
+   code affiché par `pnpm mobile`. L'application patient s'ouvre, reliée à votre cabinet.
 
 ## Maturité et performance
 
