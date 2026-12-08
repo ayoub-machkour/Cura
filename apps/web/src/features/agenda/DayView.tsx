@@ -50,7 +50,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
   );
 
   return (
-    <>
+    <div className="space-y-4">
       {confirm.error && (
         <Alert tone="danger" title={tc.actionFailed}>
           {errorMessage(confirm.error)}
@@ -110,7 +110,7 @@ export function DayView({ doctor, date, today, filter }: { doctor: DoctorDto; da
       <BookingDialog doctor={doctor} slot={booking} onClose={() => setBooking(null)} />
       <CancelDialog doctor={doctor} appointment={cancelling} onClose={() => setCancelling(null)} />
       <RescheduleDialog doctor={doctor} appointment={moving} onClose={() => setMoving(null)} />
-    </>
+    </div>
   );
 }
 
