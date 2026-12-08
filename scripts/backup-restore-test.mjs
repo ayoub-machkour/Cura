@@ -32,7 +32,7 @@ const DB = {
 };
 const VOLUME = `${PROJECT}_documents`;
 const IMAGE = "cura-backup:dev";
-const BASE_URL = "http://localhost:8081";
+const BASE_URL = "http://localhost:18081";
 
 function sh(command, args, { input, env } = {}) {
   const r = spawnSync(command, args, {

@@ -281,7 +281,7 @@ pnpm lint:typography     # aucun tiret cadratin dans le projet
 Pour une seule partie : `pnpm --filter @cura/api test` (ou `@cura/web`, `@cura/mobile`,
 `@cura/shared`). Pour un seul fichier : `pnpm --filter @cura/web exec vitest run src/features/slots`.
 
-`pnpm e2e` construit et démarre une installation séparée (http://localhost:8081, emails sur
+`pnpm e2e` construit et démarre une installation séparée (http://localhost:18081, emails sur
 http://localhost:18025), joue les 9 parcours, puis l'arrête. Avec `pnpm e2e --keep`, elle reste
 démarrée pour regarder ce qui s'est passé.
 

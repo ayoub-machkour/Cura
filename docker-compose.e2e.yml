@@ -6,7 +6,7 @@
 #
 # Projet distinct (« cura-e2e ») : ses propres conteneurs, réseau et base. La base est en RAM
 # et repart de zéro à chaque lancement. La base de développement (cura_dev) n'est JAMAIS touchée.
-# Seul le site est exposé, sur 127.0.0.1:8081. Valeurs factices uniquement (aucun secret réel).
+# Seul le site est exposé, sur 127.0.0.1:18081. Valeurs factices uniquement (aucun secret réel).
 # =============================================================================
 name: cura-e2e
 
@@ -20,11 +20,11 @@ x-api-env: &api-env
   MIGRATIONS_DIR: /app/migrations
   JWT_ACCESS_SECRET: e2e-only-access-secret-not-for-real-use-0123456789
   COOKIE_SECURE: "false"
-  CORS_ORIGINS: http://localhost:8081
+  CORS_ORIGINS: http://localhost:18081
   TRUST_PROXY_HOPS: "1"
   SWAGGER_ENABLED: "false"
   EMAIL_ACTION_SECRET: e2e-only-email-action-secret-not-for-real-use-012345
-  APP_PUBLIC_URL: http://localhost:8081
+  APP_PUBLIC_URL: http://localhost:18081
   EMAIL_FROM: Cabinet Cura <no-reply@cura.local>
   SMTP_HOST: mailpit
   SMTP_PORT: "1025"
@@ -107,7 +107,7 @@ services:
 
   nginx:
     image: cura-web:dev
-    ports: ["127.0.0.1:8081:80"]
+    ports: ["127.0.0.1:18081:80"]
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/snippets:/etc/nginx/snippets:ro

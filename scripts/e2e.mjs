@@ -2,7 +2,7 @@
  * Tests de bout en bout sur une pile ISOLÉE (docker-compose.e2e.yml), jamais sur la base de dev.
  *
  *   pnpm e2e                 → images reconstruites, pile vide, installation + démo, Playwright, arrêt
- *   pnpm e2e --keep          → laisse la pile démarrée après les tests (pour inspecter : :8081)
+ *   pnpm e2e --keep          → laisse la pile démarrée après les tests (pour inspecter : :18081)
  *   pnpm e2e --no-build      → réutilise les images cura-api:dev et cura-web:dev existantes
  *   pnpm e2e -- <args>       → arguments transmis à Playwright (ex. un seul fichier)
  *
@@ -12,7 +12,7 @@
 import { spawnSync } from "node:child_process";
 
 const COMPOSE = ["compose", "-f", "docker-compose.e2e.yml"];
-const BASE_URL = "http://localhost:8081";
+const BASE_URL = "http://localhost:18081";
 
 const args = process.argv.slice(2);
 const keep = args.includes("--keep");
@@ -64,6 +64,17 @@ if (build) {
 // Toujours une base vide : on repart de zéro même si une pile précédente est restée démarrée.
 run("docker", [...COMPOSE, "down", "--volumes", "--remove-orphans"]);
 must("docker", [...COMPOSE, "up", "-d", "--wait", "nginx"]);
+// Une autre application sur le même port (ex. un ancien serveur) répondrait à la place de Cura.
+const setupStatus = await fetch(`${BASE_URL}/api/v1/setup/status`)
+  .then((r) => r.json())
+  .catch(() => null);
+if (typeof setupStatus?.installed !== "boolean") {
+  console.error(
+    `${BASE_URL} ne répond pas comme Cura : une autre application utilise sans doute ce port. Fermez-la, puis relancez.`,
+  );
+  stop();
+  process.exit(1);
+}
 // Pas de compte administrateur : comme en production, le cabinet est installé avec le code
 // affiché dans les journaux de l'API, par le médecin titulaire (fait par seed:demo).
 const logs = spawnSync("docker", [...COMPOSE, "logs", "api"], {
