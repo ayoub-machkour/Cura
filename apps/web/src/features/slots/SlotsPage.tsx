@@ -10,6 +10,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useController, useFieldArray, useFormContext } from 'react-hook-form';
+import { Link, useSearchParams } from 'react-router';
 import { CheckboxField, Form, NumberField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,9 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
   const [preview, setPreview] = useState<{ values: GenerateSlotsRequest; outcome: GenerateSlotsResponse } | null>(null);
   const [result, setResult] = useState<GenerateSlotsResponse | null>(null);
   const [remembered] = useState(() => loadRange(doctor.id));
+  // Arrivée depuis un congé annulé : la période à rouvrir est préremplie (?du=AAAA-MM-JJ&au=AAAA-MM-JJ).
+  const [params] = useSearchParams();
+  const asked = isDate(params.get('du')) && isDate(params.get('au')) ? { from: params.get('du')!, to: params.get('au')! } : null;
   const generate = useMutation({
     mutationFn: (body: GenerateSlotsRequest) => api.post<GenerateSlotsResponse>(`/doctors/${doctor.id}/slots/generate`, body),
   });
@@ -63,6 +67,7 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
       onlineBookable: true,
       // Les derniers horaires utilisés sur ce poste (jours, plages, durée), pas les dates.
       ...remembered,
+      ...asked,
     },
   });
   // Toute modification du formulaire rend l'aperçu caduc.
@@ -86,6 +91,22 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
         <h1 className="text-xl font-semibold">{t.title}</h1>
         <p className="mt-0.5 text-ink-muted">{t.intro(doctorName(doctor))}</p>
       </div>
+
+      <Alert tone="info" title={t.orderTitle}>
+        <ol className="list-inside list-decimal space-y-1">
+          {t.orderSteps.map((step, i) => (
+            <li key={i}>
+              {i === 0 ? (
+                <Link to="/fermetures" className="underline underline-offset-2">
+                  {step}
+                </Link>
+              ) : (
+                step
+              )}
+            </li>
+          ))}
+        </ol>
+      </Alert>
 
       {result && (
         <Alert tone="success" title={t.applied}>
@@ -132,7 +153,11 @@ function SlotGenerator({ doctor }: { doctor: DoctorDto }) {
           </Form>
 
           {preview && (
-            <div className="mt-4 space-y-3 rounded-md border border-warning bg-warning-soft p-4" role="region" aria-label={t.previewTitle}>
+            <div
+              className="mt-4 space-y-3 rounded-md border border-border-strong bg-surface-muted p-4"
+              role="region"
+              aria-label={t.previewTitle}
+            >
               <p className="font-semibold">{t.previewTitle}</p>
               <Outcome outcome={preview.outcome} timezone={tz} />
               {generate.isError && <Alert tone="danger">{errorMessage(generate.error)}</Alert>}
@@ -168,6 +193,7 @@ function Outcome({ outcome, timezone }: { outcome: GenerateSlotsResponse; timezo
         </ul>
       )}
       {outcome.createdDays.length > 0 && !outcome.dryRun && <p>{t.createdOn(outcome.createdDays.map(dayMonthYear).join(', '))}</p>}
+      {outcome.closedDays.length > 0 && <p>{t.closedSkipped(outcome.closedDays.map(dayMonthYear).join(', '))}</p>}
       {outcome.skipped > 0 && <p>{t.skipped(outcome.skipped)}</p>}
       {outcome.outsideCount > 0 && (
         <div className="pt-1">
@@ -239,6 +265,7 @@ function RangesField() {
 }
 
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
+const isDate = (v: string | null): v is string => v !== null && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const fromMin = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 

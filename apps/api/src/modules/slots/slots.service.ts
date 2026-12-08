@@ -89,10 +89,12 @@ export class SlotsService {
 
     const base = { ...input, doctorId, timezone: doctor.timezone, now: clock.now() };
     let outcome: ScheduleOutcome | undefined;
+    let closed: string[] = [];
     try {
       await tx.run(async (db) => {
         // Jours fériés non travaillés et congés : aucun créneau n'y est créé.
         const closedDays = await this.deps.closedDays(doctorId, input.from, input.to, db);
+        closed = closedDays;
         outcome = await slots.replaceSchedule({ ...base, closedDays }, db);
         if (input.dryRun) throw DRY_RUN;
       });
@@ -113,8 +115,15 @@ export class SlotsService {
       unchanged: o.unchanged,
       skipped: o.skipped,
       createdDays: o.createdDays,
+      // Seulement les jours cochés : un dimanche férié n'apprend rien au cabinet fermé le dimanche.
+      closedDays: closed.filter((day) => input.weekdays.includes(isoWeekday(day))).sort(),
       outside: o.outside.map((a) => ({ ...a, startsAt: a.startsAt.toISOString() })),
       outsideCount: o.outsideCount,
     };
   }
+}
+
+/** Jour ISO (1 = lundi … 7 = dimanche) d'une date du cabinet AAAA-MM-JJ. */
+function isoWeekday(day: string): number {
+  return new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
 }

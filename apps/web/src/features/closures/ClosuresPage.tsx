@@ -20,6 +20,7 @@ import {
 } from '@cura/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Form, SelectField, TextareaField, TextField, useZodForm } from '@/components/form/form';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +30,8 @@ import { EmptyState, errorMessage, Spinner } from '@/components/ui/feedback';
 import { doctorName, useDoctorContext } from '@/features/doctors/doctor-context';
 import { useText } from '@/i18n';
 import { commonText } from '@/i18n/common';
+import { canSee, NAVIGATION } from '@/app/navigation';
+import { isStaff, useSession } from '@/features/auth/session';
 import { useApi } from '@/lib/api/provider';
 import { keys } from '@/lib/query-keys';
 import { closureText } from './text';
@@ -91,13 +94,16 @@ function LeaveCard({ doctor, closures }: { doctor: DoctorDto; closures: ClosureD
   const tz = doctor.timezone;
   const today = localDate(new Date(), tz);
   const [created, setCreated] = useState<CreateClosureResponse | null>(null);
-  const [removed, setRemoved] = useState(false);
+  const [removed, setRemoved] = useState<ClosureDto | null>(null);
+  const session = useSession();
+  const slotsPage = NAVIGATION.find((i) => i.path === '/creneaux');
+  const canOpenSlots = Boolean(session.data && isStaff(session.data) && slotsPage && canSee(slotsPage, session.data));
   const form = useZodForm(CreateClosureRequest, { defaultValues: { from: today, to: today, reason: 'leave', note: '' } });
   const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`/doctors/${doctor.id}/closures/${id}`),
-    onSuccess: async () => {
+    mutationFn: (closure: ClosureDto) => api.delete(`/doctors/${doctor.id}/closures/${closure.id}`),
+    onSuccess: async (_, closure) => {
       setCreated(null);
-      setRemoved(true);
+      setRemoved(closure);
       await qc.invalidateQueries({ queryKey: keys.doctor(doctor.id) });
     },
   });
@@ -109,7 +115,7 @@ function LeaveCard({ doctor, closures }: { doctor: DoctorDto; closures: ClosureD
         <Form
           form={form}
           onSubmit={async (values) => {
-            setRemoved(false);
+            setRemoved(null);
             const result = await api.post<CreateClosureResponse>(`/doctors/${doctor.id}/closures`, values);
             setCreated(result);
             form.reset({ from: today, to: today, reason: 'leave', note: '' });
@@ -132,7 +138,19 @@ function LeaveCard({ doctor, closures }: { doctor: DoctorDto; closures: ClosureD
             {t.removedSlots(created.removedSlots)}
           </Alert>
         )}
-        {removed && <Alert tone="info" title={t.removed} />}
+        {removed && (
+          <Alert tone="info" title={t.removed(t.period(dayLong(removed.from, tz), dayLong(removed.to, tz)).toLowerCase())}>
+            <p>{t.removedNext}</p>
+            {canOpenSlots && (
+              <Link
+                to={`/creneaux?du=${removed.from}&au=${removed.to}`}
+                className="mt-2 inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-ink no-underline hover:bg-primary-hover"
+              >
+                {t.openSlots}
+              </Link>
+            )}
+          </Alert>
+        )}
         {remove.isError && <Alert tone="danger">{errorMessage(remove.error)}</Alert>}
 
         {closures === undefined ? null : closures.length === 0 ? (
@@ -152,8 +170,8 @@ function LeaveCard({ doctor, closures }: { doctor: DoctorDto; closures: ClosureD
                   <Button
                     variant="secondary"
                     size="sm"
-                    loading={remove.isPending && remove.variables === c.id}
-                    onClick={() => remove.mutate(c.id)}
+                    loading={remove.isPending && remove.variables?.id === c.id}
+                    onClick={() => remove.mutate(c)}
                   >
                     {t.removeClosure}
                   </Button>

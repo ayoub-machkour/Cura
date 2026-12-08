@@ -111,6 +111,40 @@ describe('jours fériés et congés', () => {
     expect(bodies).toEqual([{ from: '2030-08-05', to: '2030-08-09', reason: 'training', note: 'Congrès' }]);
     expect(await screen.findByText(/^Du lundi 5 août 2030 au vendredi 9 août 2030$/)).toBeInTheDocument();
     expect(screen.getByText('Formation ou congrès · Congrès')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rouvrir ces jours' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annuler ce congé' })).toBeInTheDocument();
+  });
+
+  it('congé annulé : le cabinet rouvre ces jours, sans créneaux ; un bouton ouvre « Créneaux » sur ces dates', async () => {
+    const leave = {
+      id: 'd0000000-0000-4000-8000-000000000002',
+      from: '2030-08-05',
+      to: '2030-08-09',
+      reason: 'leave',
+      note: null,
+      appointments: [],
+    };
+    let closures: unknown[] = [leave];
+    const deleted: string[] = [];
+    const { user } = renderApp('/fermetures', {
+      user: USERS.doctor,
+      handlers: [
+        http.get(api(`/doctors/${DOCTOR.id}/closures`), () => HttpResponse.json(overview({ closures }))),
+        http.delete(api(`/doctors/${DOCTOR.id}/closures/:id`), ({ params }) => {
+          deleted.push(String(params.id));
+          closures = [];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      ],
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Annuler ce congé' }));
+    expect(
+      await screen.findByText('Congé annulé : cabinet de nouveau ouvert du lundi 5 août 2030 au vendredi 9 août 2030.'),
+    ).toBeInTheDocument();
+    expect(deleted).toEqual([leave.id]);
+    expect(screen.getByText(/Ces jours n’ont encore aucun créneau/)).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Ouvrir les créneaux de ces jours' }));
+    expect(await screen.findByLabelText(/Date de début/)).toHaveValue('2030-08-05');
+    expect(screen.getByLabelText(/Date de fin/)).toHaveValue('2030-08-09');
   });
 });

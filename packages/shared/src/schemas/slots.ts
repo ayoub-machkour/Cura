@@ -121,6 +121,8 @@ export const GenerateSlotsResponse = z.object({
   skipped: z.number().int(),
   /** Jours où au moins un créneau est créé (date du cabinet). */
   createdDays: z.array(IsoDate),
+  /** Jours cochés de la période où le cabinet est fermé (congé, jour férié) : aucun créneau n'y est créé. */
+  closedDays: z.array(IsoDate),
   /** Rendez-vous gardés hors des nouveaux horaires (au plus 50 listés). */
   outside: z.array(OutsideAppointment),
   outsideCount: z.number().int(),

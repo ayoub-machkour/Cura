@@ -22,6 +22,7 @@ const outcome = (over: Record<string, unknown> = {}) => ({
   unchanged: 0,
   skipped: 0,
   createdDays: [],
+  closedDays: [],
   outside: [],
   outsideCount: 0,
   ...over,
@@ -167,5 +168,24 @@ describe('horaires du médecin (créneaux)', () => {
     expect(await screen.findByRole('group', { name: 'Plage 2' })).toBeInTheDocument();
     expect(rangeInput(2, 'Fin')).toHaveValue('16:00');
     expect(screen.getByText('Jours, plages et durée : ceux de vos derniers horaires.')).toBeInTheDocument();
+  });
+
+  it('ordre expliqué, jours fermés annoncés dans l’aperçu ; arrivée depuis un congé annulé : dates préremplies', async () => {
+    const { user } = renderApp('/creneaux?du=2030-08-05&au=2030-08-09', {
+      user: USERS.secretary,
+      handlers: [
+        http.post(api(`/doctors/${DOCTOR.id}/slots/generate`), () =>
+          HttpResponse.json(outcome({ created: 30, closedDays: ['2030-08-06'] }), { status: 201 }),
+        ),
+      ],
+    });
+
+    expect(await screen.findByText('Dans quel ordre ?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Déclarez d’abord les congés/ })).toHaveAttribute('href', '/fermetures');
+    expect(screen.getByLabelText(/Date de début/)).toHaveValue('2030-08-05');
+    expect(screen.getByLabelText(/Date de fin/)).toHaveValue('2030-08-09');
+
+    await user.click(screen.getByRole('button', { name: 'Voir le résultat' }));
+    expect(await screen.findByText('Cabinet fermé (congé ou jour férié), aucun créneau ces jours-là : 06/08/2030.')).toBeInTheDocument();
   });
 });

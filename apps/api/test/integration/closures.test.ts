@@ -63,6 +63,7 @@ describe('jours fériés', () => {
     let res = await generate('2030-07-29', '2030-07-31');
     expect(res.statusCode).toBe(201);
     expect(res.json().created).toBe(4);
+    expect(res.json().closedDays).toEqual(['2030-07-30']);
     expect(await freeSlotsOn('2030-07-30')).toBe(0);
 
     const overview = (await call('GET', `/doctors/${doctorId}/closures`, secretary)).json();
