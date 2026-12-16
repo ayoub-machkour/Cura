@@ -67,6 +67,18 @@ describe('AccessTokenService', () => {
     const sign = createSigner({ key: config.secret, iss: config.issuer, aud: config.audience, expiresIn: 1, clockTimestamp: Date.now() - 60_000 });
     expect(service.verify(sign({ ...principal }))).toBeNull();
   });
+
+  it('accès temporaire terminé (fin de période passée) : jeton refusé avant son expiration normale', () => {
+    const rep = { ...principal, role: 'doctor' as const, rep: true };
+    expect(service.verify(service.sign({ ...rep, end: Date.now() - 1 }))).toBeNull();
+  });
+
+  it('accès temporaire en cours : jeton accepté, mais il expire au plus tard à la fin de la période', () => {
+    const end = Date.now() + 60_000;
+    const session = service.verifySession(service.sign({ ...principal, role: 'intern' as const, end }));
+    expect(session?.principal.end).toBe(end);
+    expect(session?.expiresAt.getTime()).toBe(end);
+  });
 });
 
 describe('utilitaires de jetons', () => {

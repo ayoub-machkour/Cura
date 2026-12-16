@@ -2,9 +2,10 @@
  * Cabinet à un médecin TITULAIRE et accès DATÉS (remplaçant, stagiaire).
  */
 import { randomUUID } from 'node:crypto';
-import { addDays, localDate } from '@cura/shared';
+import { addDays, localDate, startOfLocalDay } from '@cura/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Clock } from '../../src/common/clock';
+import { COOKIE } from '../../src/http/cookies';
 import { as, createTestContext, FAST_HASHER, login, PASSWORD, resetState, seedAppointmentType, seedPatients, seedSlots, type Session, seedDoctor, staffSession, type TestContext, titularSession } from './helpers';
 
 const TZ = 'Africa/Casablanca';
@@ -94,6 +95,16 @@ describe('remplaçant', () => {
       [walkIn.json().id],
     );
     expect(rows[0].email).toBe('salma@cabinet.ma');
+  });
+
+  it('sa session s’arrête d’elle-même à minuit le dernier jour (heure du cabinet), sans attendre 15 minutes', async () => {
+    await post('/team/replacements', titular, replacement({ email: 'salma@cabinet.ma' }));
+    const rep = await login(ctx.app, 'salma@cabinet.ma');
+    const payload = JSON.parse(Buffer.from(rep.cookies[COOKIE.access]!.split('.')[1]!, 'base64url').toString());
+    expect(payload.end).toBe(startOfLocalDay(addDays(today, 15), TZ).getTime());
+    // Le titulaire n'a pas de fin d'accès.
+    const own = JSON.parse(Buffer.from(titular.cookies[COOKIE.access]!.split('.')[1]!, 'base64url').toString());
+    expect(own.end).toBeUndefined();
   });
 
   it('gère les soins et tarifs du titulaire comme lui ; jamais l’équipe (ni son propre accès)', async () => {

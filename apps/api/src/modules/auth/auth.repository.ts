@@ -212,12 +212,12 @@ export class AuthRepository {
     return rows[0] ?? null;
   }
 
-  async findFamilyByTokenHash(tokenHash: string): Promise<string | null> {
-    const { rows } = await this.pool.query<{ familyId: string }>(
-      `SELECT family_id AS "familyId" FROM refresh_tokens WHERE token_hash = $1`,
+  async findFamilyByTokenHash(tokenHash: string): Promise<{ familyId: string; userId: string } | null> {
+    const { rows } = await this.pool.query<{ familyId: string; userId: string }>(
+      `SELECT family_id AS "familyId", user_id AS "userId" FROM refresh_tokens WHERE token_hash = $1`,
       [tokenHash],
     );
-    return rows[0]?.familyId ?? null;
+    return rows[0] ?? null;
   }
 
   async revokeToken(id: string, reason: RevocationReason, replacedBy: string | null, db: Db): Promise<void> {

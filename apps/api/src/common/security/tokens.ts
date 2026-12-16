@@ -24,6 +24,7 @@ export const AuthPrincipal = z.object({
   did: z.uuid().nullable(), // agenda sur lequel le compte agit (titulaire pour un remplaçant)
   rep: z.boolean().optional(), // remplaçant : pas de gestion des tarifs ni de l'équipe
   pwd: z.boolean().optional(), // mot de passe temporaire : seul le changement de mot de passe est permis
+  end: z.number().int().optional(), // remplaçant / stagiaire : fin de la période d'accès (ms), jeton refusé au-delà
 });
 export type AuthPrincipal = z.infer<typeof AuthPrincipal>;
 
@@ -82,7 +83,12 @@ export class AccessTokenService {
       const parsed = AuthPrincipal.safeParse(payload);
       if (!parsed.success || typeof payload.exp !== 'number' || typeof payload.iat !== 'number') return null;
       const issuedAtMs = typeof payload.ims === 'number' ? payload.ims : payload.iat * 1000;
-      return { principal: parsed.data, expiresAt: new Date(payload.exp * 1000), issuedAtMs };
+      // Période d'accès finie (passée de date, sans action du titulaire) : refusé tout de suite,
+      // pas seulement à l'expiration du jeton. Le rafraîchissement donne ensuite le message daté.
+      const end = parsed.data.end;
+      if (end !== undefined && Date.now() >= end) return null;
+      const expiresAtMs = Math.min(payload.exp * 1000, end ?? Infinity);
+      return { principal: parsed.data, expiresAt: new Date(expiresAtMs), issuedAtMs };
     } catch {
       return null;
     }

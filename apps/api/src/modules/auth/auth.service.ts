@@ -242,12 +242,21 @@ export class AuthService {
     }
   }
 
-  /** Révoque toute la famille (l'appareil courant). Idempotent. */
+  /**
+   * Révoque toute la famille (l'appareil courant). Idempotent.
+   * Les jetons d'accès déjà émis sont aussi refusés tout de suite (une copie volée ne sert plus) ;
+   * les autres appareils du compte, eux, se rafraîchissent d'eux-mêmes et ne voient rien.
+   */
   async logout(rawToken: string | undefined, userId?: string): Promise<void> {
     if (!rawToken) return;
-    const familyId = await this.deps.auth.findFamilyByTokenHash(sha256Hex(rawToken));
-    if (familyId) await this.deps.auth.revokeFamily(familyId, 'logout');
-    this.deps.logger.info({ event: 'auth.logout', userId }, 'logout');
+    const family = await this.deps.auth.findFamilyByTokenHash(sha256Hex(rawToken));
+    if (family) {
+      await this.deps.auth.revokeFamily(family.familyId, 'logout');
+      await this.deps.revocations.revokeIssuedBefore(family.userId, new Date()).catch((err: unknown) =>
+        this.deps.logger.error({ err, userId: family.userId }, 'immediate session revocation failed (redis) · access token ends at expiry'),
+      );
+    }
+    this.deps.logger.info({ event: 'auth.logout', userId: family?.userId ?? userId }, 'logout');
   }
 
   async me(userId: string): Promise<UserDto> {
@@ -317,6 +326,7 @@ export class AuthService {
         did: effective.did,
         ...(effective.rep ? { rep: true } : {}),
         ...(user.mustChangePassword ? { pwd: true } : {}),
+        ...(effective.endsAt ? { end: effective.endsAt.getTime() } : {}),
       }),
       accessTokenTtlSeconds: accessTokens.ttlSeconds,
       refreshToken,

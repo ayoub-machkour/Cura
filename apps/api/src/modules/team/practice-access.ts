@@ -9,7 +9,7 @@
  *
  * Les jours de période sont ceux du cabinet (fuseau du titulaire).
  */
-import { formatBirthDate, localDate, type PracticeAccessKind, type UserDto } from '@cura/shared';
+import { addDays, formatBirthDate, localDate, startOfLocalDay, type PracticeAccessKind, type UserDto } from '@cura/shared';
 import type { Clock } from '../../common/clock';
 import { DomainError } from '../../common/errors';
 import type { UserRecord } from '../auth/auth.repository';
@@ -23,6 +23,8 @@ export interface EffectiveAccess {
   rep: boolean;
   /** Accès temporaire en cours (affiché dans l'application). */
   access: UserDto['access'];
+  /** Instant où cet accès temporaire se termine (minuit après endsOn, fuseau du cabinet). */
+  endsAt?: Date;
 }
 
 /** Remplaçant ou stagiaire hors de sa période : 403, message daté. */
@@ -67,6 +69,7 @@ export class PracticeAccessResolver {
       did: user.role === 'doctor' ? titular.id : null,
       rep: user.role === 'doctor',
       access: { kind, endsOn: active.endsOn },
+      endsAt: startOfLocalDay(addDays(active.endsOn, 1), titular.timezone ?? 'UTC'),
     };
   }
 }

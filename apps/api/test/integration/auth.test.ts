@@ -150,6 +150,23 @@ describe('refresh token', () => {
     expect(out.cookies.find((c) => c.name === COOKIE.refresh)?.value).toBe('');
     expect((await refresh(s)).statusCode).toBe(401);
   });
+
+  it('après logout, une copie de l’ancien jeton d’accès est refusée tout de suite ; les autres appareils se reconnectent seuls', async () => {
+    const s = await registerPatient(ctx.app, { email: 'deux-appareils@cura.test' });
+    const phone = await login(ctx.app, 'deux-appareils@cura.test');
+    const me = (access: string) => ctx.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { cookie: `${COOKIE.access}=${access}` } });
+
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: as(s) })).statusCode).toBe(204);
+    const stolen = await me(s.cookies[COOKIE.access]!);
+    expect(stolen.statusCode).toBe(401);
+    expect(stolen.json().code).toBe('SESSION_REVOKED');
+
+    // L'autre appareil : son jeton d'accès est refusé, mais son rafraîchissement fonctionne.
+    expect((await me(phone.cookies[COOKIE.access]!)).statusCode).toBe(401);
+    const renewed = await refresh(phone);
+    expect(renewed.statusCode).toBe(200);
+    expect((await me(cookiesOf(renewed)[COOKIE.access]!)).statusCode).toBe(200);
+  });
 });
 
 describe('cas limites de session', () => {
