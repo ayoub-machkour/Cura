@@ -32,7 +32,8 @@ for (const key of [
   'requestAnimationFrame',
   'cancelAnimationFrame',
 ]) {
-  if (!(key in globalThis) || key === 'window' || key === 'document' || key === 'location' || key === 'history' || key === 'navigator') {
+  // localStorage : Node 25+ en a un propre (avertissement sans --localstorage-file), on prend celui du DOM simulé.
+  if (!(key in globalThis) || ['window', 'document', 'location', 'history', 'navigator', 'localStorage'].includes(key)) {
     Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
   }
 }
