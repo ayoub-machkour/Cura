@@ -85,6 +85,11 @@ export class LoginCodeService {
     return this.deps.repo.isTrusted(userId, sha256Hex(deviceToken));
   }
 
+  /** Retire la confiance de ce poste pour ce compte. */
+  async forget(userId: string, deviceToken: string | undefined): Promise<void> {
+    if (deviceToken) await this.deps.repo.forgetDevice(userId, sha256Hex(deviceToken));
+  }
+
   /** Mot de passe correct : envoie un code et renvoie le défi (pas encore de session). */
   async start(user: UserRecord, ip?: string): Promise<LoginCodeChallenge> {
     const { repo, logger } = this.deps;

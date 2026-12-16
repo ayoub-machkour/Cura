@@ -125,7 +125,8 @@ export class AuthService {
 
     // Verrou après 5 échecs. Sauf sur un ordinateur de confiance de ce compte : sinon n'importe qui
     // connaissant l'email (celui du médecin est public) bloquerait le cabinet en 5 essais, à répétition.
-    // Le mot de passe y est toujours vérifié, et chaque échec y compte aussi.
+    // Le mot de passe y est toujours vérifié ; un seul échec pendant le verrou et ce poste perd sa
+    // confiance : le verrou s'y applique alors comme ailleurs (pas d'essais illimités).
     const locked = user.lockedUntil !== null && user.lockedUntil > new Date();
     if (locked && !(await this.deps.loginCodes?.isTrusted(user.id, ctx.deviceToken))) {
       logger.warn({ event: 'auth.login_blocked', userId: user.id, ip: ctx.ip }, 'login attempt on locked account');
@@ -143,6 +144,7 @@ export class AuthService {
     }
     if (!valid || !user.isActive) {
       await auth.recordLoginFailure(user.id, MAX_FAILED_LOGINS, LOCK_MINUTES);
+      if (locked) await this.deps.loginCodes?.forget(user.id, ctx.deviceToken);
       logger.info({ event: 'auth.login_failed', reason: valid ? 'inactive' : 'bad_password', userId: user.id, ip: ctx.ip }, 'login failed');
       throw invalidCredentials();
     }

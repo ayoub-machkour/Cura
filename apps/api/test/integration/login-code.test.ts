@@ -116,6 +116,25 @@ describe('code de connexion du personnel', () => {
     expect(bad.json().code).toBe('INVALID_CREDENTIALS');
   });
 
+  it('pendant un verrou, un mauvais mot de passe sur l’ordinateur de confiance lui retire la confiance', async () => {
+    const email = await secretary();
+    const { challengeId } = (await passwordStep(email)).json();
+    const device = (await verify(challengeId, takeLoginCode(ctx.email, email), true)).cookies.find((c) => c.name === COOKIE.device)!;
+    const cookie = `${COOKIE.device}=${device.value}`;
+    for (let i = 0; i < 5; i++) {
+      await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: `mauvais-${i}-xxxxxx` } });
+    }
+    const guess = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email, password: 'essai-sur-le-poste' },
+      headers: { cookie },
+    });
+    expect(guess.json().code).toBe('INVALID_CREDENTIALS');
+    // Plus de passe-droit : même le bon mot de passe attend la fin du verrou.
+    expect((await passwordStep(email, cookie)).json().code).toBe('ACCOUNT_LOCKED');
+  });
+
   it('ordinateur de confiance : plus de code sur ce poste pour ce compte, jusqu’au changement de mot de passe', async () => {
     const email = await secretary();
     const other = await secretary();

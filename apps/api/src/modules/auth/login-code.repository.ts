@@ -84,6 +84,11 @@ export class LoginCodeRepository {
     );
   }
 
+  /** Un seul poste perd sa confiance (mauvais mot de passe pendant un verrou). */
+  async forgetDevice(userId: string, tokenHash: string): Promise<void> {
+    await this.pool.query(`DELETE FROM trusted_devices WHERE user_id = $1 AND token_hash = $2`, [userId, tokenHash]);
+  }
+
   /** Mot de passe changé ou compte désactivé : plus aucun ordinateur de confiance. */
   async forgetDevices(userId: string, db: Db = this.pool): Promise<void> {
     await db.query(`DELETE FROM trusted_devices WHERE user_id = $1`, [userId]);
