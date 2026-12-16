@@ -271,6 +271,36 @@ describe('parcours HTTP patient', () => {
     expect(booked.statusCode).toBe(201);
   });
 
+  it('une seule pré-réservation par compte : en prendre une autre libère la précédente (un compte ne peut pas bloquer tout l’agenda)', async () => {
+    const squatter = await registerPatient(ctx.app);
+    const other = await registerPatient(ctx.app);
+    const hold = (who: typeof squatter, slotId: string) =>
+      ctx.app.inject({ method: 'POST', url: `/api/v1/slots/${slotId}/hold`, headers: as(who), payload: { appointmentTypeId: typeId } });
+
+    expect((await hold(squatter, slotIds[3]!)).statusCode).toBe(200);
+    expect((await hold(squatter, slotIds[4]!)).statusCode).toBe(200);
+    // Le premier créneau est de nouveau libre pour les autres ; le second reste tenu.
+    expect((await hold(other, slotIds[3]!)).statusCode).toBe(200);
+    const blocked = await hold(other, slotIds[4]!);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().reason).toBe('HELD_BY_OTHER');
+    // Re-toucher le même créneau garde la même pré-réservation (idempotent).
+    expect((await hold(squatter, slotIds[4]!)).statusCode).toBe(200);
+  });
+
+  it('pré-réservations simultanées d’un même compte sur 6 créneaux : il n’en reste qu’une', async () => {
+    const squatter = await registerPatient(ctx.app);
+    const other = await registerPatient(ctx.app);
+    const hold = (who: typeof squatter, slotId: string) =>
+      ctx.app.inject({ method: 'POST', url: `/api/v1/slots/${slotId}/hold`, headers: as(who), payload: { appointmentTypeId: typeId } });
+
+    await Promise.all(slotIds.map((id) => hold(squatter, id)));
+    const others = [];
+    for (const id of slotIds) others.push((await hold(other, id)).statusCode);
+    // L'autre patient obtient tous les créneaux sauf, au plus, un.
+    expect(others.filter((s) => s === 409).length).toBeLessThanOrEqual(1);
+  });
+
   it('un patient ne peut pas annuler le RDV d’un autre (404, existence non révélée)', async () => {
     const a = await registerPatient(ctx.app);
     const b = await registerPatient(ctx.app);
