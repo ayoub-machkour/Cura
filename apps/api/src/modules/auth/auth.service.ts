@@ -123,7 +123,11 @@ export class AuthService {
       throw invalidCredentials();
     }
 
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
+    // Verrou après 5 échecs. Sauf sur un ordinateur de confiance de ce compte : sinon n'importe qui
+    // connaissant l'email (celui du médecin est public) bloquerait le cabinet en 5 essais, à répétition.
+    // Le mot de passe y est toujours vérifié, et chaque échec y compte aussi.
+    const locked = user.lockedUntil !== null && user.lockedUntil > new Date();
+    if (locked && !(await this.deps.loginCodes?.isTrusted(user.id, ctx.deviceToken))) {
       logger.warn({ event: 'auth.login_blocked', userId: user.id, ip: ctx.ip }, 'login attempt on locked account');
       throw new UnauthorizedError('ACCOUNT_LOCKED', `Compte temporairement verrouillé. Réessayez dans ${LOCK_MINUTES} minutes.`);
     }

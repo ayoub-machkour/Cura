@@ -91,6 +91,31 @@ describe('code de connexion du personnel', () => {
     expect((await verify(challengeId, code)).json().code).toBe('LOGIN_CODE_EXPIRED');
   });
 
+  it('compte verrouillé par des échecs venus d’ailleurs : l’ordinateur de confiance entre quand même avec le bon mot de passe', async () => {
+    const email = await secretary();
+    const { challengeId } = (await passwordStep(email)).json();
+    const device = (await verify(challengeId, takeLoginCode(ctx.email, email), true)).cookies.find((c) => c.name === COOKIE.device)!;
+    const cookie = `${COOKIE.device}=${device.value}`;
+
+    // Quelqu'un qui connaît l'email essaie 5 mauvais mots de passe depuis un autre poste.
+    for (let i = 0; i < 5; i++) {
+      await ctx.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: `mauvais-${i}-xxxxxx` } });
+    }
+    expect((await passwordStep(email)).json().code).toBe('ACCOUNT_LOCKED');
+
+    const trusted = await passwordStep(email, cookie);
+    expect(trusted.statusCode).toBe(200);
+    expect(trusted.json().user.email).toBe(email);
+    // Un mauvais mot de passe sur le poste de confiance reste refusé.
+    const bad = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email, password: 'mauvais-mot-de-passe' },
+      headers: { cookie },
+    });
+    expect(bad.json().code).toBe('INVALID_CREDENTIALS');
+  });
+
   it('ordinateur de confiance : plus de code sur ce poste pour ce compte, jusqu’au changement de mot de passe', async () => {
     const email = await secretary();
     const other = await secretary();
