@@ -1,13 +1,13 @@
 import Constants from 'expo-constants';
 
 /** Port de Nginx (API) dans la stack docker compose de développement. */
-export const DEV_API_PORT = 8080;
+export const DEV_API_PORT = 8088;
 
 /**
  * Adresse de l'API :
  * 1. EXPO_PUBLIC_API_URL si elle est définie (production, ou adresse imposée) ;
  * 2. sinon, en développement, le PC qui sert l'application : le téléphone le joint déjà pour charger
- *    le code (Expo), on garde son adresse et on vise Nginx (:8080). Plus rien à modifier quand
+ *    le code (Expo), on garde son adresse et on vise Nginx (:8088). Plus rien à modifier quand
  *    l'adresse Wi-Fi du PC change.
  */
 export function resolveApiOrigin(explicitUrl: string | undefined, devHostUri: string | undefined): string {

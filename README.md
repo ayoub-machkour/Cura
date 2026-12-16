@@ -133,7 +133,7 @@ Au premier lancement, `pnpm start` :
 2. construit et démarre tout (base de données, serveur, application) ;
 3. affiche l'adresse de la page d'installation et son code.
 
-Ouvrez **http://localhost:8080/installation**, saisissez le code, le nom du cabinet et le médecin
+Ouvrez **http://localhost:8088/installation**, saisissez le code, le nom du cabinet et le médecin
 titulaire (son email et son mot de passe). Le logiciel est vierge : vous commencez directement
 avec vos vraies données. Il n'y a pas de compte administrateur : le médecin titulaire gère tout.
 Pour préparer le cabinet, le médecin passe ensuite par ces pages du menu :
@@ -146,8 +146,10 @@ Pour préparer le cabinet, le médecin passe ensuite par ces pages du menu :
 
 | Adresse | Ce que c'est |
 |---|---|
-| http://localhost:8080 | L'application cabinet |
+| http://localhost:8088 | L'application cabinet |
 | http://localhost:8025 | La boîte email de test : en local, les emails (codes de connexion, rappels) arrivent ici au lieu de partir sur internet |
+
+Cura utilise le port 8088 et non 8080 : beaucoup d'outils occupent déjà 8080 (laboratoires de test comme DVWA, Tomcat, Jenkins, Docker lancé dans WSL...), et un port déjà pris empêche Cura de démarrer.
 
 Ensuite, chaque jour : `pnpm start` pour démarrer, `pnpm stop` pour arrêter. Les données sont
 gardées entre deux démarrages.
@@ -156,7 +158,7 @@ Dans Docker Desktop, le groupe **cura** contient ces conteneurs :
 
 | Conteneur | Rôle |
 |---|---|
-| `nginx-1` (port 8080) | L'application cabinet dans le navigateur |
+| `nginx-1` (port 8088) | L'application cabinet dans le navigateur |
 | `api-1` | Le serveur |
 | `postgres-1` (5432), `redis-1` (6379) | La base de données et le cache |
 | `mailpit-1` | La boîte email de test |
@@ -298,7 +300,7 @@ pnpm --filter @cura/web dev          # application cabinet avec rechargement à 
 pnpm --filter @cura/api seed:demo    # données de démonstration (installation locale uniquement)
 ```
 
-Documentation de l'API : http://localhost:8080/docs.
+Documentation de l'API : http://localhost:8088/docs.
 
 ## Sources des données
 

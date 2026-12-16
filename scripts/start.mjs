@@ -1,7 +1,7 @@
 /**
  * Démarre Cura sur ce poste, en une commande (Docker Desktop doit être lancé) :
  *
- *   pnpm start              → base, Redis, migrations, API et application cabinet (http://localhost:8080)
+ *   pnpm start              → base, Redis, migrations, API et application cabinet (http://localhost:8088)
  *   pnpm start --telephone  → pareil, et joignable depuis un téléphone du même Wi-Fi (application mobile)
  *   pnpm stop               → arrête tout (les données sont gardées)
  *
@@ -17,7 +17,7 @@ import { networkInterfaces } from "node:os";
 
 // docker est un exécutable : pas besoin de passer par un shell (et pas d'avertissement de Node).
 const shell = false;
-const APP_URL = "http://localhost:8080";
+const APP_URL = "http://localhost:8088";
 const args = process.argv.slice(2);
 
 function must(command, commandArgs, env = {}) {
@@ -121,9 +121,9 @@ if (phone) {
   const lan = Object.values(networkInterfaces())
     .flat()
     .filter((i) => i && i.family === "IPv4" && !i.internal)
-    .map((i) => `http://${i.address}:8080`);
+    .map((i) => `http://${i.address}:8088`);
   console.log(
-    `Depuis un téléphone du même Wi-Fi : ${lan.join(" ou ") || "adresse IP de ce PC, port 8080"}`,
+    `Depuis un téléphone du même Wi-Fi : ${lan.join(" ou ") || "adresse IP de ce PC, port 8088"}`,
   );
   console.log(
     "Puis, dans un autre terminal : pnpm mobile (un QR code s'affiche, à scanner avec le téléphone)",

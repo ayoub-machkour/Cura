@@ -19,7 +19,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-const BASE = (process.env.SEED_API_URL ?? 'http://localhost:8080/api/v1').replace(/\/$/, '');
+const BASE = (process.env.SEED_API_URL ?? 'http://localhost:8088/api/v1').replace(/\/$/, '');
 /** Mot de passe des comptes de démonstration (développement local uniquement). */
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'demo-cura-cabinet';
 const DOCTOR_EMAIL = process.env.SEED_EMAIL ?? 'dr.benali@demo.cura.ma';
@@ -283,7 +283,7 @@ async function main() {
   const pending = (await get<Page<unknown>>('/patient-link-requests?limit=50')).data.length;
   console.log(`  = ${pending} dossier(s) à rapprocher (menu « Dossiers à rapprocher »)`);
 
-  console.log('\nTerminé. Application cabinet : http://localhost:8080');
+  console.log('\nTerminé. Application cabinet : http://localhost:8088');
   console.log(`  Médecin     : ${DOCTOR_EMAIL}`);
   console.log(`  Secrétariat : accueil@demo.cura.ma / ${DEMO_PASSWORD}`);
   console.log(`  Patients (application) : khadija.alami@demo.cura.ma, omar.tazi@demo.cura.ma / ${DEMO_PASSWORD}`);

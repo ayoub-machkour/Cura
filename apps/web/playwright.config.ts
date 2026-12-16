@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Tests de bout en bout dans un VRAI navigateur, contre la vraie stack, mais ISOLÉE :
  *   pnpm e2e    (à la racine : pile docker-compose.e2e.yml vide sur :18081, démo, tests, arrêt)
- * Jamais contre la pile de développement (:8080) : les tests créent des patients et des soins.
+ * Jamais contre la pile de développement (:8088) : les tests créent des patients et des soins.
  *
  * Connexion une seule fois par rôle (projet « setup ») : la limite anti force brute du login
  * n'est jamais atteinte, et chaque test démarre déjà connecté.
