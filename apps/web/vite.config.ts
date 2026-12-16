@@ -19,7 +19,8 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    // Pas de source maps en production : elles livreraient tout le code source à n'importe quel visiteur.
+    sourcemap: false,
     rollupOptions: {
       output: {
         /*
